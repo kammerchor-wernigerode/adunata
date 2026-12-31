@@ -250,9 +250,14 @@ impl Ports {
     }
 
     pub fn with_link(self, project: i64, member: i64) -> Self {
+        self.with_link_naming(project, member, &[])
+    }
+
+    pub fn with_link_naming(self, project: i64, member: i64, named: &[i64]) -> Self {
         let mut line_up = self.line_up(project);
+        let named: Vec<GatheringId> = named.iter().copied().map(GatheringId).collect();
         let secret = hash(&format!("project-{project}-{member}"));
-        line_up.remind(MemberId(member), secret, &[]);
+        line_up.remind(MemberId(member), secret, &named);
         self.with_line_up(&line_up)
     }
 

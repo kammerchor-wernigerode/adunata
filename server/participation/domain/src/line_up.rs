@@ -25,6 +25,7 @@ pub struct ProjectLink {
     pub asked: bool,
     pub declines: Vec<Decline>,
     pub named: BTreeSet<GatheringId>,
+    pub named_in_newest_mail: BTreeSet<GatheringId>,
     pub old_links: Vec<OldLink>,
 }
 
@@ -152,6 +153,13 @@ impl LineUp {
     }
 
     #[must_use]
+    pub fn newest_mail_named(&self, gathering: GatheringId, member: MemberId) -> bool {
+        self.links
+            .get(&member)
+            .is_some_and(|link| link.named_in_newest_mail.contains(&gathering))
+    }
+
+    #[must_use]
     pub fn link_status(&self, member: MemberId, past: bool) -> Option<LinkStatus> {
         self.links.get(&member).map(|link| match link.secret {
             None => LinkStatus::Revoked,
@@ -224,6 +232,13 @@ impl LineUp {
         self.renew_link(member, secret, named);
     }
 
+    pub fn repeat_in_newest_mail(&mut self, member: MemberId, repeated: &[GatheringId]) {
+        if let Some(link) = self.link_for_change(member) {
+            link.named.extend(repeated);
+            link.named_in_newest_mail.extend(repeated);
+        }
+    }
+
     fn renew_link(
         &mut self,
         member: MemberId,
@@ -233,6 +248,7 @@ impl LineUp {
         let link = self.link_or_new(member);
         link.secret = Some(secret);
         link.named.extend(named);
+        link.named_in_newest_mail = named.iter().copied().collect();
         link
     }
 

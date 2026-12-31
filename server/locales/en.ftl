@@ -165,6 +165,18 @@ project-mail-subject = { $count ->
         [one] Invitation: { $name }, one gathering
        *[other] Invitation: { $name }, { $count } gatherings
     }
+project-mail-begun-preheader = { $count ->
+        [one] The gathering has begun. Responses are closed.
+       *[other] The gatherings have begun. Responses are closed.
+    }
+project-mail-begun-request = { $count ->
+        [one] you are in the line-up of { $name }. The gathering below has begun, so you can no longer respond through your personal link. Speak with the people who plan the project.
+       *[other] you are in the line-up of { $name }. The gatherings below have begun, so you can no longer respond through your personal link. Speak with the people who plan the project.
+    }
+project-mail-begun-calendar = { $count ->
+        [one] The attached file adds the gathering to your calendar.
+       *[other] The attached file adds the gatherings to your calendar.
+    }
 project-mail-preheader = Will you take part? Tell us for each gathering whether you come.
 project-mail-request = we are asking whether you take part in { $name }. Tell us for each gathering below whether you come.
 project-mail-join = If you answer Yes or Maybe for a gathering, you join the line-up. If you do not take part, there is nothing to do.
@@ -413,12 +425,13 @@ project-invite-check-gatherings = { $count ->
        *[other] The mail names these { $count } gatherings.
     }
 project-invite-check-asked = { $count ->
-        [one] One of them is asked already and receives a new link. Their old link stops working then.
-       *[other] { $count } of them are asked already and receive a new link. Their old link stops working then.
+        [one] One of them is asked already and receives a new link. An old link stops working then.
+       *[other] { $count } of them are asked already and receive a new link. An old link stops working then.
     }
 invitation-link-active = link works
 invitation-link-revoked = link revoked
 invitation-link-expired = link expired
+project-link-none = no link yet
 invitation-mail-waiting = mail waits
 invitation-mail-sent = mail sent
 invitation-mail-failed = mail failed
