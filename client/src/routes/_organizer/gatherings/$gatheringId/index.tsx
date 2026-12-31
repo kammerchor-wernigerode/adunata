@@ -5,15 +5,12 @@ import {
   getGetGatheringQueryKey,
   getListGatheringsQueryKey,
   getListGatheringsQueryOptions,
-  getListInvitationsQueryOptions,
   getListLineUpAtQueryOptions,
-  getListMembersQueryOptions,
   getListProjectsQueryKey,
   getListSectionsQueryOptions,
   getOverviewQueryOptions,
   getReadSettingsQueryOptions,
   useGetGathering,
-  useOverview,
 } from '@/api/generated/api'
 import type { Gathering } from '@/api/generated/model'
 import { NotFound } from '@/app/NotFound'
@@ -55,8 +52,6 @@ function loadGatheringPage(load: GatheringLoad) {
   const id = Number(load.params.gatheringId)
   const critical = loadGathering(load)
   const overview = queryClient.query(getOverviewQueryOptions(id))
-  const invitations = queryClient.query(getListInvitationsQueryOptions(id))
-  const members = queryClient.query(getListMembersQueryOptions())
   const lineUp = queryClient.query(getListLineUpAtQueryOptions(id))
   const sections = queryClient.query(getListSectionsQueryOptions())
   const gatherings = queryClient.query(getListGatheringsQueryOptions())
@@ -65,11 +60,11 @@ function loadGatheringPage(load: GatheringLoad) {
   function waitsFor(gathering: Gathering | undefined): Promise<unknown>[] {
     if (!gathering) return []
     const open = !gathering.cancelled && !gathering.ended
-    const ofInvitations = gathering.projectIds.length > 0 ? [invitations, lineUp, sections] : [invitations, members]
-    return [overview, gatherings, ...(open ? ofInvitations : []), ...(hasTimes(gathering) ? [settings] : [])]
+    const inProject = gathering.projectIds.length > 0
+    return [overview, gatherings, ...(open && inProject ? [lineUp, sections] : []), ...(hasTimes(gathering) ? [settings] : [])]
   }
 
-  return loadPage({ critical, secondary: [overview, invitations, members, lineUp, sections, gatherings, settings], waitsFor })
+  return loadPage({ critical, secondary: [overview, lineUp, sections, gatherings, settings], waitsFor })
 }
 
 /** The organizer's view of one gathering. It opens on the page colour with the links to the previous and the next gathering, the place, the title with the action to edit it, the day strip, the projects of the gathering, the deadline and the description. */
@@ -82,16 +77,15 @@ function GatheringPage() {
   const id = Number(gatheringId)
   const deleted = id === deletedId
   const gathering = useGetGathering(id, { query: { enabled: !deleted } })
-  const overview = useOverview(id, { query: { enabled: !deleted } })
-  const { needed } = useInvitationQueries(id, availableData(gathering), deleted)
+  const { overview, besidesOverview } = useInvitationQueries(id, availableData(gathering), deleted)
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  if ([gathering, overview, ...needed].some(isGone)) return <NotFound data="gathering" />
+  if ([gathering, overview, ...besidesOverview].some(isGone)) return <NotFound data="gathering" />
   const data = loadedData(gathering)
   if (!data) return null
   const { title, start, end, description, cancelled, ended, lastDayToAnswer, deadlinePassed } = data
   const responsesShow = showsResponses(availableData(overview))
-  const above = queriesAbovePage(responsesShow ? [gathering] : [gathering, overview], responsesShow ? [[overview], needed] : [needed], retriedAbove)
+  const above = queriesAbovePage(responsesShow ? [gathering] : [gathering, overview], responsesShow ? [[overview], besidesOverview] : [besidesOverview], retriedAbove)
   const warnedAbove = above.length > 0
   const [firstDay, lastDay] = [dayOf(start), dayOf(end)]
 

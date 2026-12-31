@@ -419,9 +419,9 @@ describe('summary of the overview', () => {
     let failing = true
     organizerPage()
     server.use(http.get('*/api/gatherings/5/overview', () => (failing ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(overview))))
-    const retry = await screen.findByRole('button', { name: 'Try again' })
+    const [retry] = await screen.findAllByRole('button', { name: 'Try again' })
     failing = false
-    await userEvent.click(retry)
+    await userEvent.click(retry!)
     expect(await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })).toBeTruthy()
     expect(await screen.findByText('Sophie Graf')).toBeTruthy()
   })
@@ -1308,6 +1308,29 @@ async function clickOutsideDialog() {
   })
 }
 
+describe('recipients of the mails', () => {
+  const contrary: OverviewRow[] = [
+    { ...base, invitationId: 7, firstName: 'Clara', lastName: 'Schmidt', linkActive: false, active: false, remindable: true },
+    { ...base, invitationId: 8, firstName: 'Jonas', lastName: 'Weber', notifiable: true, remindable: true },
+    { ...base, invitationId: 9, firstName: 'Paul', lastName: 'Roth', ...silent, status: 'pending', linkActive: false, notified: false },
+  ]
+
+  it('follow the flags of the rows when other fields say otherwise', async () => {
+    organizerPage(weekend, overviewOf(contrary))
+    expect(await screen.findByRole('button', { name: 'Remind 2 members' })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Notify line-up (1)' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog.textContent).toContain('Jonas Weber')
+    expect(dialog.textContent).not.toContain('Paul Roth')
+  })
+
+  it('get no mail offered after the cancellation while the old overview still names them', async () => {
+    organizerPage({ ...weekend, cancelled: true }, overviewOf(contrary))
+    await rowOf('Jonas Weber')
+    expect(screen.queryByRole('button', { name: /Remind|Notify/ })).toBeNull()
+  })
+})
+
 describe('remind pending members', () => {
   const pending = { ...base, ...silent, status: 'pending' as const, changedBy: null, changedAt: null, remindable: true }
   const remindRows: OverviewRow[] = [
@@ -2057,18 +2080,14 @@ describe('notify members', () => {
     await waitFor(() => expect(document.activeElement).toBe(document.getElementById('overview-answered')))
   })
 
-  it('shows the notice as soon as its button is gone, while the list of invitations still loads', async () => {
+  it('shows the notice as soon as its button is gone', async () => {
     const calls = notifyCalls()
     projectPage()
     server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.json(overviewOf(calls.length > 0 ? afterNotifying() : notifyRows(4)))))
     await userEvent.click(await screen.findByRole('button', { name: 'Notify line-up (4)' }))
-    const invitations = heldRequest('*/api/gatherings/5/invitations')
-    server.use(invitations.handler)
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Notify' }))
     await waitFor(() => expect(screen.queryByRole('button', { name: /Notify/ })).toBeNull())
     expect(within(summary()).queryByText('4 members of the line-up notified.')).toBeTruthy()
-    await invitations.asked()
-    invitations.answer(HttpResponse.json([]))
   })
 
   it('locks its button until the overview has reloaded and keeps it focusable', async () => {
@@ -2395,7 +2414,7 @@ describe('return to the overview', () => {
   })
 
   it('keeps "Pending" after members were invited and lists the new one', async () => {
-    let shown = sectionedOverview
+    let shown = { ...sectionedOverview, leftToInvite: 1 }
     await openPending(
       weekend,
       getOverviewMockHandler(() => shown),

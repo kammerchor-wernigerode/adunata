@@ -36,10 +36,9 @@ export function OverviewSummary({ gathering, overview, lastState, notice, focusN
   const noticeAlert = useRef<HTMLDivElement>(null)
   const { rows, totals } = overview
   const answered = totals.accepted + totals.tentative + totals.declined
-  const inProject = gathering.projectIds.length > 0
-  const remindable = rows.filter((row) => row.status === 'pending' && row.linkActive && row.notified && (row.active || !inProject)).length
+  const remindable = rows.filter((row) => row.remindable).length
   const remindOpen = !gathering.cancelled && !gathering.begun && !gathering.deadlinePassed
-  const notifiable = rows.filter((row) => row.active && !row.notified)
+  const notifiable = rows.filter((row) => row.notifiable)
   const notifyOpen = !gathering.cancelled && !gathering.ended && notifiable.length > 0
   const failedMails = rows.filter((row) => row.mail === 'failed').length
   const balance = totals.bedsOffered - totals.bedsNeeded

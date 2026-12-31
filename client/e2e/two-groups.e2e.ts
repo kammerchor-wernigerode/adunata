@@ -7,7 +7,7 @@ test.use({ locale: 'en-US' })
 
 const days = { start: { date: '2099-03-12' }, end: { date: '2099-03-14' } }
 const inProject = { ...gathering, projectIds: [7], projects: [{ id: 7, name: project.name }] }
-const row = { invitationId: 9, firstName: 'Ada', lastName: 'Member 0', status: 'pending', outsideSpan: false, linkActive: true, notified: true, active: true, mail: 'sent' }
+const row = { invitationId: 9, firstName: 'Ada', lastName: 'Member 0', status: 'pending', outsideSpan: false, linkActive: true, notified: true, active: true, remindable: true, notifiable: false, mail: 'sent' }
 const entry = {
   memberId: 100,
   firstName: 'Ada',
@@ -59,7 +59,7 @@ async function serveGroups(page: Page): Promise<void> {
   await answer(page, 'sections', sections)
   await answer(page, 'gatherings/5', inProject)
   await answer(page, 'legal-links', { privacyUrl: 'https://example.org/privacy', imprintUrl: 'https://example.org/imprint' })
-  await answer(page, 'gatherings/5/overview', { rows: [row], totals, sections, cancellationMails: 0 })
+  await answer(page, 'gatherings/5/overview', { rows: [row], totals, sections, cancellationMails: 0, leftToInvite: 0 })
   await answer(page, 'gatherings/5/line-up', [{ invitationId: 9, memberId: 100, firstName: 'Ada', lastName: 'Member 0', active: true, status: 'pending', notified: true, takenOut: false }])
   await answer(page, 'projects/7/line-up/100', entry)
   await answer(page, 'projects/7/line-up/101', askedEntry)

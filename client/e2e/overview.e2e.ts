@@ -22,12 +22,13 @@ const gathering = {
   projectIds: [],
   projects: [],
 }
-const pendingRow = { invitationId: 1, firstName: 'Grace', lastName: 'Hopper', sectionId: 1, status: 'pending', outsideSpan: false, linkActive: true, notified: true, active: true, mail: 'sent' }
+const pendingRow = { invitationId: 1, firstName: 'Grace', lastName: 'Hopper', sectionId: 1, status: 'pending', outsideSpan: false, linkActive: true, notified: true, active: true, remindable: true, notifiable: false, mail: 'sent' }
 const overview = {
   rows: [pendingRow],
   totals: { accepted: 0, tentative: 0, declined: 0, pending: 1, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 },
   sections: [{ id: 1, name: longName }],
   cancellationMails: 1,
+  leftToInvite: 0,
 }
 const wide = 1280
 const sizes = [
@@ -40,13 +41,11 @@ const whole = { fits: true, ...whollyShown }
 
 async function openOverview(page: Page): Promise<void> {
   await page.route('**/api/session', (route) => route.fulfill({ json: organizer }))
-  await page.route('**/api/members', (route) => route.fulfill({ json: [organizer] }))
   await page.route('**/api/sections', (route) => route.fulfill({ json: overview.sections }))
   await page.route('**/api/settings', (route) => route.fulfill({ json: { settings: [], mailPasswordSet: true } }))
   await page.route('**/api/gatherings/5/line-up', (route) => route.fulfill({ json: [] }))
   await page.route('**/api/gatherings', (route) => route.fulfill({ json: { upcoming: [], past: [], projects: [] } }))
   await page.route('**/api/gatherings/5', (route) => route.fulfill({ json: gathering }))
-  await page.route('**/api/gatherings/5/invitations', (route) => route.fulfill({ json: [] }))
   await page.route('**/api/gatherings/5/overview', (route) => route.fulfill({ json: overview }))
   await page.goto('/gatherings/5')
   await expect(page.getByRole('link', { name: 'Grace Hopper' })).toBeVisible()
