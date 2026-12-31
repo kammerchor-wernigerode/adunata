@@ -23,3 +23,9 @@
 ## 4. Check in the browser
 
 - [x] 4.1 Give the overviews in `client/e2e/` the new fields and drop the answers for members and invitations that only the page of a gathering needed. In `loading.e2e.ts` the number of skeletons and the two failures follow from the overview alone. Verify that `loading.e2e.ts`, `last-state.e2e.ts`, `overview.e2e.ts` and `two-groups.e2e.ts` pass.
+
+## 5. Close the gaps after a send and a resend
+
+- [x] 5.1 In `invite/index.tsx`, lower `leftToInvite` before the page of the gathering opens and only in the overview from before the send. Verify the scenario "Overview from after the send" with an overview that is out of date and with one that has never loaded.
+- [x] 5.2 In `MailNotice.tsx`, set `remindable` in the row that a resend changes. Verify both scenarios of "Reminder after a resend that renews a link" with an overview that fails to load again.
+- [x] 5.3 Let the loader of `invite/index.tsx` wait for the lists of the choice. Verify with a held list that the title does not show without the choice.

@@ -20,7 +20,8 @@ None.
 
 ### Modified Capabilities
 
-- `responses`: new requirements for the number of members left to invite, the recipients in the rows of the overview, the requests of the page of a gathering and the page right after a send of invitations.
+- `responses`: new requirements for the number of members left to invite, the recipients in the rows of the overview, the requests of the page of a gathering and the page right after a send of invitations or after a mail that is sent again.
+- `gatherings`: the requirements about the areas of the page of a gathering and their failures no longer treat the invitations as data of their own.
 - `user-interface`: the requirements for a failed area and for the warning about the last state say what holds for data that two areas need. Their examples no longer treat the invitations of a gathering as data of their own.
 
 ## Impact

@@ -47,9 +47,15 @@ For the warning about the last state the section counts only the line-up and the
 
 ### A send of invitations changes the overview that the page holds
 
-The page to invite already adds the new members to the list of invitations it holds, which the page of the gathering read until now. It now also lowers `leftToInvite` in the cached overview by the number of invited members with `changeCached`. An overview without rows cannot get rows this way, because the client does not know the new invitations. The section therefore counts a gathering as one without invitations only if no notice about at least one invited member stands. Dropping the cached overview was rejected, because the old responses would give way to a skeleton and, after a failed reload, to a failure.
+The page to invite already adds the new members to the list of invitations it holds, which the page of the gathering read until now. It now also lowers `leftToInvite` in the cached overview by the number of invited members with `changeCached`. It does so before it opens the page of the gathering, and only if the cache still holds the overview from before the send. An overview that loads after the send already leaves the new members out, so lowering it would count them twice. An overview without rows cannot get rows this way, because the client does not know the new invitations. The section therefore counts a gathering as one without invitations only if no notice about at least one invited member stands. Dropping the cached overview was rejected, because the old responses would give way to a skeleton and, after a failed reload, to a failure.
 
 An answer that an organizer saves on the page of an invitation changes the row in the cache when the reload fails. That change sets `remindable` to false, because a member with an answer gets no reminder.
+
+A resend from a row changes that row in the cache too and gives it an active link. The change also sets `remindable`, because a pending member with a renewed link gets the reminder. This keeps one small copy of the rule in the client, for the row that a mail has just gone out to. Without it a failed reload would leave the member out of "Remind {count} members" although the mail reaches them.
+
+### The page to invite loads its lists before it appears
+
+The page of a gathering used to load the members and the invitations, so the page to invite found them in the cache. Its loader now starts its lists itself, once the gathering is known to take invitations, and waits for them with `loadPage`. So the choice appears together with its title on a fast connection.
 
 ### arc42
 
@@ -61,6 +67,6 @@ No decision needs a record. The section above holds the subject of the one about
 ## Risks / Trade-offs
 
 - [A failed overview now also hides the actions of the section, where the invitations alone could show them before.] → Accepted. One retry brings both back, and "Cancel gathering" and "Delete gathering" stay.
-- [After "Send invitation" in a row whose link was revoked, the count of the reminder grows only once the overview has loaded again, because the client no longer knows the rule.] → Accepted. The overview loads right after the send.
+- [The change of the cached row after a resend repeats the rule for a pending member.] → Accepted. It holds only until the overview has loaded again.
 - [Each read of the overview and of its CSV file reads the active members as well.] → Accepted. It is one query over the members of one ensemble, and the page saves two requests.
 - [An older client that still runs in a tab ignores the new fields.] → No action. It keeps its own requests, which stay in the API.
