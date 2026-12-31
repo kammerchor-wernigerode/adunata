@@ -215,6 +215,37 @@ where
     finish(transactions, transaction, asked).await
 }
 
+pub async fn ask_shortlisted_members<T, S, P, I>(
+    transactions: &T,
+    store: &S,
+    suppliers: &P,
+    instance: &I,
+    _: &OrganizerProof,
+    project: ProjectId,
+    chosen: &[MemberId],
+) -> Outcome<usize>
+where
+    T: Transactions,
+    S: Store<T::Connection>,
+    P: Suppliers<T::Connection>,
+    I: Instance,
+{
+    let mut transaction = transactions.begin().await?;
+    let connection = &mut *transaction;
+    let shortlisted = |line_up: &LineUp, member| line_up.shortlisted().contains(&member);
+    let asked = ask_those(
+        store,
+        suppliers,
+        instance,
+        connection,
+        project,
+        chosen,
+        shortlisted,
+    )
+    .await?;
+    finish(transactions, transaction, asked).await
+}
+
 pub async fn ask<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     store: &S,
     suppliers: &P,
@@ -222,6 +253,22 @@ pub async fn ask<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     connection: &mut C,
     project: ProjectId,
     chosen: &[MemberId],
+) -> Outcome<usize> {
+    let anybody = |_: &LineUp, _| true;
+    ask_those(
+        store, suppliers, instance, connection, project, chosen, anybody,
+    )
+    .await
+}
+
+async fn ask_those<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
+    store: &S,
+    suppliers: &P,
+    instance: &I,
+    connection: &mut C,
+    project: ProjectId,
+    chosen: &[MemberId],
+    may_be_asked: fn(&LineUp, MemberId) -> bool,
 ) -> Outcome<usize> {
     let mut candidates = suppliers.address_members(connection, chosen).await?;
     let Some((planned, mut open)) =
@@ -234,7 +281,9 @@ pub async fn ask<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
         return Ok(Err(LineUpRefusal::NoOpenGathering));
     }
     let mut line_up = line_up_of(store, connection, project).await?;
-    candidates.retain(|member| member.active && !line_up.holds(member.id));
+    candidates.retain(|member| {
+        member.active && !line_up.holds(member.id) && may_be_asked(&line_up, member.id)
+    });
     let open_ids: Vec<GatheringId> = open.iter().map(PlannedGathering::id).collect();
     let standings = store.standings_at(connection, &open_ids).await?;
     let mut letters = Vec::new();

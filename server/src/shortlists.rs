@@ -58,13 +58,11 @@ mod integration {
             .await;
     }
 
-    fn started(instance: &Instance, path: String, body: Value) -> JoinHandle<StatusCode> {
+    fn started(instance: &Instance, path: String, body: Value) -> JoinHandle<(StatusCode, Value)> {
         let state = api::testing::state(instance.pool.clone());
         let cookie = instance.cookie.clone();
         tokio::spawn(async move {
-            invitations::testing::send(state, &cookie, "POST", &path, &body)
-                .await
-                .0
+            invitations::testing::send(state, &cookie, "POST", &path, &body).await
         })
     }
 
@@ -73,6 +71,15 @@ mod integration {
         project: i64,
         requests: [(String, Value); 2],
     ) -> Vec<StatusCode> {
+        let answers = answers_at_the_same_moment(instance, project, requests).await;
+        answers.into_iter().map(|(status, _)| status).collect()
+    }
+
+    async fn answers_at_the_same_moment(
+        instance: &Instance,
+        project: i64,
+        requests: [(String, Value); 2],
+    ) -> Vec<(StatusCode, Value)> {
         let mut holding = instance.pool.begin().await.unwrap();
         sqlx::query("SELECT 1 FROM planning.projects WHERE id = $1 FOR UPDATE")
             .bind(project)
@@ -85,11 +92,11 @@ mod integration {
             until_requests_wait(&instance.pool, waiting).await;
         }
         holding.commit().await.unwrap();
-        let mut statuses = Vec::new();
+        let mut answers = Vec::new();
         for request in running {
-            statuses.push(request.await.unwrap());
+            answers.push(request.await.unwrap());
         }
-        statuses
+        answers
     }
 
     #[tokio::test]
@@ -402,5 +409,209 @@ mod integration {
         assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.text);
         assert_eq!(shortlisted(&instance, project).await, ["Ben"]);
         assert_eq!(shortlisted(&instance, passion).await, [""; 0]);
+    }
+
+    fn invitations_of(project: i64) -> String {
+        format!("/api/projects/{project}/shortlist/invitations")
+    }
+
+    async fn invite_from_shortlist(instance: &Instance, project: i64, body: &Value) -> Answer {
+        instance
+            .as_organizer("POST", &invitations_of(project), body)
+            .await
+    }
+
+    async fn asked_or_not(instance: &Instance, project: i64, member: i64) -> bool {
+        instance.has_link_row(project, member).await && instance.asked(project, member).await
+    }
+
+    #[tokio::test]
+    async fn a_send_asks_the_named_members_and_leaves_one_added_meanwhile() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        instance.gathering_in(project, 5, 6).await;
+        let mia = instance.member("Mia").await;
+        let ben = instance.member("Ben").await;
+        let pia = instance.member("Pia").await;
+        change(&instance, project, &[mia, ben, pia], &[]).await;
+        let sent =
+            invite_from_shortlist(&instance, project, &json!({ "memberIds": [mia, ben] })).await;
+        assert_eq!(sent.status, StatusCode::CREATED, "{}", sent.text);
+        assert_eq!(sent.json, json!({ "count": 2 }));
+        let outbox = instance.outbox().await;
+        let mut recipients: Vec<i64> = outbox.iter().map(|mail| mail.member_id).collect();
+        recipients.sort_unstable();
+        assert_eq!(recipients, [mia, ben]);
+        for mail in &outbox {
+            assert_eq!(mail.project_id, Some(project));
+            assert!(mail.subject.starts_with("Einladung:"), "{}", mail.subject);
+        }
+        assert!(instance.asked(project, mia).await);
+        assert!(instance.asked(project, ben).await);
+        assert_eq!(shortlisted(&instance, project).await, ["Pia"]);
+    }
+
+    #[tokio::test]
+    async fn a_send_skips_members_who_left_the_shortlist_meanwhile() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        instance.gathering_in(project, 5, 6).await;
+        let mia = instance.member("Mia").await;
+        let ben = instance.member("Ben").await;
+        let clara = instance.member("Clara").await;
+        let pia = instance.member("Pia").await;
+        let named = [mia, ben, clara, pia];
+        change(&instance, project, &named, &[]).await;
+        change(&instance, project, &[], &[ben]).await;
+        instance.invite(project, &[clara]).await;
+        instance.add(project, &[pia]).await;
+        let sent = invite_from_shortlist(&instance, project, &json!({ "memberIds": named })).await;
+        assert_eq!(sent.json, json!({ "count": 1 }), "{}", sent.text);
+        let outbox = instance.outbox().await;
+        let recipients: Vec<i64> = outbox.iter().map(|mail| mail.member_id).collect();
+        assert_eq!(recipients, [clara, mia]);
+        let page = instance.page(&outbox[0].secret()).await;
+        assert_eq!(page.status, StatusCode::OK, "{}", page.text);
+        assert!(!asked_or_not(&instance, project, ben).await);
+        assert_eq!(instance.line_up(project).await, [pia]);
+    }
+
+    #[tokio::test]
+    async fn a_send_keeps_shortlisted_members_who_would_get_no_mail() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let probe = instance.gathering_in(project, 5, 6).await;
+        let dora = instance.member("Dora").await;
+        let mia = instance.member("Mia").await;
+        change(&instance, project, &[dora, mia], &[]).await;
+        deactivate(&instance, dora).await;
+        taken_off(&instance, probe, mia).await;
+        let sent =
+            invite_from_shortlist(&instance, project, &json!({ "memberIds": [dora, mia] })).await;
+        assert_eq!(sent.json, json!({ "count": 0 }), "{}", sent.text);
+        assert_eq!(instance.mails().await, 0);
+        assert_eq!(shortlisted(&instance, project).await, ["Dora", "Mia"]);
+    }
+
+    #[tokio::test]
+    async fn a_refused_send_changes_nothing() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let probe = instance.gathering_in(project, 5, 6).await;
+        let mia = instance.member("Mia").await;
+        let pia = instance.member("Pia").await;
+        change(&instance, project, &[mia], &[]).await;
+        let secret = create(&instance.pool, project, pia).await;
+        let body = json!({ "memberIds": [mia] });
+
+        let without_session = Request::builder()
+            .method("POST")
+            .uri(invitations_of(project))
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap();
+        let refused = instance.request(without_session).await;
+        assert_eq!(refused.status, StatusCode::UNAUTHORIZED);
+        let refused = instance
+            .with_secret("POST", &invitations_of(project), &secret, &body)
+            .await;
+        assert_eq!(refused.status, StatusCode::UNAUTHORIZED);
+
+        let unknown = invite_from_shortlist(&instance, 999, &body).await;
+        assert_eq!(unknown.status, StatusCode::NOT_FOUND);
+
+        for nobody in [json!({ "memberIds": [] }), json!({})] {
+            let refused = invite_from_shortlist(&instance, project, &nobody).await;
+            assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+            assert_eq!(
+                refused.json,
+                json!({ "errors": [{ "field": "memberIds", "code": "required" }] })
+            );
+        }
+
+        cancel(&instance, probe).await;
+        let refused = invite_from_shortlist(&instance, project, &body).await;
+        assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            refused.json,
+            json!({ "errors": [{ "field": "project", "code": "noOpenGathering" }] })
+        );
+
+        assert_eq!(instance.mails().await, 0);
+        assert_eq!(shortlisted(&instance, project).await, ["Mia"]);
+    }
+
+    #[tokio::test]
+    async fn a_send_that_fails_after_the_first_mail_changes_nothing() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        instance.gathering_in(project, 5, 6).await;
+        let ben = instance.member("Ben").await;
+        let mia = instance.member("Mia").await;
+        change(&instance, project, &[ben, mia], &[]).await;
+        sqlx::raw_sql("CREATE FUNCTION refuse_second_mail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF EXISTS (SELECT 1 FROM delivery.messages) THEN RAISE EXCEPTION 'no second mail'; END IF; RETURN NEW; END $$; CREATE TRIGGER refuse_second_mail BEFORE INSERT ON delivery.messages FOR EACH ROW EXECUTE FUNCTION refuse_second_mail();")
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        let body = json!({ "memberIds": [ben, mia] });
+        let failed = invite_from_shortlist(&instance, project, &body).await;
+        assert_eq!(failed.status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(instance.mails().await, 0);
+        for member in [ben, mia] {
+            assert!(!asked_or_not(&instance, project, member).await);
+        }
+        assert_eq!(shortlisted(&instance, project).await, ["Ben", "Mia"]);
+
+        let alone = json!({ "memberIds": [ben] });
+        let sent = invite_from_shortlist(&instance, project, &alone).await;
+        assert_eq!(sent.json, json!({ "count": 1 }), "{}", sent.text);
+    }
+
+    #[tokio::test]
+    async fn two_sends_at_the_same_moment_mail_a_member_once() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        instance.gathering_in(project, 5, 6).await;
+        let mia = instance.member("Mia").await;
+        change(&instance, project, &[mia], &[]).await;
+        let request = || (invitations_of(project), json!({ "memberIds": [mia] }));
+        let answers = answers_at_the_same_moment(&instance, project, [request(), request()]).await;
+        let mut counts: Vec<i64> = answers
+            .iter()
+            .map(|(_, body)| body["count"].as_i64().unwrap())
+            .collect();
+        counts.sort_unstable();
+        assert_eq!(counts, [0, 1]);
+        let outbox = instance.outbox().await;
+        assert_eq!(outbox.len(), 1);
+        let page = instance.page(&outbox[0].secret()).await;
+        assert_eq!(page.status, StatusCode::OK, "{}", page.text);
+    }
+
+    #[tokio::test]
+    async fn a_send_and_a_removal_at_the_same_moment_leave_one_of_both_results() {
+        for send_first in [true, false] {
+            let instance = instance().await;
+            let project = instance.project("Weihnachtsoratorium").await;
+            instance.gathering_in(project, 5, 6).await;
+            let mia = instance.member("Mia").await;
+            change(&instance, project, &[mia], &[]).await;
+            let mut requests = [
+                (invitations_of(project), json!({ "memberIds": [mia] })),
+                (path_of(project), json!({ "removedMemberIds": [mia] })),
+            ];
+            if !send_first {
+                requests.reverse();
+            }
+            let statuses = at_the_same_moment(&instance, project, requests).await;
+            assert!(
+                statuses.iter().all(StatusCode::is_success),
+                "send first: {send_first}, {statuses:?}"
+            );
+            let asked = asked_or_not(&instance, project, mia).await;
+            assert_eq!(asked, send_first);
+            assert_eq!(instance.mails().await, i64::from(asked));
+            assert_eq!(shortlisted(&instance, project).await, [""; 0]);
+        }
     }
 }
