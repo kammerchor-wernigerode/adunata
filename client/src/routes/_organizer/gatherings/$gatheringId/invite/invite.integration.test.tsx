@@ -807,6 +807,19 @@ describe('choice of members to invite', () => {
     reload.answer(HttpResponse.json({ ...noResponses, rows, leftToInvite: 0 }))
   })
 
+  it('requests the lists of the choice while the gathering has no answer yet', async () => {
+    handlers({})
+    const gathering = heldRequest('*/api/gatherings/5')
+    const lists = ['*/api/members', '*/api/sections', '*/api/gatherings/5/invitations'].map((path) => heldRequest(path))
+    server.use(gathering.handler, ...lists.map((list) => list.handler))
+    renderApp('/gatherings/5/invite')
+    await gathering.asked()
+    for (const list of lists) await list.asked()
+    gathering.answer(HttpResponse.json(weekend))
+    for (const list of lists) list.answer(HttpResponse.json([]))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Invite members' })).toBeTruthy()
+  })
+
   it('shows the choice together with its title once the lists have answered', async () => {
     handlers({})
     const lists = heldRequest('*/api/gatherings/5/invitations')

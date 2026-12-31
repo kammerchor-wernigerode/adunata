@@ -45,31 +45,34 @@ import { activeMembers, gatheringOptions, shortSpan } from '@/participation/invi
 import { preselectionId } from '@/participation/invite/Preselection'
 import { useChoice } from '@/participation/invite/useChoice'
 import { useInvitationSend } from '@/participation/invite/useInvitationSend'
-import { loadGathering } from '../../-components/loadGathering'
+import { type GatheringLoad, loadGathering } from '../../-components/loadGathering'
 
 type InviteSearch = { step?: 'check' }
 
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invite/')({
   staticData: { steps: [destinationSteps.gatherings, gatheringStep, { to: '/gatherings/$gatheringId/invite', text: 'invite-title' }] },
   validateSearch: (search: Record<string, unknown>): InviteSearch => (search.step === 'check' ? { step: 'check' } : {}),
-  loader: async (load) => {
-    const gathering = await loadGathering(load)
-    if (gathering && (gathering.cancelled || gathering.ended || gathering.projectIds.length > 0)) {
-      throw redirect({ to: '/gatherings/$gatheringId', params: load.params })
-    }
-    if (!gathering) return
+  loader: (load) => {
     const { queryClient } = load.context
     const lists = [
       queryClient.query(getListMembersQueryOptions()),
       queryClient.query(getListSectionsQueryOptions()),
-      queryClient.query(getListInvitationsQueryOptions(gathering.id)),
+      queryClient.query(getListInvitationsQueryOptions(Number(load.params.gatheringId))),
       queryClient.query(getListGatheringsQueryOptions()),
     ]
-    await loadPage({ critical: Promise.resolve(gathering), secondary: lists })
+    return loadPage({ critical: loadOpenGathering(load), secondary: lists, waitsFor: (gathering) => (gathering ? lists : []) })
   },
   remountDeps: ({ params }) => params,
   component: InvitePage,
 })
+
+async function loadOpenGathering(load: GatheringLoad) {
+  const gathering = await loadGathering(load)
+  if (gathering && (gathering.cancelled || gathering.ended || gathering.projectIds.length > 0)) {
+    throw redirect({ to: '/gatherings/$gatheringId', params: load.params })
+  }
+  return gathering
+}
 
 /** The choice of members to invite to a gathering in the steps "Choice" and "Check". Each step has its own entry in the history. The ticks, the search and the view of an entry live in the session storage, or in the state of the entry when the browser refuses to write to the session storage. */
 function InvitePage() {
