@@ -15,7 +15,7 @@
 - [x] 2.2 Add the texts to `server/locales/en.ftl` and `server/locales/de.ftl` as the specs quote them, with forms for one member and one gathering. Reuse `project-invite-disabled`, `invitations-sent`, `notify-show-names` and `overview-remind-back`. Test every form in both languages.
 - [x] 2.3 Show the mark of a member who is taken off every gathering in `ShortlistNames.tsx`. Test it alone and together with "Inactive".
 - [x] 2.4 Add the button to the box in `ProjectShortlist.tsx`. Test the count, no recipient, the disabled state with its description, a begun gathering and gatherings that fail to load.
-- [x] 2.5 Add the dialog outside the box, with recipients and text fixed when it opens. Test the names, the content of the request after the shortlist changed behind the dialog, the focus and the closing before and during the send.
+- [x] 2.5 Add the dialog outside the box, with recipients and text fixed when it opens. Test the names, the content of the request after the shortlist changed behind the dialog, the focus and the closing before and during the send, and the focus when the page loads again without the button.
 - [x] 2.6 Show the notice once shortlist and asked members have loaded. Test the notice with its focus, the sections behind it and the count 0.
 - [x] 2.7 Read the page again after a failed send, except after status 404 and 401, and keep the dialog with its error. Test a lost answer of a send that took effect with "Back" and with a second press, a lost request, status 500, a refusal and a deleted project.
 

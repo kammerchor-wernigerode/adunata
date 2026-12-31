@@ -61,6 +61,8 @@ The dialog of the shortlist keeps the recipients and the text from the moment it
 
 When the dialog closes and the button is gone, the focus goes to the main heading, as `user-interface` asks for a question before a mail to one member.
 
+The new read can also end after the dialog closed. The focus is then back on the button, and removing the button would drop it to the body of the page. So the button hands its focus on when it goes, to the disabled button that takes its place or else to the main heading.
+
 ### New read after a failure
 
 The page reads its data again after every failed send but two, not only after a lost answer. A refusal such as `noOpenGathering` also means that the page is old. After status 404 a new read would replace the page and the error with the page for a missing record, and after status 401 the sign-in page opens. `ProjectLinkSection.tsx` makes the same exception for a missing project.
@@ -68,6 +70,10 @@ The page reads its data again after every failed send but two, not only after a 
 The error shows without waiting for the new read. Otherwise the dialog would stay locked for as long as the server does not answer.
 
 After a success the notice waits for the shortlist and the asked members, as `showSent` does for the line-up, so that it never stands beside the old state.
+
+### Place of the button
+
+The button stands below "Not invited yet" on every page whose sections run edge to edge, as the issue asks for a narrow screen. Wrapping only where both do not fit was rejected, because the place would then change with the language and the count, and the short English texts fit side by side even at 390 px.
 
 ### Button while the gatherings load
 

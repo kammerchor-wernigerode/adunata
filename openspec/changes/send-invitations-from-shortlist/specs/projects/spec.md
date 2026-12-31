@@ -56,7 +56,7 @@ A send from the shortlist SHALL skip without a refusal each named member who is 
 - **THEN** Adunata answers with status 422 and the code `noOpenGathering`, Mia stays on the shortlist and no mail is queued
 
 ### Requirement: Button "Send invitations" in the section "Shortlisted"
-The box of the section "Shortlisted" SHALL offer "Send invitations ({count})", in German "Einladungen senden ({count})", with the variant `outline`. It SHALL stand to the right of "Not invited yet" and, where both do not fit side by side, below it. `{count}` SHALL be part of the accessible name.
+The box of the section "Shortlisted" SHALL offer "Send invitations ({count})", in German "Einladungen senden ({count})", with the variant `outline`. It SHALL stand to the right of "Not invited yet". On a page so narrow that its sections run edge to edge, and where both do not fit side by side, it SHALL stand below that text. `{count}` SHALL be part of the accessible name.
 
 #### Scenario: Wide and narrow
 - **WHEN** a project with an upcoming gathering that takes responses shortlists 21 active members and its page is shown at 1280 px and at 390 px
@@ -122,7 +122,7 @@ The dialog SHALL name the recipients as "Names in the dialog "Remind the line-up
 - **THEN** the dialog still names Mia and Ben, and the request holds exactly their ids
 
 ### Requirement: Focus and closing of the dialog "Send invitations?"
-The dialog SHALL place the focus and close as the dialog "Remind the line-up?" does, before, during and after a failed send, with "Send invitations" in place of "Send reminders". When the page no longer offers the button, a dialog that closes without a send SHALL put the focus on the main heading of the page.
+The dialog SHALL place the focus and close as the dialog "Remind the line-up?" does, before, during and after a failed send, with "Send invitations" in place of "Send reminders". When the page no longer offers the button, a dialog that closes without a send SHALL put the focus on the main heading of the page. The focus SHALL also move there when the button has the focus and the page stops offering it. A button that only becomes disabled SHALL keep the focus.
 
 #### Scenario: Closing without a send
 - **WHEN** an organizer opens the dialog and presses Enter, another time Escape and another time clicks outside it
@@ -131,6 +131,14 @@ The dialog SHALL place the focus and close as the dialog "Remind the line-up?" d
 #### Scenario: Close attempt during the send
 - **WHEN** an organizer presses "Send invitations" in the dialog and then Escape before the server answers
 - **THEN** the dialog stays open, and "Back" and "Send invitations" are disabled
+
+#### Scenario: Button with the focus goes
+- **WHEN** the focus is on "Send invitations (2)" and the page reads its data again after another organizer invited both members
+- **THEN** the page offers no button "Send invitations" and the main heading has the focus
+
+#### Scenario: Button with the focus becomes disabled
+- **WHEN** the focus is on "Send invitations (2)" and the page reads its data again after the only gathering was cancelled
+- **THEN** the button has `aria-disabled="true"` and still has the focus
 
 ### Requirement: Notice after a send from the shortlist
 After a successful send the dialog SHALL close and the page SHALL show the alert `invitations-sent` with the count of the server, such as "4 members invited.", in German "4 Mitglieder eingeladen.", at the place and in the form of "Notice after reminding the line-up". It SHALL take the focus. The sections "Shortlisted" and "Asked" SHALL then show the state after the send.
