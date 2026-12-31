@@ -1,117 +1,29 @@
-import { useId, useRef } from 'react'
 import type { remindLineUp } from '@/api/generated/api'
 import type { LineUpMember } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
-import { FailureAlert } from '@/components/FailureAlert'
-import { Button } from '@/components/ui/button'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog'
-import { shownLongEnough } from '@/hooks/actionStore'
+import { DialogTrigger } from '@/components/ui/dialog'
 import { useDialogSubmission } from '@/hooks/useDialogSubmission'
-import { joinPlaces } from '@/l10n/places'
-import { type Message, useLocale, useTranslate } from '@/l10n/translate'
-import { messageOfAnswer } from '@/lib/refusal'
-
-const shownNames = 12
-
-type MailTexts = { label: Message; title: Message; question: Message; consequence?: Message; send: Message; sent: (count: number) => Message }
+import { type Message, useTranslate } from '@/l10n/translate'
+import { MailDialog, type MailTexts } from './MailDialog'
 
 type MailLineUpProps = {
   recipients: LineUpMember[]
-  texts: MailTexts
+  texts: MailTexts & { label: Message }
   send: () => ReturnType<typeof remindLineUp>
   onSent: (notice: Message) => Promise<void>
 }
 
 export function MailLineUp({ recipients, texts, send, onSent }: MailLineUpProps) {
   const translate = useTranslate()
-  const { locale } = useLocale()
-  const back = useRef<HTMLButtonElement>(null)
-  const sent = useRef(false)
-  const { open, setOpen, onOpenChange, triggerId, triggerAction, action, pending, failure, submit } = useDialogSubmission()
-  const sendId = useId()
-  const names = joinPlaces(
-    recipients.map((member) => `${member.firstName} ${member.lastName}`),
-    locale,
-  )
-
-  function confirm() {
-    return submit(async () => {
-      const result = await send()
-      if (result.status !== 201) return messageOfAnswer(result, { gone: 'error-project-gone' })
-      await shownLongEnough()
-      sent.current = true
-      setOpen(false)
-      await onSent(texts.sent(result.data.count))
-      return true
-    }, sendId)
-  }
+  const dialog = useDialogSubmission()
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (next) sent.current = false
-        onOpenChange(next)
-      }}
-    >
+    <MailDialog dialog={dialog} recipients={recipients} texts={texts} send={send} onSent={onSent}>
       <DialogTrigger asChild>
-        <ActionButton id={triggerId} action={triggerAction} runningText="running-send" variant="outline">
+        <ActionButton id={dialog.triggerId} action={dialog.triggerAction} runningText="running-send" variant="outline">
           {translate(texts.label.id, texts.label.args)}
         </ActionButton>
       </DialogTrigger>
-      <DialogContent
-        showCloseButton={false}
-        onOpenAutoFocus={(event) => {
-          event.preventDefault()
-          back.current?.focus()
-        }}
-        onCloseAutoFocus={(event) => {
-          if (sent.current) event.preventDefault()
-          sent.current = false
-        }}
-      >
-        <DialogHeader>
-          <DialogTitle>{translate(texts.title.id, texts.title.args)}</DialogTitle>
-          <DialogDescription className="wrap-anywhere">{[texts.question, texts.consequence].flatMap((text) => (text ? translate(text.id, text.args) : [])).join(' ')}</DialogDescription>
-        </DialogHeader>
-        {recipients.length > shownNames ? (
-          <Collapsible>
-            <CollapsibleTrigger asChild>
-              <Button variant="outline" className="h-auto min-h-11 py-2 whitespace-normal aria-expanded:bg-card">
-                {translate('notify-show-names')}
-              </Button>
-            </CollapsibleTrigger>
-            <CollapsibleContent>
-              <p className="wrap-anywhere">{names}</p>
-            </CollapsibleContent>
-          </Collapsible>
-        ) : (
-          <p className="wrap-anywhere">{names}</p>
-        )}
-        <div role="alert" className="empty:hidden">
-          {failure && <FailureAlert failure={failure} />}
-        </div>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button ref={back} variant="outline" disabled={pending}>
-              {translate('overview-remind-back')}
-            </Button>
-          </DialogClose>
-          <ActionButton id={sendId} action={action} runningText="running-send" onClick={() => void confirm()}>
-            {translate(texts.send.id, texts.send.args)}
-          </ActionButton>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    </MailDialog>
   )
 }

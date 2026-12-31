@@ -11,7 +11,7 @@
 
 ## 2. Button, mark and dialog on the page of a project
 
-- [ ] 2.1 Separate the dialog in `client/src/routes/_organizer/projects/-components/MailLineUp.tsx` from its button, without a change of behavior. The existing tests of "Notify line-up" and "Remind line-up" pass unchanged.
+- [x] 2.1 Separate the dialog in `client/src/routes/_organizer/projects/-components/MailLineUp.tsx` from its button, without a change of behavior. The existing tests of "Notify line-up" and "Remind line-up" pass unchanged.
 - [ ] 2.2 Add the texts to `server/locales/en.ftl` and `server/locales/de.ftl` as the specs quote them, with forms for one member and one gathering. Reuse `project-invite-disabled`, `invitations-sent`, `notify-show-names` and `overview-remind-back`. Test every form in both languages.
 - [ ] 2.3 Show the mark of a member who is taken off every gathering in `ShortlistNames.tsx`. Test it alone and together with "Inactive".
 - [ ] 2.4 Add the button to the box in `ProjectShortlist.tsx`. Test the count, no recipient, the disabled state with its description, a begun gathering and gatherings that fail to load.
