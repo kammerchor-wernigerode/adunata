@@ -549,7 +549,7 @@ describe('mail from a row to a member who no longer stands at the gathering', ()
     const deleted = serveRecords(server)
     server.use(
       http.get('*/api/gatherings/5', () => HttpResponse.json({ ...concert, cancelled })),
-      http.get('*/api/gatherings/5/overview', () => HttpResponse.json({ rows: deleted.has('invitation') ? others : [row, ...others], sections: [], cancellationMails: 0, totals })),
+      http.get('*/api/gatherings/5/overview', () => HttpResponse.json({ rows: deleted.has('invitation') ? others : [row, ...others], sections: [], cancellationMails: 0, leftToInvite: 0, totals })),
       http.post(`*/api/invitations/40/${address}`, () => {
         deleted.add('invitation')
         return gone()

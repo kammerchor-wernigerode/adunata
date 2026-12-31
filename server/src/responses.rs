@@ -32,6 +32,8 @@ mod tests {
             },
             outside_span: false,
             mail: None,
+            remindable: false,
+            notifiable: false,
         }
     }
 
@@ -964,6 +966,56 @@ mod integration {
                 json!(mails),
                 "{gathering_id}"
             );
+        }
+    }
+
+    #[tokio::test]
+    async fn overview_names_who_is_left_to_invite_and_who_gets_a_mail() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        gathering_with(
+            &pool,
+            &[
+                ("Anna", None, None),
+                ("Ben", None, None),
+                ("Dora", None, None),
+                ("Emil", Some("accepted"), None),
+            ],
+        )
+        .await;
+        member(&pool, "Frida", "de").await;
+        for change in [
+            "UPDATE participation.invitations SET secret_hash = gen_random_uuid()::text::bytea WHERE member_id IN (SELECT id FROM roster.members WHERE first_name <> 'Ben')",
+            "UPDATE participation.invitations SET notified = false, secret_hash = NULL WHERE member_id = (SELECT id FROM roster.members WHERE first_name = 'Dora')",
+            "UPDATE roster.members SET active = false WHERE first_name = 'Anna'",
+        ] {
+            sqlx::query(change).execute(&pool).await.unwrap();
+        }
+        let overview = overview_of(&pool).await;
+        let active_members: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM roster.members WHERE active")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        let active_rows = 4;
+        assert_eq!(
+            overview["leftToInvite"],
+            json!(active_members - active_rows)
+        );
+        let flags: Vec<Value> = overview["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| json!([row["firstName"], row["remindable"], row["notifiable"]]))
+            .collect();
+        for expected in [
+            json!(["Anna", true, false]),
+            json!(["Ben", false, false]),
+            json!(["Clara", true, false]),
+            json!(["Dora", false, true]),
+            json!(["Emil", false, false]),
+        ] {
+            assert!(flags.contains(&expected), "{expected} in {flags:?}");
         }
     }
 

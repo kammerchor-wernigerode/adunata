@@ -43,4 +43,8 @@ export interface OverviewRow {
   notified: boolean;
   active: boolean;
   mail?: MailState | null;
+  /** Whether the member receives the reminder of the gathering now. False in every row while Adunata refuses the reminder. */
+  remindable: boolean;
+  /** Whether the member receives the notification of the gathering now. False in every row while Adunata refuses the notification. */
+  notifiable: boolean;
 }

@@ -70,6 +70,8 @@ const claraRow: OverviewRow = {
   linkActive: false,
   notified: false,
   active: true,
+  remindable: false,
+  notifiable: true,
   mail: null,
 }
 
@@ -82,13 +84,13 @@ function organizerPage(invitations: Invitation[] = [adaInvited], history?: Route
     getListLineUpAtMockHandler([]),
     getListSectionsMockHandler([]),
     getListInvitationsMockHandler(invitations),
-    getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [], cancellationMails: 0 }),
+    getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [], cancellationMails: 0, leftToInvite: 0 }),
   )
   return renderApp(history ?? '/gatherings/5')
 }
 
 const emptyTotals = { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }
-const overviewWith = (cancellationMails: number) => ({ rows: [], totals: emptyTotals, sections: [], cancellationMails })
+const overviewWith = (cancellationMails: number) => ({ rows: [], totals: emptyTotals, sections: [], cancellationMails, leftToInvite: 0 })
 const asking = (description: string) => screen.getByRole('alertdialog', { name: 'Cancel Rehearsal weekend?', description })
 const unknown = 'Everyone who has a mail about it is informed by mail.'
 
@@ -132,7 +134,7 @@ describe('invitation actions', () => {
   it('offers no link on a cancelled gathering', async () => {
     const totals = { accepted: 0, tentative: 0, declined: 0, pending: 1, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }
     organizerPage([adaInvited], undefined, { ...weekend, cancelled: true })
-    server.use(getOverviewMockHandler({ rows: [claraRow], totals, sections: [], cancellationMails: 0 }))
+    server.use(getOverviewMockHandler({ rows: [claraRow], totals, sections: [], cancellationMails: 0, leftToInvite: 0 }))
     expect(await screen.findByText('Cancelled')).toBeTruthy()
     expect(await screen.findByRole('link', { name: 'Clara Schumann' })).toBeTruthy()
     expect(screen.getByRole('heading', { level: 2, name: 'Invitations' })).toBeTruthy()
@@ -359,7 +361,7 @@ describe('gathering in a project', () => {
 
   function projectPage(gathering: Gathering = inProject, rows: OverviewRow[] = [claraRow], history?: RouterHistory) {
     const rendered = organizerPage(rows.map(() => claraInvited), history, gathering)
-    server.use(getOverviewMockHandler({ rows, totals: { ...totals, pending: rows.length }, sections: [], cancellationMails: 0 }))
+    server.use(getOverviewMockHandler({ rows, totals: { ...totals, pending: rows.length }, sections: [], cancellationMails: 0, leftToInvite: 0 }))
     return rendered
   }
 
@@ -607,7 +609,7 @@ describe('gathering in a project', () => {
     withTakenOut([takenOut(42, 'Ben', 'Adler'), takenOut(43, 'Clara', 'Grün', 1)])
     server.use(
       http.post('*/api/gatherings/5/line-up', () => {
-        server.use(getOverviewMockHandler({ rows: [claraRow], totals: { ...totals, pending: 1 }, sections: [], cancellationMails: 0 }), getListInvitationsMockHandler([claraInvited]), http.get('*/api/gatherings/5/line-up', () => HttpResponse.json([takenOut(42, 'Ben', 'Adler')])))
+        server.use(getOverviewMockHandler({ rows: [claraRow], totals: { ...totals, pending: 1 }, sections: [], cancellationMails: 0, leftToInvite: 0 }), getListInvitationsMockHandler([claraInvited]), http.get('*/api/gatherings/5/line-up', () => HttpResponse.json([takenOut(42, 'Ben', 'Adler')])))
         return HttpResponse.json({ takenOff: 0, takenBack: 1 })
       }),
     )

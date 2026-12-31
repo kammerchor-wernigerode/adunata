@@ -121,12 +121,12 @@ impl Invitation {
 
     #[must_use]
     pub fn awaits_notification(&self) -> bool {
-        self.stands() && !self.notified
+        self.standing().awaits_notification()
     }
 
     #[must_use]
     pub fn awaits_reminder(&self) -> bool {
-        self.stands() && self.notified && self.link.is_some() && self.answer.is_none()
+        self.standing().awaits_reminder()
     }
 
     pub fn mailed(&mut self, link: SecretHash) {

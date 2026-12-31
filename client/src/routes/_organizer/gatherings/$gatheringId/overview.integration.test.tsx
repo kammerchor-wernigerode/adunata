@@ -85,6 +85,8 @@ const base: OverviewRow = {
   linkActive: true,
   notified: true,
   active: true,
+  remindable: false,
+  notifiable: false,
   mail: 'sent',
 }
 const invitationTo = (name: string): [string, string] => [`Send invitation to ${name}`, 'Send invitation']
@@ -95,7 +97,7 @@ const rows: OverviewRow[] = [
   { ...base, invitationId: 2, firstName: 'Ben', lastName: 'Kraus', beds: 'need', bedCount: 1, freeSeats: 0, arrival: '2027-03-12T18:00', departure: '2027-03-14T15:00' },
   { ...base, invitationId: 3, firstName: 'Lena', lastName: 'Wolf', beds: 'offer', bedCount: 3, car: 'none', freeSeats: null, comment: 'Brings scores for the altos', arrival: '2027-03-11T18:00', outsideSpan: true },
   { ...base, ...silent, invitationId: 4, firstName: 'Moritz', lastName: 'Lange', status: 'declined', comment: 'Holiday' },
-  { ...base, ...silent, invitationId: 5, firstName: 'Sophie', lastName: 'Graf', status: 'pending', changedBy: null, changedAt: null, mail: 'failed' },
+  { ...base, ...silent, invitationId: 5, firstName: 'Sophie', lastName: 'Graf', status: 'pending', changedBy: null, changedAt: null, remindable: true, mail: 'failed' },
 ]
 
 function totalsOf(shown: OverviewRow[]): Totals {
@@ -115,7 +117,7 @@ function totalsOf(shown: OverviewRow[]): Totals {
 }
 
 function overviewOf(shown: OverviewRow[]): Overview {
-  return { rows: shown, totals: totalsOf(shown), sections: [], cancellationMails: 0 }
+  return { rows: shown, totals: totalsOf(shown), sections: [], cancellationMails: 0, leftToInvite: 0 }
 }
 
 const overview = overviewOf(rows)
@@ -885,7 +887,7 @@ const sectioned: OverviewRow[] = [
   { ...rows[2]!, sectionId: 1 },
   { ...rows[3]!, sectionId: 2 },
   { ...rows[4]!, sectionId: 1 },
-  { ...base, ...silent, invitationId: 6, firstName: 'Paul', lastName: 'Ernst', status: 'pending', changedBy: null, changedAt: null, sectionId: null },
+  { ...base, ...silent, invitationId: 6, firstName: 'Paul', lastName: 'Ernst', status: 'pending', changedBy: null, changedAt: null, remindable: true, sectionId: null },
 ]
 const sectionedOverview = { ...overviewOf(sectioned), sections }
 
@@ -1307,12 +1309,12 @@ async function clickOutsideDialog() {
 }
 
 describe('remind pending members', () => {
-  const pending = { ...base, ...silent, status: 'pending' as const, changedBy: null, changedAt: null }
+  const pending = { ...base, ...silent, status: 'pending' as const, changedBy: null, changedAt: null, remindable: true }
   const remindRows: OverviewRow[] = [
     base,
     { ...pending, invitationId: 7, firstName: 'Clara', lastName: 'Schmidt' },
     { ...pending, invitationId: 8, firstName: 'Jonas', lastName: 'Weber', mail: 'failed' },
-    { ...pending, invitationId: 9, firstName: 'Paul', lastName: 'Roth', linkActive: false },
+    { ...pending, invitationId: 9, firstName: 'Paul', lastName: 'Roth', linkActive: false, remindable: false },
   ]
   const remindOverview = overviewOf(remindRows)
 
@@ -1909,7 +1911,7 @@ function notifyCalls(status = 201) {
 
 describe('notify members', () => {
   const inProject: Gathering = { ...weekend, projectIds: [7], projects: [{ id: 7, name: 'Weihnachtsoratorium' }] }
-  const waiting = { ...base, ...silent, status: 'pending' as const, changedBy: null, changedAt: null, linkActive: false, notified: false, mail: null }
+  const waiting = { ...base, ...silent, status: 'pending' as const, changedBy: null, changedAt: null, linkActive: false, notified: false, notifiable: true, mail: null }
   const people = [
     ['Clara', 'Schmidt'],
     ['Jonas', 'Weber'],
@@ -1928,13 +1930,13 @@ describe('notify members', () => {
   const notifyRows = (waitingCount: number): OverviewRow[] => [
     base,
     ...Array.from(people.slice(0, waitingCount), ([firstName, lastName], index) => ({ ...waiting, invitationId: 20 + index, firstName: firstName!, lastName: lastName! })),
-    { ...waiting, invitationId: 40, firstName: 'Erik', lastName: 'Still', active: false },
+    { ...waiting, invitationId: 40, firstName: 'Erik', lastName: 'Still', active: false, notifiable: false },
   ]
 
   /** The rows of four waiting members after the active ones were notified. */
   function afterNotifying(): OverviewRow[] {
     const notified = notifyRows(4)
-    for (const row of notified) row.notified = row.active
+    for (const row of notified) Object.assign(row, { notified: row.active, notifiable: false })
     return notified
   }
 
@@ -2207,14 +2209,14 @@ describe('notify members', () => {
   })
 
   it('counts only notified active members with an active link for the reminder in a project', async () => {
-    const pending = { ...base, ...silent, status: 'pending' as const, changedBy: null, changedAt: null }
+    const pending = { ...base, ...silent, status: 'pending' as const, changedBy: null, changedAt: null, remindable: true }
     projectPage(
       inProject,
       overviewOf([
         { ...pending, invitationId: 60, firstName: 'Clara', lastName: 'Schmidt' },
         { ...pending, invitationId: 61, firstName: 'Jonas', lastName: 'Weber' },
-        { ...pending, invitationId: 62, firstName: 'Paul', lastName: 'Roth', notified: false, linkActive: false, mail: null },
-        { ...pending, invitationId: 63, firstName: 'Erik', lastName: 'Still', active: false },
+        { ...pending, invitationId: 62, firstName: 'Paul', lastName: 'Roth', notified: false, linkActive: false, remindable: false, notifiable: true, mail: null },
+        { ...pending, invitationId: 63, firstName: 'Erik', lastName: 'Still', active: false, remindable: false },
       ]),
     )
     expect(await screen.findByRole('button', { name: 'Remind 2 members' })).toBeTruthy()
@@ -2610,7 +2612,7 @@ describe('end of the kept overview', () => {
 describe('sign of a running request', () => {
   showSignsAtOnce()
 
-  const waiting = { ...base, ...silent, status: 'pending' as const, changedBy: null, changedAt: null, linkActive: false, notified: false, mail: null }
+  const waiting = { ...base, ...silent, status: 'pending' as const, changedBy: null, changedAt: null, linkActive: false, notified: false, notifiable: true, mail: null }
   const twoWaiting = overviewOf([
     { ...waiting, invitationId: 20, firstName: 'Clara', lastName: 'Schmidt' },
     { ...waiting, invitationId: 21, firstName: 'Jonas', lastName: 'Weber' },
@@ -2694,7 +2696,7 @@ describe('sign of a running request', () => {
 })
 
 describe('notice after a resend from the overview', () => {
-  const failedRow: OverviewRow = { ...base, ...silent, invitationId: 5, firstName: 'Sophie', lastName: 'Graf', status: 'pending', changedBy: null, changedAt: null, mail: 'failed' }
+  const failedRow: OverviewRow = { ...base, ...silent, invitationId: 5, firstName: 'Sophie', lastName: 'Graf', status: 'pending', changedBy: null, changedAt: null, remindable: true, mail: 'failed' }
 
   async function resendFrom(gathering: Gathering, mail: OverviewRow['mail']) {
     recordInvitationRequests(204)

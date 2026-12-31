@@ -116,7 +116,7 @@ function handlers({ invited = [], list = members, gathering = weekend, summerInv
     getListProjectsMockHandler(projects),
     getListLineUpAtMockHandler([]),
     http.get('*/api/projects/:id/line-up', () => HttpResponse.json(lineUp.map(inLineUp))),
-    getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [], cancellationMails: 0 }),
+    getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [], cancellationMails: 0, leftToInvite: 0 }),
     http.get('*/api/gatherings/:id/invitations', ({ params }) =>
       HttpResponse.json(params.id === '6' ? summerInvitees.map((invitee) => invitation(6, invitee)) : invited.map((invitee) => invitation(5, invitee))),
     ),

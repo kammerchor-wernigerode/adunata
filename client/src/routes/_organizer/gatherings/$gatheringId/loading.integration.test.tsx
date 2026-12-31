@@ -67,6 +67,8 @@ const adaRow: OverviewRow = {
   linkActive: true,
   notified: true,
   active: true,
+  remindable: false,
+  notifiable: false,
   mail: 'sent',
 }
 const responses: Overview = {
@@ -74,6 +76,7 @@ const responses: Overview = {
   totals: { accepted: 1, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 },
   sections: [],
   cancellationMails: 1,
+  leftToInvite: 0,
 }
 const fourSections = ['Soprano', 'Alto', 'Tenor', 'Bass'].map((name, index) => ({ id: index + 1, name }))
 

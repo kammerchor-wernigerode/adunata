@@ -76,6 +76,10 @@ pub struct OverviewRow {
     pub notified: bool,
     pub active: bool,
     pub mail: Option<MailState>,
+    /// Whether the member receives the reminder of the gathering now. False in every row while Adunata refuses the reminder.
+    pub remindable: bool,
+    /// Whether the member receives the notification of the gathering now. False in every row while Adunata refuses the notification.
+    pub notifiable: bool,
 }
 
 impl From<application::OverviewRow> for OverviewRow {
@@ -113,6 +117,8 @@ impl From<application::OverviewRow> for OverviewRow {
             notified: standing.notified,
             active: member.active,
             mail: row.mail.map(MailState::from),
+            remindable: row.remindable,
+            notifiable: row.notifiable,
         }
     }
 }
@@ -157,6 +163,9 @@ pub struct Overview {
     /// How many members get the cancellation mail when the gathering is deleted now. 0 for a gathering that is cancelled or has ended.
     #[serde(rename = "cancellationMails")]
     pub cancellation_mails: usize,
+    /// How many active members have no row, also for a gathering that takes no invitations.
+    #[serde(rename = "leftToInvite")]
+    pub left_to_invite: usize,
 }
 
 impl From<application::Overview> for Overview {
@@ -166,6 +175,7 @@ impl From<application::Overview> for Overview {
             totals: overview.totals.into(),
             sections: overview.sections.into_iter().map(Section::from).collect(),
             cancellation_mails: overview.cancellation_mails,
+            left_to_invite: overview.left_to_invite,
         }
     }
 }

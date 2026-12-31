@@ -80,7 +80,7 @@ describe('place of the warning about the last state', () => {
 
   it('is above the page when responses fail that show no heading', async () => {
     serveRecords(server)
-    server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.json({ rows: [], sections: [], cancellationMails: 0, totals })))
+    server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.json({ rows: [], sections: [], cancellationMails: 0, leftToInvite: 0, totals })))
     const { queryClient } = renderApp('/gatherings/5')
     await areaHeading('Nobody invited yet')
     expect(screen.queryByRole('heading', { level: 2, name: /have answered/ })).toBeNull()
@@ -93,7 +93,7 @@ describe('place of the warning about the last state', () => {
     serveRecords(server)
     server.use(
       http.get('*/api/gatherings/5', () => HttpResponse.json({ ...concert, cancelled: true })),
-      http.get('*/api/gatherings/5/overview', () => HttpResponse.json({ rows: [], sections: [], cancellationMails: 0, totals })),
+      http.get('*/api/gatherings/5/overview', () => HttpResponse.json({ rows: [], sections: [], cancellationMails: 0, leftToInvite: 0, totals })),
     )
     const { queryClient } = renderApp('/gatherings/5')
     await screen.findByText('Nobody is at this gathering.')
@@ -131,7 +131,7 @@ describe('retry from the warning about the last state', () => {
     failing('*/api/gatherings/5/overview')
     await act(() => queryClient.invalidateQueries())
     const warning = await warningBelow(heading)
-    server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.json({ rows: [row], sections: [], cancellationMails: 0, totals })))
+    server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.json({ rows: [row], sections: [], cancellationMails: 0, leftToInvite: 0, totals })))
     await userEvent.click(retryIn(warning))
     await waitFor(() => expect(lastStateWarnings()).toHaveLength(0))
     await waitFor(() => expect(document.activeElement?.id).toBe('overview-answered'))
@@ -284,7 +284,7 @@ describe('warning about the last state after an action that changes the shown ro
     await act(resultRendered)
     expect(screen.queryByText('mail failed')).toBeNull()
     expect(lastStateWarnings()).toHaveLength(1)
-    overview.answer(HttpResponse.json({ rows: [row], sections: [], cancellationMails: 0, totals }))
+    overview.answer(HttpResponse.json({ rows: [row], sections: [], cancellationMails: 0, leftToInvite: 0, totals }))
     await waitFor(() => expect(lastStateWarnings()).toHaveLength(0))
   })
 

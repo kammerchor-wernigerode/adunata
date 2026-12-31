@@ -47,6 +47,8 @@ const sophie: OverviewRow = {
   linkActive: true,
   notified: true,
   active: true,
+  remindable: true,
+  notifiable: false,
   mail: 'failed',
 }
 
@@ -77,6 +79,7 @@ function invitationPage({ row = sophie, locale, gathering }: { row?: OverviewRow
       rows: [row],
       sections: [],
       cancellationMails: 0,
+      leftToInvite: 0,
       totals: { accepted: 0, tentative: 0, declined: 0, pending: 1, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 },
     }),
     getListInvitationsMockHandler([]),
@@ -87,7 +90,7 @@ function invitationPage({ row = sophie, locale, gathering }: { row?: OverviewRow
   return renderApp('/gatherings/5/invitations/40', locale)
 }
 
-const declinedByMember: OverviewRow = { ...sophie, status: 'declined', changedBy: 'member', changedAt: '2026-12-16T17:04:00Z' }
+const declinedByMember: OverviewRow = { ...sophie, status: 'declined', remindable: false, changedBy: 'member', changedAt: '2026-12-16T17:04:00Z' }
 
 describe('invitation page for organizers', () => {
   it.each([
@@ -258,9 +261,10 @@ describe('invitation page for organizers', () => {
     await screen.findByText('Response of Sophie Graf saved.')
     server.use(
       getOverviewMockHandler({
-        rows: [{ ...sophie, status: 'declined', changedBy: 'organizer', changedAt: '2026-12-16T17:04:00Z' }],
+        rows: [{ ...sophie, status: 'declined', remindable: false, changedBy: 'organizer', changedAt: '2026-12-16T17:04:00Z' }],
         sections: [],
         cancellationMails: 0,
+        leftToInvite: 0,
         totals: { accepted: 0, tentative: 0, declined: 1, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 },
       }),
     )
@@ -371,6 +375,7 @@ describe('invitation page for organizers', () => {
         rows: [sophie, { ...sophie, invitationId: 41, firstName: 'Emil', lastName: 'Petersen' }],
         sections: [],
         cancellationMails: 0,
+        leftToInvite: 0,
         totals: { accepted: 0, tentative: 0, declined: 0, pending: 2, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 },
       }),
     )
@@ -441,7 +446,7 @@ function serveRow(row: () => OverviewRow) {
 }
 
 describe('invitation that is not notified', () => {
-  const waiting: OverviewRow = { ...sophie, linkActive: false, notified: false, mail: null }
+  const waiting: OverviewRow = { ...sophie, linkActive: false, notified: false, remindable: false, notifiable: true, mail: null }
 
   it('says so in place of the state of the link and offers no revocation', async () => {
     const { container } = invitationPage()
@@ -493,7 +498,7 @@ describe('invitation that is not notified', () => {
 const takeOff = 'Take off this gathering: Clara Grün'
 
 describe('section "This gathering"', () => {
-  const clara: OverviewRow = { ...sophie, invitationId: 41, firstName: 'Clara', lastName: 'Grün', status: 'accepted', notified: true, mail: 'sent' }
+  const clara: OverviewRow = { ...sophie, invitationId: 41, firstName: 'Clara', lastName: 'Grün', status: 'accepted', notified: true, remindable: false, mail: 'sent' }
   const inProject: Gathering = {
     id: 5,
     title: 'Probe',

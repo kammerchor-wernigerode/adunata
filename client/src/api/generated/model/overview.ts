@@ -16,4 +16,9 @@ export interface Overview {
      * @minimum 0
      */
   cancellationMails: number;
+  /**
+     * How many active members have no row, also for a gathering that takes no invitations.
+     * @minimum 0
+     */
+  leftToInvite: number;
 }

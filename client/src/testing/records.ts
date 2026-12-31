@@ -42,6 +42,8 @@ export const row: OverviewRow = {
   linkActive: true,
   notified: true,
   active: true,
+  remindable: true,
+  notifiable: false,
   mail: 'failed',
 }
 export const inProject: LineUpMember = { memberId: 2, firstName: 'Clara', lastName: 'Schumann', sectionId: 3, active: true, counts, lapsingAcceptances: 0, remindable: false, notifiable: false, linkActive: false }
@@ -72,7 +74,7 @@ export function serveRecords(server: SetupServer) {
       http.get(`*/api/gatherings/${gathering.id}/line-up`, unlessDeleted('gathering', [atGathering])),
       http.get(`*/api/gatherings/${gathering.id}/invitations`, () => HttpResponse.json([])),
       http.get(`*/api/gatherings/${gathering.id}/overview`, () =>
-        deleted.has('gathering') ? gone() : HttpResponse.json({ rows: deleted.has('invitation') ? [] : [row], sections: [], cancellationMails: 0, totals }),
+        deleted.has('gathering') ? gone() : HttpResponse.json({ rows: deleted.has('invitation') ? [] : [row], sections: [], cancellationMails: 0, leftToInvite: 0, totals }),
       ),
     ]),
   )

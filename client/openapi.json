@@ -4390,7 +4390,8 @@
           "rows",
           "totals",
           "sections",
-          "cancellationMails"
+          "cancellationMails",
+          "leftToInvite"
         ],
         "properties": {
           "rows": {
@@ -4413,6 +4414,11 @@
             "type": "integer",
             "description": "How many members get the cancellation mail when the gathering is deleted now. 0 for a gathering that is cancelled or has ended.",
             "minimum": 0
+          },
+          "leftToInvite": {
+            "type": "integer",
+            "description": "How many active members have no row, also for a gathering that takes no invitations.",
+            "minimum": 0
           }
         }
       },
@@ -4426,7 +4432,9 @@
           "outsideSpan",
           "linkActive",
           "notified",
-          "active"
+          "active",
+          "remindable",
+          "notifiable"
         ],
         "properties": {
           "invitationId": {
@@ -4546,6 +4554,14 @@
                 "type": "null"
               }
             ]
+          },
+          "remindable": {
+            "type": "boolean",
+            "description": "Whether the member receives the reminder of the gathering now. False in every row while Adunata refuses the reminder."
+          },
+          "notifiable": {
+            "type": "boolean",
+            "description": "Whether the member receives the notification of the gathering now. False in every row while Adunata refuses the notification."
           }
         }
       },
