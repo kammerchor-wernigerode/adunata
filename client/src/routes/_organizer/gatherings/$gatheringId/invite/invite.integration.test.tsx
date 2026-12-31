@@ -25,7 +25,6 @@ import {
 import type { Gathering, GatheringList, Invitation, LineUpMember, ListedProject, Member, Overview, OverviewRow } from '@/api/generated/model'
 import { clearStoredChoices } from '@/participation/invite/storedChoices'
 import { createBundle, formatMessage } from '@/l10n/bundle'
-import { resultRendered } from '@/lib/resultRendered'
 import { failedText, failure, gone, refusal } from '@/testing/answers'
 import { focusedHeading, pressWithFocusOnBody, recordAlerts, renderApp, violations } from '@/testing/app'
 import { breadcrumbs } from '@/testing/breadcrumbs'
@@ -941,12 +940,9 @@ describe('choice of members to invite', () => {
     const gathering = heldRequest('*/api/gatherings/5')
     server.use(gathering.handler)
     invitations.answer(HttpResponse.json([]))
-    await gathering.asked()
-    await act(resultRendered)
-    expect(screen.queryByRole('heading', { level: 1, name: 'Invite members' })).toBeNull()
-    gathering.answer(HttpResponse.json(weekend))
     await screen.findByRole('heading', { level: 1, name: 'Invite members' })
     expect(rowBoxes()).toHaveLength(3)
+    expect(gathering.count()).toBe(0)
   })
 
   it('shows the choice at once from lists the client holds while they load again', async () => {

@@ -44,7 +44,7 @@ import { activeMembers, gatheringOptions, shortSpan } from '@/participation/invi
 import { preselectionId } from '@/participation/invite/Preselection'
 import { useChoice } from '@/participation/invite/useChoice'
 import { useInvitationSend } from '@/participation/invite/useInvitationSend'
-import { type GatheringLoad, loadGathering } from '../../-components/loadGathering'
+import { loadGathering } from '../../-components/loadGathering'
 
 type InviteSearch = { step?: 'check' }
 
@@ -62,21 +62,16 @@ export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invite
       queryClient.query(getListInvitationsQueryOptions(Number(load.params.gatheringId), onlyMissing)),
       queryClient.query(getListGatheringsQueryOptions(onlyMissing)),
     ])
-    if (!(await loadOpenGathering(load))) return
+    const gathering = await loadGathering(load)
+    if (!gathering) return
+    if (gathering.cancelled || gathering.ended || gathering.projectIds.length > 0) {
+      throw redirect({ to: '/gatherings/$gatheringId', params: load.params })
+    }
     await lists
-    await loadOpenGathering(load)
   },
   remountDeps: ({ params }) => params,
   component: InvitePage,
 })
-
-async function loadOpenGathering(load: GatheringLoad) {
-  const gathering = await loadGathering(load)
-  if (gathering && (gathering.cancelled || gathering.ended || gathering.projectIds.length > 0)) {
-    throw redirect({ to: '/gatherings/$gatheringId', params: load.params })
-  }
-  return gathering
-}
 
 /** The choice of members to invite to a gathering in the steps "Choice" and "Check". Each step has its own entry in the history. The ticks, the search and the view of an entry live in the session storage, or in the state of the entry when the browser refuses to write to the session storage. */
 function InvitePage() {
@@ -92,7 +87,7 @@ function InvitePage() {
   const { action, answered, failureWith, start, followTicks } = useInvitationSend(`gatherings/${id}`)
   const { leaving, step, position, choice, change, keepBeforeCheck } = useChoice({ leaveCheck, onTicksChange: followTicks, holdStep: answered })
   const checkFromChoice = useRouterState({ select: (state) => state.location.state.checkFromChoice })
-  const gathering = useGetGathering(id)
+  const gathering = useGetGathering(id, { query: { refetchOnMount: false } })
   const members = useListMembers()
   const sections = useListSections()
   const invitations = useListInvitations(id)
