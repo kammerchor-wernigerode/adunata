@@ -9,9 +9,12 @@ import { describe, expect, it } from 'vitest'
 import { getGetGatheringCountsQueryKey, getGetGatheringQueryKey, getListProjectGatheringsQueryKey, getOverviewQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
+  getGetGatheringCountsMockHandler,
   getGetGatheringMockHandler,
   getLegalLinksMockHandler,
+  getListGatheringsMockHandler,
   getListLineUpAtMockHandler,
+  getListProjectsMockHandler,
   getListSectionsMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
@@ -637,5 +640,24 @@ describe('gathering in a project', () => {
     projectPage(inProject, [claraRow], history)
     const alert = await screen.findByText('2 members of the line-up taken out. 2 are back at this gathering, not notified yet.')
     expect(alert.closest('[data-arrival-focus]')).toBeTruthy()
+  })
+})
+
+const failOverview = () => server.use(http.get('*/api/gatherings/5/overview', () => new HttpResponse(null, { status: 500 })))
+
+describe('counts after a change on another page while the overview fails', () => {
+  it.each([
+    ['reminds a pending member once the deadline is extended', { ...weekend, deadlinePassed: true }, weekend, { ...adaRow, remindable: false }, ['Remind one member']],
+    ['reminds no inactive member once the gathering joined a project', weekend, inProject, { ...adaRow, active: false }, []],
+  ])('%s', async (_, before, after, row, buttons) => {
+    server.use(getGetGatheringCountsMockHandler(pendingInvitations(0)), getListProjectsMockHandler([]), getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }))
+    organizerPage([row], undefined, before)
+    await userEvent.click(await screen.findByRole('link', { name: 'Edit gathering' }))
+    const save = await screen.findByRole('button', { name: 'Save' })
+    server.use(http.put('*/api/gatherings/5', () => HttpResponse.json(after)), getGetGatheringMockHandler(after))
+    failOverview()
+    await userEvent.click(save)
+    await screen.findByRole('region', { name: 'Responses' })
+    expect(screen.queryAllByRole('button', { name: /^Remind/ }).map(labelOf)).toEqual(buttons)
   })
 })

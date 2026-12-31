@@ -61,6 +61,7 @@ import { problemOf, timeProblems, type GatheringField, type GatheringProblem } f
 import { gatheringTexts } from './gatheringTexts'
 import { gatheringSchema } from './gatheringSchema'
 import { dayOfInput, emptyValues, inputOf, valuesOf, zonesOf, type GatheringValues, type TimesOnDays } from './gatheringValues'
+import { changeOverviewRows, withReminder } from './overviewRows'
 import { usedValues } from './suggestions'
 import { deadlineDays, lastDayToAnswer, type DeadlineUnit } from './deadline'
 import { useChangeMailQuestion } from './useChangeMailQuestion'
@@ -377,6 +378,7 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
   async function settle(result: changeGatheringResponse | createGatheringResponse, values: GatheringInput, addAnother: boolean, fromStep: boolean) {
     if (result.status === 200 || result.status === 201) {
       void reloadGatherings()
+      await changeOverviewRows(queryClient, result.data.id, (row) => withReminder(row, result.data))
       await queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(result.data.id) })
       await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith('/api/projects/') })
