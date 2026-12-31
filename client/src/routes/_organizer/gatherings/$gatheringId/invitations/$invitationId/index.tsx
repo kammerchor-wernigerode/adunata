@@ -106,7 +106,7 @@ function InvitationPage() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: overviewKey })
 
   function showStored(stored: ResponseValues) {
-    const changed: Partial<OverviewRow> = { ...stored, changedBy: 'organizer', changedAt: new Date().toISOString() }
+    const changed: Partial<OverviewRow> = { ...stored, changedBy: 'organizer', changedAt: new Date().toISOString(), remindable: false }
     return reloadAfterSave<typeof overview.data>(queryClient, overviewKey, (shown) =>
       shown?.status === 200
         ? { ...shown, data: { ...shown.data, rows: shown.data.rows.map((other) => (other.invitationId === invitation ? { ...other, ...changed } : other)) } }

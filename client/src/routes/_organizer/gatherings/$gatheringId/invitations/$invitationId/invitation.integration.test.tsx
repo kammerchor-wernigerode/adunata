@@ -272,6 +272,21 @@ describe('invitation page for organizers', () => {
     expect(await screen.findByRole('heading', { level: 2, name: '1 of 1 have answered' })).toBeTruthy()
   })
 
+  it('no longer counts the member for the reminder on the page of the gathering while the overview fails after the save', async () => {
+    invitationPage()
+    await screen.findByRole('radio', { name: 'No' })
+    server.use(
+      http.put('*/api/invitations/40/response', async ({ request }) => HttpResponse.json((await request.json()) as Record<string, unknown>)),
+      http.get('*/api/gatherings/5/overview', () => new HttpResponse(null, { status: 500 })),
+    )
+    await userEvent.click(screen.getByRole('radio', { name: 'No' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    await screen.findByText('Response of Sophie Graf saved.')
+    await userEvent.click(screen.getAllByRole('link', { name: 'Rehearsal weekend' })[0]!)
+    expect(await screen.findByRole('region', { name: 'Responses' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Remind/ })).toBeNull()
+  })
+
   it('returns the focus to "Save response" after a failed save', async () => {
     server.use(http.put('*/api/invitations/40/response', () => new HttpResponse(null, { status: 500 })))
     invitationPage()

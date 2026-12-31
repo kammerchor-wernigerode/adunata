@@ -17,8 +17,8 @@
 
 ## 3. Keep the page right after a change
 
-- [ ] 3.1 In `invite/index.tsx`, lower `leftToInvite` in the cached overview after a successful send, and let `InvitationActions.tsx` show no "Nobody invited yet" next to the notice about invited members. Verify both scenarios of "Page of a gathering after a send of invitations" with an overview whose reload is held back.
-- [ ] 3.2 In `invitations/$invitationId/index.tsx`, set `remindable` to false in the row that a saved response changes when the reload of the overview fails. Verify with a test that the page of the gathering then no longer counts the member for the reminder.
+- [x] 3.1 In `invite/index.tsx`, lower `leftToInvite` in the cached overview after a successful send, and let `InvitationActions.tsx` show no "Nobody invited yet" next to the notice about invited members. Verify both scenarios of "Page of a gathering after a send of invitations" with an overview whose reload is held back.
+- [x] 3.2 In `invitations/$invitationId/index.tsx`, set `remindable` to false in the row that a saved response changes when the reload of the overview fails. Verify with a test that the page of the gathering then no longer counts the member for the reminder.
 
 ## 4. Check in the browser
 

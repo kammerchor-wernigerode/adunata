@@ -22,7 +22,7 @@ import {
   getOverviewMockHandler,
   getReadSettingsMockHandler,
 } from '@/api/generated/api.msw'
-import type { Gathering, GatheringList, Invitation, LineUpMember, ListedProject, Member } from '@/api/generated/model'
+import type { Gathering, GatheringList, Invitation, LineUpMember, ListedProject, Member, Overview, OverviewRow } from '@/api/generated/model'
 import { clearStoredChoices } from '@/participation/invite/storedChoices'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { failedText, failure, gone, refusal } from '@/testing/answers'
@@ -100,6 +100,21 @@ function inLineUp(person: Member): LineUpMember {
   }
 }
 
+const noResponses: Overview = { rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [], cancellationMails: 0, leftToInvite: 0 }
+const hannahRow: OverviewRow = {
+  invitationId: 502,
+  firstName: hannah.firstName,
+  lastName: hannah.lastName,
+  status: 'pending',
+  outsideSpan: false,
+  linkActive: true,
+  notified: true,
+  active: true,
+  remindable: true,
+  notifiable: false,
+  mail: 'sent',
+}
+
 type Setup = { invited?: Member[]; list?: Member[]; gathering?: Gathering; summerInvitees?: Member[]; projects?: ListedProject[]; lineUp?: Member[] }
 
 function handlers({ invited = [], list = members, gathering = weekend, summerInvitees = [hannah, ada], projects = [], lineUp = [] }: Setup) {
@@ -116,7 +131,7 @@ function handlers({ invited = [], list = members, gathering = weekend, summerInv
     getListProjectsMockHandler(projects),
     getListLineUpAtMockHandler([]),
     http.get('*/api/projects/:id/line-up', () => HttpResponse.json(lineUp.map(inLineUp))),
-    getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [], cancellationMails: 0, leftToInvite: 0 }),
+    getOverviewMockHandler(noResponses),
     http.get('*/api/gatherings/:id/invitations', ({ params }) =>
       HttpResponse.json(params.id === '6' ? summerInvitees.map((invitee) => invitation(6, invitee)) : invited.map((invitee) => invitation(5, invitee))),
     ),
@@ -643,6 +658,27 @@ describe('choice of members to invite', () => {
     expect(sent).toEqual([{ memberIds: [1, 3] }])
     expect(router.state.location.pathname).toBe('/gatherings/5')
     await waitFor(() => expect(document.activeElement).toBe(alert.closest('[data-slot="alert"]')))
+  })
+
+  it.each([
+    ['first', 3, 'Invite members', [/Ada Lovelace/], 'One member invited.', 'Invite more members'],
+    ['last', 2, 'Invite more members', [/Ada Lovelace/, /Miriam Çelik/], '2 members invited.', undefined],
+  ])('counts the %s invited members on the page of the gathering while its overview still loads again', async (_, leftToInvite, link, chosen, notice, linkAfterwards) => {
+    recordInvite()
+    openChoice(leftToInvite === 3 ? {} : { invited: [hannah] }, '/gatherings/5')
+    server.use(getOverviewMockHandler({ ...noResponses, rows: leftToInvite === 3 ? [] : [hannahRow], leftToInvite }))
+    await userEvent.click(await screen.findByRole('link', { name: link }))
+    for (const name of chosen) await userEvent.click(await screen.findByRole('checkbox', { name }))
+    await continueToCheck()
+    const overview = heldRequest('*/api/gatherings/5/overview')
+    server.use(overview.handler)
+    await userEvent.click(screen.getByRole('button', { name: /^Send/ }))
+    await screen.findByText(notice)
+    await overview.asked()
+    expect(screen.queryByRole('heading', { name: 'Nobody invited yet' })).toBeNull()
+    expect(screen.queryByRole('link', { name: /^Invite/ })?.textContent).toBe(linkAfterwards)
+    expect(screen.queryByText('Every active member is invited.') === null).toBe(linkAfterwards !== undefined)
+    overview.answer(HttpResponse.json({ ...noResponses, leftToInvite: leftToInvite - chosen.length }))
   })
 
   it('refetches the gathering and the gatherings of its projects after sending', async () => {
