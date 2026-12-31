@@ -12,7 +12,7 @@ export function AskedChoice({ members, ticked, disabled, onTick }: AskedChoicePr
   const translate = useTranslate()
   const short = members.length <= 2
   return (
-    <ul ref={short ? keepRowsWithoutRoom : undefined} className={cn('-mx-5 scroll-py-3 divide-y divide-border overflow-y-auto px-5', !short && 'min-h-32')}>
+    <ul ref={short ? keepRowsWithoutRoom : undefined} className={cn('-mx-5 divide-y divide-border overflow-y-auto px-5 **:data-[slot=checkbox]:scroll-my-3', !short && 'min-h-32')}>
       {members.map(({ memberId, firstName, lastName, declineCount }) => (
         <MemberRow
           key={memberId}
@@ -35,7 +35,7 @@ function keepRowsWithoutRoom(list: HTMLUListElement | null) {
     const isWhole = roomForList(list, dialog) < heightOfLowestRow() + (wasWhole ? roundingInPixels : 0)
     if (isWhole === wasWhole) return
     list.style.flexShrink = isWhole ? '0' : ''
-    if (isWhole && !list.contains(document.activeElement)) dialog.scrollTop = dialog.scrollHeight
+    keepInView(list, dialog)
   }
   const observer = new ResizeObserver(fit)
   for (const part of [dialog, ...dialog.children]) if (part !== list) observer.observe(part)
@@ -51,4 +51,10 @@ function roomForList(list: HTMLElement, dialog: HTMLElement): number {
 
 function heightOfLowestRow(): number {
   return heightOfLowestRowInRem * parseFloat(getComputedStyle(document.documentElement).fontSize)
+}
+
+function keepInView(list: HTMLElement, dialog: HTMLElement) {
+  const focused = document.activeElement
+  if (list.contains(focused)) focused?.scrollIntoView({ block: 'nearest' })
+  else if (dialog.querySelector('[role="alert"]:not(:empty)')) dialog.scrollTop = dialog.scrollHeight
 }
