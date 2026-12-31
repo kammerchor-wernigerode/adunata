@@ -20,7 +20,7 @@ None.
 
 ### Modified Capabilities
 
-- `responses`: new requirements for the number of members left to invite, the recipients in the rows of the overview, the requests of the page of a gathering and the page right after a send of invitations or after a mail that is sent again.
+- `responses`: new requirements for the number of members left to invite, the recipients in the rows of the overview, the requests of the page of a gathering and the page right after a send of invitations, after a mail that is sent again or after a change on another page.
 - `gatherings`: the requirements about the areas of the page of a gathering and their failures no longer treat the invitations as data of their own. The requirement about the time after a deletion no longer names the members, which the page does not load. It gets a new name, because a scenario of a modified requirement cannot be renamed.
 - `user-interface`: the requirements for a failed area and for the warning about the last state say what holds for data that two areas need. Their examples no longer treat the invitations of a gathering as data of their own. The scenario "Requests start together" of "One step for a fast page" no longer names a request for the invitations. A new scenario of that requirement says how the page to invite opens on a slow connection.
 
@@ -28,6 +28,6 @@ None.
 
 - `GET /api/gatherings/{id}/overview` gains `leftToInvite` and, in each row, `remindable` and `notifiable`. No field changes or goes. `GET /api/gatherings/{id}/overview.csv` stays as it is.
 - Server: the crates of the context Participation, mainly `server/participation/application/src/lists.rs`, `server/participation/application/src/invitations.rs`, `server/participation/domain/src/` and `server/participation/adapters/src/overview.rs`.
-- Client: the route `client/src/routes/_organizer/gatherings/$gatheringId/`, the generated API and the test data that hold an overview.
+- Client: the route `client/src/routes/_organizer/gatherings/$gatheringId/`, the forms of a gathering and of a member, the generated API and the test data that hold an overview.
 - `docs/arc42/08-cross-cutting-concepts.md`.
 - No change to the schema of the database, the dependencies or the texts.

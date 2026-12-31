@@ -60,7 +60,8 @@
 - [x] 11.1 In `invitations/$invitationId/index.tsx`, change the row in the cache after a resend and after a revoked link, with the rule for the reminder that `MailNotice.tsx` uses. Verify the scenarios "Resend from the page of the invitation" and "Link revoked" with an overview that fails to load again.
 - [x] 11.2 In `GatheringForm.tsx`, set `remindable` in the cached rows after a save. Verify the scenario "Deadline extended".
 - [x] 11.3 In `MemberForm.tsx`, raise `leftToInvite` in the cached overviews when a saved member is active and was not before. Verify the scenario "Member added", also with a member who was inactive and has a row.
-- [x] 11.4 Let the loader of `invite/index.tsx` ask for the gathering again after the lists. Verify with a list that takes longer than 10 seconds that the title does not show without the choice.
+- [x] 11.4 In `invite/index.tsx`, take the gathering from the loader and do not load it again when the page opens. Verify with a list that takes longer than 10 seconds that the title shows together with the choice and that no second request for the gathering goes out.
+- [ ] 11.5 In `MemberForm.tsx`, count a member who became active only once per form. Verify with a role that fails to save and a second save.
 
 ## Workflow follow-up
 
