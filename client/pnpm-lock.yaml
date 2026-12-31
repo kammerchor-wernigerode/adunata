@@ -182,7 +182,7 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  js-yaml: ^4.3.3
+  orval>js-yaml: ^4.3.3
 
 packageExtensionsChecksum: sha256-HzeL6F2qGHCO20ClixlVJJNZXtxqJ6T9Oc1qZe/zhNg=
 
