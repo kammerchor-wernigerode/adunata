@@ -427,7 +427,7 @@ test('focus runs through the projects first and then through the data', async ({
 })
 
 test('page of a project shows two groups from 1728 px', async ({ page }) => {
-  const [gatherings, own] = [page.getByRole('heading', { name: 'Gatherings', exact: true }), page.getByRole('heading', { level: 2, name: /^Line-up/ })]
+  const [gatherings, own] = [page.getByRole('heading', { name: 'Gatherings', exact: true }), page.getByRole('heading', { level: 2, name: /^Shortlisted/ })]
   await show(page, projectPage, 1728)
   near((await boxOf(own)).top, (await boxOf(gatherings)).top, 'headings')
   expect((await boxOf(own)).left).toBeGreaterThan((await boxOf(gatherings)).right)
@@ -442,6 +442,7 @@ test('page of a project shows two groups from 1728 px', async ({ page }) => {
   expect(edit.left).toBeGreaterThan(counts.right)
   expect(edit.right).toBeGreaterThan((await boxOf(groupOf(page, 'left'))).right - 32)
   const [ownSection, askedSection] = [await boxOf(page.locator('section[aria-labelledby=line-up-heading]')), await boxOf(page.locator('section[aria-labelledby=asked-heading]'))]
+  near(ownSection.top, (await boxOf(page.locator('section[aria-labelledby=shortlist-heading]'))).bottom + 32, 'line-up')
   near(askedSection.top, ownSection.bottom + 32, 'asked members')
   await resize(page, 1727)
   expect((await boxOf(own)).top).toBeGreaterThan((await boxOf(gatherings)).bottom)
@@ -471,6 +472,8 @@ test('project without content shows two groups', async ({ page }) => {
   await show(page, projectPage, 1920)
   expect(await sideBySide(page)).toBe(true)
   await expect(groupOf(page, 'left').getByRole('heading', { name: 'Gatherings' })).toBeVisible()
+  await expect(groupOf(page, 'right').getByRole('heading', { name: 'Shortlisted (0)' })).toBeVisible()
+  await expect(groupOf(page, 'right').getByRole('link', { name: 'Shortlist members' })).toBeVisible()
   await expect(groupOf(page, 'right').getByRole('heading', { name: 'Line-up (0)' })).toBeVisible()
   await expect(groupOf(page, 'right').getByRole('link', { name: 'Set line-up' })).toBeVisible()
 })

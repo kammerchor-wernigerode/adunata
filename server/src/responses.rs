@@ -1965,6 +1965,59 @@ mod integration {
         assert_eq!(link_hashes(&pool, project).await, [secret::hash(&secret)]);
     }
 
+    async fn project_with_shortlist(pool: &PgPool, last_day_ago: Option<i32>) {
+        let project: i64 = sqlx::query_scalar(
+            "INSERT INTO planning.projects (name) VALUES ('Weihnachtsoratorium') RETURNING id",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        if let Some(days) = last_day_ago {
+            let id = gathering(pool, "Probe", -days - 2, -days).await;
+            join(pool, id, project).await;
+        }
+        for name in ["Clara", "Mia"] {
+            sqlx::query(
+                "INSERT INTO participation.shortlists (project_id, member_id) VALUES ($1, $2)",
+            )
+            .bind(project)
+            .bind(member(pool, name, "de").await)
+            .execute(pool)
+            .await
+            .unwrap();
+        }
+    }
+
+    async fn shortlisted(pool: &PgPool) -> i64 {
+        sqlx::query_scalar("SELECT count(*) FROM participation.shortlists")
+            .fetch_one(pool)
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_shortlist_alone_expires_with_its_project() {
+        let database = fresh_database().await;
+        let pool = database.pool();
+        project_with_shortlist(&pool, Some(366)).await;
+        assert_eq!(
+            logged_deletion(&pool).await,
+            numbers(json!({ "line_ups_and_links": 2 }))
+        );
+        assert_eq!(shortlisted(&pool).await, 0);
+    }
+
+    #[tokio::test]
+    async fn a_shortlist_within_the_period_or_without_a_gathering_stays() {
+        for last_day_ago in [Some(365), None] {
+            let database = fresh_database().await;
+            let pool = database.pool();
+            project_with_shortlist(&pool, last_day_ago).await;
+            run_default_retention(&pool).await;
+            assert_eq!(shortlisted(&pool).await, 2, "{last_day_ago:?}");
+        }
+    }
+
     async fn link_hashes(pool: &PgPool, project: i64) -> Vec<Vec<u8>> {
         sqlx::query_scalar(
             "SELECT secret_hash FROM participation.project_links WHERE project_id = $1",

@@ -228,6 +228,7 @@ impl Ports {
         let restored = LineUp::restored(
             line_up.project(),
             line_up.members().clone(),
+            line_up.shortlisted().clone(),
             line_up.links().clone(),
         );
         self.write(|stored| stored.line_ups.insert(line_up.project(), restored));
@@ -239,6 +240,12 @@ impl Ports {
         let named: Vec<GatheringId> = named.iter().copied().map(GatheringId).collect();
         let secret = hash(&format!("project-{project}-{member}"));
         line_up.ask(MemberId(member), secret, &named).unwrap();
+        self.with_line_up(&line_up)
+    }
+
+    pub fn with_shortlisted(self, project: i64, ids: &[i64]) -> Self {
+        let mut line_up = self.line_up(project);
+        line_up.shortlist(&members(ids), &[], &members(ids));
         self.with_line_up(&line_up)
     }
 
@@ -976,6 +983,20 @@ impl LineUpQueries<Connection> for Ports {
         }))
     }
 
+    async fn projects_shortlisting(
+        &self,
+        _: &mut Connection,
+        member: MemberId,
+    ) -> Result<Vec<ProjectId>, Failure> {
+        Ok(self.write(|stored| {
+            let line_ups = stored.line_ups.values();
+            line_ups
+                .filter(|line_up| line_up.shortlisted().contains(&member))
+                .map(LineUp::project)
+                .collect()
+        }))
+    }
+
     async fn projects_with_link_of(
         &self,
         _: &mut Connection,
@@ -990,14 +1011,16 @@ impl LineUpQueries<Connection> for Ports {
         }))
     }
 
-    async fn projects_with_line_up_or_links(
+    async fn projects_with_rows(
         &self,
         _: &mut Connection,
         among: &[ProjectId],
     ) -> Result<Vec<ProjectId>, Failure> {
         let has_rows = |id: &ProjectId| {
             let line_up = self.line_up(id.0);
-            !line_up.members().is_empty() || !line_up.links().is_empty()
+            !line_up.members().is_empty()
+                || !line_up.links().is_empty()
+                || !line_up.shortlisted().is_empty()
         };
         Ok(among.iter().copied().filter(has_rows).collect())
     }
@@ -1126,8 +1149,10 @@ impl Members<Connection> for Ports {
                 for line_up in stored.line_ups.values_mut() {
                     let mut members = line_up.members().clone();
                     members.remove(&deleted);
+                    let mut shortlisted = line_up.shortlisted().clone();
+                    shortlisted.remove(&deleted);
                     let links = line_up.links().clone();
-                    *line_up = LineUp::restored(line_up.project(), members, links);
+                    *line_up = LineUp::restored(line_up.project(), members, shortlisted, links);
                 }
             });
         }

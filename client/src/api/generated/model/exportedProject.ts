@@ -6,10 +6,12 @@ import type { ExportedProjectLink } from './exportedProjectLink';
 import type { ExportedProjectName } from './exportedProjectName';
 
 /**
- * A project whose line-up holds the member or that has a record of a link for the member.
+ * A project whose line-up or shortlist holds the member or that has a record of a link for the member.
  */
 export interface ExportedProject {
   project: ExportedProjectName;
   inLineUp: boolean;
+  /** Whether organizers shortlisted the member for the project. */
+  shortlisted: boolean;
   link?: ExportedProjectLink | null;
 }

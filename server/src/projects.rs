@@ -503,6 +503,7 @@ mod integration {
         let clara = instance.member("Clara").await;
         for statement in [
             "INSERT INTO participation.line_ups (project_id, member_id) SELECT $1, $2 WHERE $3 > 0",
+            "INSERT INTO participation.shortlists (project_id, member_id) SELECT $1, $2 WHERE $3 > 0",
             "INSERT INTO participation.project_links (project_id, member_id, asked) SELECT $1, $2, true WHERE $3 > 0",
             "INSERT INTO participation.asked_declines (project_id, member_id, gathering_id) VALUES ($1, $2, $3)",
             "INSERT INTO participation.project_mail_gatherings (project_id, member_id, gathering_id) VALUES ($1, $2, $3)",
@@ -524,6 +525,7 @@ mod integration {
             "planning.projects",
             "planning.gathering_projects",
             "participation.line_ups",
+            "participation.shortlists",
             "participation.project_links",
             "participation.asked_declines",
             "participation.project_mail_gatherings",

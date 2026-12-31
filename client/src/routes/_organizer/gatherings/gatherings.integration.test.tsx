@@ -20,6 +20,7 @@ import {
   getListMembersMockHandler,
   getListProjectGatheringsMockHandler,
   getListSectionsMockHandler,
+  getListShortlistMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, GatheringInput, ListedGathering, ListedProject, ResponseCounts } from '@/api/generated/model'
@@ -1544,6 +1545,7 @@ describe('gathering list by project', () => {
       getListProjectGatheringsMockHandler({ upcoming: [], pastAndCancelled: [] }),
       getListLineUpMockHandler([]),
       getListAskedMockHandler([]),
+      getListShortlistMockHandler([]),
       getListSectionsMockHandler([]),
     )
     const { router } = renderApp('/gatherings')

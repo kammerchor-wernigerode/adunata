@@ -657,6 +657,7 @@ mod integration {
     fn assert_same(found: &LineUp, expected: &LineUp) {
         assert_eq!(found.project(), expected.project());
         assert_eq!(found.members(), expected.members());
+        assert_eq!(found.shortlisted(), expected.shortlisted());
         assert_eq!(found.links(), expected.links());
     }
 
@@ -678,8 +679,11 @@ mod integration {
         let second = GatheringId(gathering(&pool, "Konzert", 5, 6).await);
         let clara = MemberId(member(&pool, "Clara", "de").await);
         let ben = MemberId(member(&pool, "Ben", "de").await);
+        let mia = MemberId(member(&pool, "Mia", "de").await);
+        let pia = MemberId(member(&pool, "Pia", "de").await);
         let mut connection = pool.acquire().await.unwrap();
         let mut expected = LineUp::empty(passion);
+        expected.shortlist(&[mia, pia], &[], &[mia, pia]);
         expected.ask(clara, hash("clara"), &[first, second]);
         expected.ask_through_join(clara, hash("unused"), Some((first, hash("old"))));
         expected.decline(clara, first, Some("ill".to_owned()), ANSWERED_AT);
@@ -697,7 +701,7 @@ mod integration {
         assert_same(&found[1], &expected);
 
         let mut changed = found[1].clone();
-        changed.join(&[clara]);
+        changed.join(&[clara, mia]);
         changed.remove(&[ben]);
         Tables
             .store_line_up(&mut connection, &changed)
@@ -829,12 +833,19 @@ mod integration {
             [requiem]
         );
         let empty = project(&pool, "Motetten").await;
-        let named = [empty, requiem, passion];
-        let with_rows = Tables
-            .projects_with_line_up_or_links(&mut connection, &named)
+        let planned = project(&pool, "Messiah").await;
+        let mut shortlisting = LineUp::empty(planned);
+        shortlisting.shortlist(&[clara], &[], &[clara]);
+        Tables
+            .store_line_up(&mut connection, &shortlisting)
             .await
             .unwrap();
-        assert_eq!(with_rows, [passion, requiem]);
+        let named = [empty, requiem, passion, planned];
+        let with_rows = Tables
+            .projects_with_rows(&mut connection, &named)
+            .await
+            .unwrap();
+        assert_eq!(with_rows, [passion, requiem, planned]);
     }
 
     #[tokio::test]

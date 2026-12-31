@@ -57,6 +57,7 @@ const pagesWithInput = [
   { path: '/gatherings/5/edit', input: field('Title'), ...ofGathering },
   { path: '/projects/7/edit', input: field('Name'), ...ofProject },
   { path: '/projects/7/line-up', input: checkbox(/Clara/), ...ofProject },
+  { path: '/projects/7/shortlist', input: checkbox(/Ada/), ...ofProject },
   { path: '/gatherings/6/line-up', input: checkbox(/Clara/), ...ofGathering },
   { path: '/projects/7/invite', input: checkbox(/Ada/), ...ofProject },
   { path: '/gatherings/5/invite', input: checkbox(/Ada/), ...ofGathering },
@@ -330,6 +331,9 @@ describe('record that data below it finds gone', () => {
   it.each([
     ['/projects/7/line-up', '*/api/projects/7/line-up', 'project'],
     ['/projects/7/line-up', '*/api/projects/7/gatherings', 'project'],
+    ['/projects/7', '*/api/projects/7/shortlist', 'project'],
+    ['/projects/7/shortlist', '*/api/projects/7/shortlist', 'project'],
+    ['/projects/7/shortlist', '*/api/projects/7/asked', 'project'],
     ['/gatherings/6/line-up', '*/api/gatherings/6/line-up', 'gathering'],
     ['/gatherings/6', '*/api/gatherings/6/overview', 'gathering'],
     ['/gatherings/5/invitations/40', '*/api/gatherings/5/overview', 'gathering'],

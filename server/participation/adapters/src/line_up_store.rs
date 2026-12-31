@@ -40,13 +40,20 @@ struct OldLinkRow {
     link_hash: Vec<u8>,
 }
 
-async fn members_of(connection: &mut PgConnection, projects: &[i64]) -> Result<Members, Failure> {
-    let rows: Vec<(i64, i64)> = sqlx::query_as(
-        "SELECT project_id, member_id FROM participation.line_ups WHERE project_id = ANY($1)",
-    )
-    .bind(projects)
-    .fetch_all(connection)
-    .await?;
+const LINE_UPS: &str =
+    "SELECT project_id, member_id FROM participation.line_ups WHERE project_id = ANY($1)";
+const SHORTLISTS: &str =
+    "SELECT project_id, member_id FROM participation.shortlists WHERE project_id = ANY($1)";
+
+async fn members_of(
+    connection: &mut PgConnection,
+    query: &'static str,
+    projects: &[i64],
+) -> Result<Members, Failure> {
+    let rows: Vec<(i64, i64)> = sqlx::query_as(query)
+        .bind(projects)
+        .fetch_all(connection)
+        .await?;
     let mut members = Members::new();
     for (project, member) in rows {
         members
@@ -130,6 +137,27 @@ async fn store_members(connection: &mut PgConnection, line_up: &LineUp) -> Resul
         .execute(&mut *connection)
         .await?;
     sqlx::query("INSERT INTO participation.line_ups (project_id, member_id) SELECT $1, unnest($2::bigint[]) ON CONFLICT DO NOTHING")
+        .bind(line_up.project().0)
+        .bind(identifiers::members(&staying))
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
+async fn store_shortlisted(connection: &mut PgConnection, line_up: &LineUp) -> Result<(), Failure> {
+    let (staying, gone): (Vec<MemberId>, Vec<MemberId>) = line_up
+        .changed_members()
+        .iter()
+        .copied()
+        .partition(|member| line_up.shortlisted().contains(member));
+    sqlx::query(
+        "DELETE FROM participation.shortlists WHERE project_id = $1 AND member_id = ANY($2)",
+    )
+    .bind(line_up.project().0)
+    .bind(identifiers::members(&gone))
+    .execute(&mut *connection)
+    .await?;
+    sqlx::query("INSERT INTO participation.shortlists (project_id, member_id) SELECT $1, unnest($2::bigint[]) ON CONFLICT DO NOTHING")
         .bind(line_up.project().0)
         .bind(identifiers::members(&staying))
         .execute(connection)
@@ -308,7 +336,8 @@ impl LineUpRepository<PgConnection> for Tables {
         projects: &[ProjectId],
     ) -> Result<Vec<LineUp>, Failure> {
         let ids = identifiers::projects(projects);
-        let members = members_of(connection, &ids).await?;
+        let members = members_of(connection, LINE_UPS, &ids).await?;
+        let shortlisted = members_of(connection, SHORTLISTS, &ids).await?;
         let links = links_of(connection, &ids).await?;
         Ok(projects
             .iter()
@@ -316,6 +345,7 @@ impl LineUpRepository<PgConnection> for Tables {
                 LineUp::restored(
                     *project,
                     members.get(project).cloned().unwrap_or_default(),
+                    shortlisted.get(project).cloned().unwrap_or_default(),
                     links.get(project).cloned().unwrap_or_default(),
                 )
             })
@@ -330,6 +360,7 @@ impl LineUpRepository<PgConnection> for Tables {
         let project = line_up.project();
         let changes = changes_of(line_up);
         store_members(connection, line_up).await?;
+        store_shortlisted(connection, line_up).await?;
         store_links(connection, project, &changes).await?;
         store_declines(connection, project, &changes).await?;
         store_named(connection, project, &changes).await?;
@@ -344,6 +375,7 @@ impl LineUpRepository<PgConnection> for Tables {
         for statement in [
             "SELECT 1 FROM participation.project_links WHERE project_id = ANY($1) ORDER BY project_id, member_id FOR UPDATE",
             "SELECT 1 FROM participation.line_ups WHERE project_id = ANY($1) ORDER BY project_id, member_id FOR UPDATE",
+            "SELECT 1 FROM participation.shortlists WHERE project_id = ANY($1) ORDER BY project_id, member_id FOR UPDATE",
         ] {
             sqlx::query(statement)
                 .bind(identifiers::projects(projects))
@@ -364,6 +396,7 @@ impl LineUpRepository<PgConnection> for Tables {
             "DELETE FROM participation.project_link_old_links WHERE project_id = ANY($1)",
             "DELETE FROM participation.project_links WHERE project_id = ANY($1)",
             "DELETE FROM participation.line_ups WHERE project_id = ANY($1)",
+            "DELETE FROM participation.shortlists WHERE project_id = ANY($1)",
         ];
         delete_rows(connection, &statements, &identifiers::projects(projects)).await
     }
@@ -378,6 +411,8 @@ impl LineUpRepository<PgConnection> for Tables {
             "DELETE FROM participation.project_links WHERE member_id = $1",
             "SELECT 1 FROM participation.line_ups WHERE member_id = $1 ORDER BY project_id FOR UPDATE",
             "DELETE FROM participation.line_ups WHERE member_id = $1",
+            "SELECT 1 FROM participation.shortlists WHERE member_id = $1 ORDER BY project_id FOR UPDATE",
+            "DELETE FROM participation.shortlists WHERE member_id = $1",
         ] {
             sqlx::query(statement)
                 .bind(member.0)
@@ -445,6 +480,20 @@ impl LineUpQueries<PgConnection> for Tables {
         Ok(found.into_iter().map(ProjectId).collect())
     }
 
+    async fn projects_shortlisting(
+        &self,
+        connection: &mut PgConnection,
+        member: MemberId,
+    ) -> Result<Vec<ProjectId>, Failure> {
+        let found: Vec<i64> = sqlx::query_scalar(
+            "SELECT project_id FROM participation.shortlists WHERE member_id = $1 ORDER BY project_id",
+        )
+        .bind(member.0)
+        .fetch_all(connection)
+        .await?;
+        Ok(found.into_iter().map(ProjectId).collect())
+    }
+
     async fn projects_with_link_of(
         &self,
         connection: &mut PgConnection,
@@ -457,12 +506,12 @@ impl LineUpQueries<PgConnection> for Tables {
         Ok(found.into_iter().map(ProjectId).collect())
     }
 
-    async fn projects_with_line_up_or_links(
+    async fn projects_with_rows(
         &self,
         connection: &mut PgConnection,
         among: &[ProjectId],
     ) -> Result<Vec<ProjectId>, Failure> {
-        let found: Vec<i64> = sqlx::query_scalar("SELECT project_id FROM participation.line_ups WHERE project_id = ANY($1) UNION SELECT project_id FROM participation.project_links WHERE project_id = ANY($1) ORDER BY project_id")
+        let found: Vec<i64> = sqlx::query_scalar("SELECT project_id FROM participation.line_ups WHERE project_id = ANY($1) UNION SELECT project_id FROM participation.project_links WHERE project_id = ANY($1) UNION SELECT project_id FROM participation.shortlists WHERE project_id = ANY($1) ORDER BY project_id")
             .bind(identifiers::projects(among))
             .fetch_all(connection)
             .await?;

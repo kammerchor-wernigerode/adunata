@@ -134,7 +134,7 @@ for (const width of [1280, 390]) {
     await page.route('**/api/projects/7/line-up', (route) => route.fulfill({ json: [] }))
     await page.route('**/api/projects/7/gatherings', (route) => route.fulfill({ json: { upcoming: [{ gathering, counts: totals, otherProjects: [] }], pastAndCancelled: [] } }))
     await page.setViewportSize({ width, height: 844 })
-    for (const path of ['/gatherings/5/invite', '/projects/7/invite']) {
+    for (const path of ['/gatherings/5/invite', '/projects/7/invite', '/projects/7/shortlist']) {
       await open(page, path)
       const boxes = page.getByRole('checkbox')
       await expect(boxes, path).toHaveCount(members.length + 1)

@@ -54,6 +54,7 @@ const answers: Record<string, unknown> = {
   'projects/7/gatherings': { upcoming: [], pastAndCancelled: [] },
   'projects/7/asked': [],
   'projects/7/line-up': lineUp,
+  'projects/7/shortlist': [],
 }
 
 export async function serve(page: Page): Promise<void> {
