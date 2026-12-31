@@ -1,5 +1,5 @@
 import { type ReactNode, useId, useRef } from 'react'
-import type { remindLineUp } from '@/api/generated/api'
+import type { inviteFromShortlist, remindLineUp } from '@/api/generated/api'
 import type { LineUpMember } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
 import { FailureAlert } from '@/components/FailureAlert'
@@ -28,12 +28,13 @@ type MailDialogProps = {
   dialog: ReturnType<typeof useDialogSubmission>
   recipients: Pick<LineUpMember, 'firstName' | 'lastName'>[]
   texts: MailTexts
-  send: () => ReturnType<typeof remindLineUp>
+  send: () => ReturnType<typeof remindLineUp | typeof inviteFromShortlist>
   onSent: (notice: Message) => Promise<void>
+  onClosedUnsent?: () => void
   children?: ReactNode
 }
 
-export function MailDialog({ dialog, recipients, texts, send, onSent, children }: MailDialogProps) {
+export function MailDialog({ dialog, recipients, texts, send, onSent, onClosedUnsent, children }: MailDialogProps) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const back = useRef<HTMLButtonElement>(null)
@@ -74,6 +75,7 @@ export function MailDialog({ dialog, recipients, texts, send, onSent, children }
         }}
         onCloseAutoFocus={(event) => {
           if (sent.current) event.preventDefault()
+          else onClosedUnsent?.()
           sent.current = false
         }}
       >

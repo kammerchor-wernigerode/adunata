@@ -1052,6 +1052,19 @@ shortlist-page-title = Mitglieder vormerken
 shortlist-subtitle = für das Projekt { $name }
 shortlist-not-invited = Noch nicht eingeladen
 shortlist-taken-off = von allen Treffen genommen
+shortlist-invite = Einladungen senden ({ $count })
+shortlist-invite-title = Einladungen senden?
+shortlist-invite-text = { $count ->
+        [one] Ein Mitglied bekommt per Mail eine Einladung zum Projekt { $name } mit { $gatherings ->
+            [one] einem
+           *[other] { $gatherings }
+        } Treffen.
+       *[other] { $count } Mitglieder bekommen per Mail eine Einladung zum Projekt { $name } mit { $gatherings ->
+            [one] einem
+           *[other] { $gatherings }
+        } Treffen.
+    }
+shortlist-invite-send = Einladungen senden
 shortlist-empty = Niemand vorgemerkt.
 shortlist-group-trigger = { $name }, { $count } vorgemerkt
 shortlist-no-section-trigger = Ohne Register, { $count } vorgemerkt
