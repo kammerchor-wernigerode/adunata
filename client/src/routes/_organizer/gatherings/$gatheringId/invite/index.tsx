@@ -22,7 +22,7 @@ import {
   useListProjects,
   useListSections,
 } from '@/api/generated/api'
-import type { OverviewRow } from '@/api/generated/model'
+import type { Overview, OverviewRow } from '@/api/generated/model'
 import { NotFound } from '@/app/NotFound'
 import { destinationSteps, gatheringStep } from '@/app/steps'
 import { FieldFailed } from '@/components/FieldFailed'
@@ -167,21 +167,29 @@ function InvitePage() {
       gone: 'error-gathering-gone',
       request: () => invite(id, { memberIds: chosen.map((member) => member.id) }),
       openNextPage: async (count) => {
-        await lowerLeftToInvite()
+        await countInvitedInOverview()
         return navigate({ to: '/gatherings/$gatheringId', params: { gatheringId }, state: { invited: count } })
       },
       refreshLists,
     })
   }
 
-  async function lowerLeftToInvite() {
+  async function countInvitedInOverview() {
     const queryKey = getOverviewQueryKey(id)
     await queryClient.cancelQueries({ queryKey })
-    const stillOffered = notInvited.length - chosen.length
-    changeCached<overviewResponse>(queryClient, queryKey, (cached) =>
-      cached.status === 200 ? { ...cached, data: { ...cached.data, leftToInvite: Math.max(stillOffered, cached.data.leftToInvite - withoutNewRow(cached.data.rows).length) } } : cached,
-    )
+    changeCached<overviewResponse>(queryClient, queryKey, (cached) => (cached.status === 200 ? { ...cached, data: withInvited(cached.data) } : cached))
     await queryClient.invalidateQueries({ queryKey, refetchType: 'none' })
+  }
+
+  function withInvited(overview: Overview): Overview {
+    const { rows, totals, leftToInvite } = overview
+    const stillOffered = notInvited.length - chosen.length
+    const uncounted = withoutNewRow(rows).length
+    return {
+      ...overview,
+      leftToInvite: Math.max(stillOffered, leftToInvite - uncounted),
+      totals: rows.length === 0 ? { ...totals, pending: totals.pending + uncounted } : totals,
+    }
   }
 
   function withoutNewRow(rows: OverviewRow[]) {
@@ -201,7 +209,8 @@ function InvitePage() {
 
   function refreshLists() {
     addInvitedToList()
-    const queryKeys = [getListInvitationsQueryKey(id), getOverviewQueryKey(id), getListGatheringsQueryKey(), getGetGatheringQueryKey(id), getGetGatheringCountsQueryKey(id)]
+    void queryClient.invalidateQueries({ queryKey: getListInvitationsQueryKey(id), refetchType: 'none' })
+    const queryKeys = [getListGatheringsQueryKey(), getGetGatheringQueryKey(id), getGetGatheringCountsQueryKey(id)]
     for (const queryKey of queryKeys) void queryClient.invalidateQueries({ queryKey, refetchType: 'all' })
     void queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(getListProjectsQueryKey()[0]), refetchType: 'all' })
   }

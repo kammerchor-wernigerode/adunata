@@ -60,7 +60,7 @@ export function InvitationActions({ gathering, deleted, warnedAbove }: { gatheri
   const lineUpSize = lineUp?.length
   const projects = inProject ? gathering.projects : undefined
   const overviewData = availableData(overview)
-  const nobody = open && overviewData?.rows.length === 0 && !invitedCount
+  const nobody = open && overviewData?.rows.length === 0 && overviewData.totals.pending === 0
   const heading = inProject ? (nobody ? 'line-up-nobody-title' : 'line-up-at-gathering') : nobody ? 'overview-nobody-title' : 'invitations-title'
 
   useEffect(() => {

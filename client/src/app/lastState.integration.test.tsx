@@ -91,7 +91,7 @@ describe('place of the warning about the last state', () => {
 
   it('is above the page when responses fail that show no heading', async () => {
     serveRecords(server)
-    server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.json({ rows: [], sections: [], cancellationMails: 0, leftToInvite: 0, totals })))
+    server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.json({ rows: [], sections: [], cancellationMails: 0, leftToInvite: 0, totals: { ...totals, pending: 0 } })))
     const { queryClient } = renderApp('/gatherings/5')
     await areaHeading('Nobody invited yet')
     expect(screen.queryByRole('heading', { level: 2, name: /have answered/ })).toBeNull()
@@ -104,7 +104,7 @@ describe('place of the warning about the last state', () => {
     serveRecords(server)
     server.use(
       http.get('*/api/gatherings/5', () => HttpResponse.json({ ...concert, cancelled: true })),
-      http.get('*/api/gatherings/5/overview', () => HttpResponse.json({ rows: [], sections: [], cancellationMails: 0, leftToInvite: 0, totals })),
+      http.get('*/api/gatherings/5/overview', () => HttpResponse.json({ rows: [], sections: [], cancellationMails: 0, leftToInvite: 0, totals: { ...totals, pending: 0 } })),
     )
     const { queryClient } = renderApp('/gatherings/5')
     await screen.findByText('Nobody is at this gathering.')
