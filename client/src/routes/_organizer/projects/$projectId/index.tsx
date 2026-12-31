@@ -1,7 +1,7 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { type QueryKey, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import { getListLineUpQueryKey, getListProjectGatheringsQueryOptions, useGetProject, useListAsked, useListLineUp, useListProjectGatherings, useListSections, useListShortlist } from '@/api/generated/api'
+import { getListAskedQueryKey, getListLineUpQueryKey, getListProjectGatheringsQueryOptions, getListShortlistQueryKey, useGetProject, useListAsked, useListLineUp, useListProjectGatherings, useListSections, useListShortlist } from '@/api/generated/api'
 import type { Project } from '@/api/generated/model'
 import { NotFound } from '@/app/NotFound'
 import { destinationSteps, projectStep } from '@/app/steps'
@@ -80,14 +80,16 @@ function ProjectPage() {
     return invitationCount ? `${first} ${translate('line-up-gathering-saved', { count: invitationCount })}` : first
   }
 
-  async function readLineUpAgain() {
-    void queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
-    await queryClient.refetchQueries({ queryKey: getListLineUpQueryKey(Number(projectId)) }, { cancelRefetch: false })
+  function readAgain() {
+    const changedByMails = { predicate: ({ queryKey }: { queryKey: QueryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) }
+    void queryClient.cancelQueries({ ...changedByMails, type: 'active' }, { silent: true })
+    void queryClient.invalidateQueries(changedByMails)
   }
 
-  async function showSent(message: Message) {
+  async function showSent(message: Message, changed: QueryKey[]) {
     setSent(undefined)
-    await readLineUpAgain()
+    readAgain()
+    await Promise.all(changed.map((queryKey) => queryClient.refetchQueries({ queryKey }, { cancelRefetch: false })))
     setSent(message)
   }
 
@@ -131,8 +133,13 @@ function ProjectPage() {
         left={<ProjectGatherings projectId={project.id} warnedAbove={warnedAbove} />}
         right={
           <>
-            <ProjectShortlist projectId={project.id} warnedAbove={warnedAbove} />
-            <ProjectLineUp project={project} warnedAbove={warnedAbove} onSent={showSent} onFailed={readLineUpAgain} />
+            <ProjectShortlist
+              project={project}
+              warnedAbove={warnedAbove}
+              onSent={(message) => showSent(message, [getListShortlistQueryKey(project.id), getListAskedQueryKey(project.id)])}
+              onFailed={readAgain}
+            />
+            <ProjectLineUp project={project} warnedAbove={warnedAbove} onSent={(message) => showSent(message, [getListLineUpQueryKey(project.id)])} onFailed={readAgain} />
             <ProjectAsked projectId={project.id} warnedAbove={warnedAbove} />
           </>
         }

@@ -967,6 +967,20 @@ shortlist-heading = Shortlisted
 shortlist-page-title = Shortlist members
 shortlist-subtitle = for the project { $name }
 shortlist-not-invited = Not invited yet
+shortlist-taken-off = taken off every gathering
+shortlist-invite = Send invitations ({ $count })
+shortlist-invite-title = Send invitations?
+shortlist-invite-text = { $count ->
+        [one] One member receives an invitation to the project { $name } with { $gatherings ->
+            [one] one gathering
+           *[other] { $gatherings } gatherings
+        } by mail.
+       *[other] { $count } members receive an invitation to the project { $name } with { $gatherings ->
+            [one] one gathering
+           *[other] { $gatherings } gatherings
+        } by mail.
+    }
+shortlist-invite-send = Send invitations
 shortlist-empty = Nobody shortlisted.
 shortlist-group-trigger = { $name }, { $count } shortlisted
 shortlist-no-section-trigger = No section, { $count } shortlisted
