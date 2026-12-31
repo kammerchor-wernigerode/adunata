@@ -1753,6 +1753,36 @@ describe('action "Remind line-up" of a project', () => {
     await waitFor(() => expect(document.activeElement).toBe(trigger))
   })
 
+  it.each([
+    ['succeeds', () => HttpResponse.json({ count: 2 }, { status: 201 })],
+    ['fails', () => new HttpResponse(null, { status: 500 })],
+  ])('reminds nobody a second time when the organizer leaves the page and comes back before the send %s', async (_, answer) => {
+    signedIn([spanned(1), { ...spanned(1), id: 8, name: 'Requiem' }])
+    const members = [...recipients(2), ...lineUp(1).map((member) => Object.assign(member, { memberId: 250, notifiable: true }))]
+    const answers = heldReminder(members)
+    server.use(http.get('*/api/projects/8/line-up', () => HttpResponse.json(members)))
+    const { router } = renderApp('/projects/7')
+    await userEvent.click(within(await openReminder('Remind line-up (2)')).getByRole('button', { name: 'Send reminders' }))
+    await waitFor(() => expect(answers).toHaveLength(1))
+    await act(() => router.navigate({ to: '/projects/$projectId', params: { projectId: '8' } }))
+    await screen.findByRole('heading', { level: 1, name: 'Requiem' })
+    expect(isLocked(await screen.findByRole('button', { name: 'Remind line-up (2)' }))).toBe(false)
+    act(() => router.history.back())
+    await screen.findByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })
+    const button = await screen.findByRole('button', { name: 'Remind line-up (2)' })
+    expect(isLocked(button)).toBe(true)
+    await userEvent.click(button)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    const notification = await openNotification(1)
+    await userEvent.click(within(notification).getByRole('button', { name: 'Back' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    answers[0]!(answer())
+    await waitFor(() => expect(isLocked(screen.getByRole('button', { name: 'Remind line-up (2)' }))).toBe(false))
+    expect(answers).toHaveLength(1)
+    const dialog = await openReminder('Remind line-up (2)')
+    expect(within(dialog).getByRole('alert').textContent).toBe('')
+  })
+
   it('counts the recipients of the line-up on the button and in the dialog and the answer of the server in the notice', async () => {
     signedIn([spanned(1)])
     server.use(getListAskedMockHandler(askedMembers(1, () => ({ firstName: 'Mia', lastName: 'Zander' }))))
