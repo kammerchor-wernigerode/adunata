@@ -45,31 +45,31 @@ In each scenario below the server answers the request with status 500.
 
 #### Scenario: Send of the invitations
 - **WHEN** an organizer presses "Send {count} invitations", in German "{count} Einladungen senden", in the step "Check" of the invite page of a gathering, and `POST` of the invitations fails
-- **THEN** the step shows "Adunata could not do this. If it happens again, tell the operator the error {id}.", in German "Adunata konnte das nicht ausführen. Passiert es wieder, nenne dem Betreiber den Fehler {id}.", and "Send {count} invitations" is enabled and has the focus
+- **THEN** the step shows "This did not work. If it happens again, tell the operator the error {id}.", in German "Das hat nicht geklappt. Passiert es wieder, nenne dem Betreiber den Fehler {id}.", and "Send {count} invitations" is enabled and has the focus
 
 #### Scenario: Save of a line-up
 - **WHEN** an organizer ticks a member on the line-up page of a project, and once more on the line-up page of a gathering, presses "Save", in German "Speichern", and the save fails
-- **THEN** each page shows "Adunata could not do this. If it happens again, tell the operator the error {id}.", in German "Adunata konnte das nicht ausführen. Passiert es wieder, nenne dem Betreiber den Fehler {id}.", and "Save" is enabled and has the focus
+- **THEN** each page shows "This did not work. If it happens again, tell the operator the error {id}.", in German "Das hat nicht geklappt. Passiert es wieder, nenne dem Betreiber den Fehler {id}.", and "Save" is enabled and has the focus
 
 #### Scenario: Sign-in
 - **WHEN** someone enters a mail address on the sign-in page and presses "Send sign-in link", in German "Anmeldelink senden", and the request fails, and someone presses "Sign in", in German "Anmelden", on the page of a sign-in link and the confirmation fails
-- **THEN** each page shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and the pressed button is enabled and has the focus
+- **THEN** each page shows "This did not work. If it happens again, tell the operator the error {id}." and the pressed button is enabled and has the focus
 
 #### Scenario: Step "Check the change"
 - **WHEN** an organizer presses "Save and add to the project", in German "Speichern und ins Projekt hängen", in the step "Check the change" and the save fails before the server took it
-- **THEN** the step shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and "Save and add to the project" is enabled and has the focus
+- **THEN** the step shows "This did not work. If it happens again, tell the operator the error {id}." and "Save and add to the project" is enabled and has the focus
 
 #### Scenario: Controls of a gathering
 - **WHEN** an organizer presses "Take back {name}" in the list "Taken out" of the overview, and "Revoke link", in German "Link widerrufen", on the page of an invitation, and each request fails
-- **THEN** each control shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and the pressed button is enabled and has the focus
+- **THEN** each control shows "This did not work. If it happens again, tell the operator the error {id}." and the pressed button is enabled and has the focus
 
 #### Scenario: Controls of a member of a project
 - **WHEN** an organizer presses "Add to the line-up", in German "Von Hand eintragen", on the page of an asked member, and "Revoke link" in the section "Link to the project", and each request fails
-- **THEN** each section shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and the pressed button is enabled and has the focus
+- **THEN** each section shows "This did not work. If it happens again, tell the operator the error {id}." and the pressed button is enabled and has the focus
 
 #### Scenario: Send in a dialog
 - **WHEN** an organizer presses "Notify", in German "Benachrichtigen", in the dialog of the overview of a gathering, "Send reminders", in German "Erinnerungen senden", in the dialog "Remind members?", in German "Mitglieder erinnern?", and "Send reminders" in the dialog "Remind the line-up?", and each send fails
-- **THEN** each dialog stays open, shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and its send button is enabled and has the focus
+- **THEN** each dialog stays open, shows "This did not work. If it happens again, tell the operator the error {id}." and its send button is enabled and has the focus
 
 #### Scenario: Retry after a failed load
 - **WHEN** a list fails to load, an organizer presses "Try again", in German "Erneut versuchen", in its alert and the load fails again, and a page fails to load, someone presses "Try again" on that page and the load fails again
@@ -180,7 +180,7 @@ When data that already show load again and that load ends without an answer or w
 
 #### Scenario: List with an alert
 - **WHEN** an organizer opens the list of members for the first time and the server answers with status 500
-- **THEN** the alert "Adunata did not answer. Try again in a moment." stands in place of the list
+- **THEN** the alert "The server did not answer. Try again in a moment." stands in place of the list
 
 #### Scenario: Retry of a list
 - **WHEN** the organizer presses "Try again" in that alert and the request has no answer yet

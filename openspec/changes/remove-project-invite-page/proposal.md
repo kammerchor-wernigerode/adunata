@@ -31,4 +31,4 @@ None. The dialog belongs to the asked members of a project.
 - Texts: both catalogs in `server/locales/`. No other change of the server and none of the API.
 - Documentation: `docs/operating/personal-data.md` and `docs/arc42/12-glossary.md`.
 - No migration, no setting and no new dependency.
-- Order of the archive: this change edits requirements that `keep-project-shortlist`, `send-invitations-from-shortlist` and `correct-texts-before-mails` add or change, so those are archived first.
+- Order of the archive: this change edits requirements that `keep-project-shortlist`, `send-invitations-from-shortlist`, `correct-texts-before-mails` and `drop-product-name-from-texts` add or change, so those are archived first.

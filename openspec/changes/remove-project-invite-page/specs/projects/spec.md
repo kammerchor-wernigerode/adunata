@@ -127,7 +127,7 @@ When the send fails, the dialog SHALL stay open with its ticks and show the text
 
 #### Scenario: Server fails
 - **WHEN** the tick of Pia is cleared and the server answers the send with status 500 and an identifier
-- **THEN** the dialog stays open, Pia is still without a tick, and it shows "Adunata could not do this. If it happens again, tell the operator the error {id}."
+- **THEN** the dialog stays open, Pia is still without a tick, and it shows "This did not work. If it happens again, tell the operator the error {id}."
 
 #### Scenario: No gathering takes responses any more
 - **WHEN** the server answers the send with status 422 and the code `noOpenGathering`
@@ -142,7 +142,7 @@ After a failed send, unless the project is gone or the session ended, the page S
 
 #### Scenario: Lost answer
 - **WHEN** the server invites Ben and Mia again, the answer is lost and the page has read its data again
-- **THEN** the dialog still lists both with their ticks and shows "Adunata did not answer. Try again in a moment."
+- **THEN** the dialog still lists both with their ticks and shows "The server did not answer. Try again in a moment."
 
 #### Scenario: Section gone behind the dialog
 - **WHEN** the send fails with status 500 and the page then reads that nobody is asked any more

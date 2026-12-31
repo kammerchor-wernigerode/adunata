@@ -92,15 +92,15 @@ When a send of invitations fails, the step "Check" of the invitation to that gat
 
 #### Scenario: Failure after coming back
 - **WHEN** an organizer jumps from the step "Check" to another invitation and back during a send and the server then answers with status 500
-- **THEN** the step "Check" shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and "Send invitation" enabled
+- **THEN** the step "Check" shows "This did not work. If it happens again, tell the operator the error {id}." and "Send invitation" enabled
 
 #### Scenario: Failure while another page is open
 - **WHEN** an organizer jumps from the step "Check" to another invitation during a send, the server answers with status 500 and the organizer then jumps back
-- **THEN** the other invitation shows no alert, and the step "Check" of the first one shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and "Send invitation" enabled
+- **THEN** the other invitation shows no alert, and the step "Check" of the first one shows "This did not work. If it happens again, tell the operator the error {id}." and "Send invitation" enabled
 
 #### Scenario: Changed ticks during a send that fails
 - **WHEN** an organizer goes back with the browser during a send to a gathering, ticks one more member and presses "Continue", and the server then answers with status 500
-- **THEN** the step "Check" shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and the button to send enabled
+- **THEN** the step "Check" shows "This did not work. If it happens again, tell the operator the error {id}." and the button to send enabled
 
 #### Scenario: Selection begun anew during a send that fails
 - **WHEN** an organizer goes back with the browser during a send to a gathering, removes every tick, leaves the page, opens the invitation again, ticks another member and presses "Continue", and the server then answers with status 500
