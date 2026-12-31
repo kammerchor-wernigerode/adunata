@@ -6,7 +6,7 @@ See the proposal for the motivation. `MailDialog` lays the dialog out as a flex 
 
 A row of `MemberRow` is at least 2.75 rem high, because its label has `min-h-11`.
 
-A static copy of this layout, measured in Chromium at 320 × 568 px with two last names of 100 characters, showed the fault. The content of the dialog was 646 px high in 534 px of room. With the decision below the dialog did not scroll and the list showed 209 px of its 321 px.
+A static copy of this layout, measured in Chromium at 320 × 568 px with two last names of 100 characters, showed the fault. The content of the dialog was 646 px high in 534 px of room. With a list that shrinks the dialog did not scroll and the list showed 209 px of its 321 px.
 
 ## Goals / Non-Goals
 
@@ -21,16 +21,19 @@ A static copy of this layout, measured in Chromium at 320 × 568 px with two las
 
 ## Decisions
 
-### The least height of the list follows the number of members
+### A short list scrolls only where at least 8 rem are left for it
 
-The list may always shrink. Its least height is the smaller of 8 rem and 2.75 rem per member, for example `min(8rem, ${members.length * 2.75}rem)` as an inline `minHeight`, as `TallyBar` sets a computed size. The distinction `scrolls` and the class `shrink-0` go.
+The list may shrink for any number of members. From three members on its least height is 8 rem, as today, so that a long list never pushes the buttons far away.
 
-Each row is at least 2.75 rem high, so this least height never adds room below a short list. From three members on it is 8 rem, as today. One row of 2.75 rem holds a checkbox with the scroll padding of the list, so a focused checkbox and its mark stay visible as a whole. Below the least height the whole dialog scrolls, which the requirement allows.
+A list of one or two members has no least height in CSS. A ref callback on the list measures the room that the greatest height of the dialog leaves beside text and buttons. Below 8 rem the list gets `flex-shrink: 0`, keeps the full height of its rows and the whole dialog scrolls, as today. With 8 rem or more it shrinks and scrolls. A `ResizeObserver` on the dialog and its children repeats the measurement when the window, the size of the text, the question or the alert changes, as `ActionBar` and `TwoGroups` do. The room does not depend on the current height of the list, so the result cannot flip back and forth.
+
+At 390 × 844 px with text at 200 %, title, question and buttons alone are higher than the dialog. A list that shrinks there shows 88 px of a row of 608 px, or one of two short names.
 
 Alternatives considered:
 
-- `min-h-32` for every number of members is one class, but it leaves empty room below one or two short names.
-- No least height lets the list shrink to nothing where text and buttons fill the window, and the members could no longer be reached.
+- A least height of 2.75 rem per member needs no measurement, but a row with a long name or enlarged text is much higher, so the list shows only a part of a row.
+- `min-h-32` for every number of members leaves empty room below one or two short names and still cuts a high row.
+- A media query for the height of the window cannot tell how much room text and buttons take, because that depends on how their lines wrap.
 
 ### The test proves that the dialog itself does not scroll
 
@@ -42,4 +45,4 @@ The change affects no section of `docs/arc42/`. The height of one list is a deta
 
 ## Risks / Trade-offs
 
-- [The least height repeats the height of a row from `MemberRow`] → A row that becomes lower would leave a little room below a short list. The test of the short list catches it.
+- [Two long names with enlarged text make a dialog that scrolls far] → The names stay readable as a whole, and the dialog did the same before this change.

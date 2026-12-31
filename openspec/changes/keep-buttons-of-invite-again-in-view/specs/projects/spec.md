@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Size of the dialog "Invite asked members again?"
-A list that does not fit SHALL scroll inside the dialog for any number of members, so that text and buttons stay in view. A list that fits SHALL take no more height than its rows need. Only where text and buttons leave no room for the list, for example with enlarged text, MAY the whole dialog scroll. The dialog SHALL never scroll sideways or cut a name.
+A list that does not fit SHALL scroll inside the dialog for any number of members, so that text and buttons stay in view. A list that fits SHALL take no more height than its rows need. Only where text and buttons leave less than 8 rem for the list, for example with enlarged text, MAY the whole dialog scroll. A list of one or two members SHALL then show its rows at their full height. The dialog SHALL never scroll sideways or cut a name.
 
 #### Scenario: Sixty members
 - **WHEN** the dialog opens with 60 members at 1280 × 800 px and at 390 × 844 px
@@ -24,3 +24,11 @@ A list that does not fit SHALL scroll inside the dialog for any number of member
 #### Scenario: Short list
 - **WHEN** the dialog opens at 390 × 844 px with one member, and once more with two, whose names each fit on one line
 - **THEN** the list ends right below its last row and does not scroll
+
+#### Scenario: Few members with enlarged text
+- **WHEN** the dialog shows one or two members, with short names or with last names of 100 characters, at 390 × 844 px with text at 200 %
+- **THEN** the whole dialog scrolls, the list shows every row at its full height and does not scroll itself, and each checkbox can be reached with its focus mark visible as a whole
+
+#### Scenario: Three members with enlarged text
+- **WHEN** the dialog shows three members, two of them with last names of 100 characters, at 390 × 844 px with text at 200 %
+- **THEN** the list is 8 rem high and scrolls, and each checkbox can be reached with its focus mark visible as a whole

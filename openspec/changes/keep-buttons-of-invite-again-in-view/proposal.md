@@ -8,7 +8,8 @@ The dialog "Invite asked members again?" keeps a list of one or two members at i
 
 - The list of members shrinks and scrolls inside the dialog for any number of members.
 - A short list still takes only the height that its rows need.
-- The requirement gets one scenario for two members with long names and one for a short list.
+- Where text and buttons leave less than 8 rem, a list of one or two members keeps its full height and the whole dialog scrolls, as today.
+- The requirement gets scenarios for two members with long names, for a short list and for enlarged text.
 
 ## Capabilities
 
@@ -18,7 +19,7 @@ None.
 
 ### Modified Capabilities
 
-- `projects`: The requirement "Size of the dialog "Invite asked members again?"" names any number of members and the height of a short list, and gets the two scenarios.
+- `projects`: The requirement "Size of the dialog "Invite asked members again?"" names any number of members, the height of a short list and the room below which the whole dialog scrolls, and gets four scenarios.
 
 ## Impact
 
