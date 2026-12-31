@@ -180,7 +180,7 @@ in
       type = lib.types.nullOr lib.types.str;
       default = null;
       example = "Vocal Ensemble Lindenhall";
-      description = "Name of the ensemble that pages and mails show in place of Adunata. It is public. When null, the configuration file, the page Settings or adunata config can set it.";
+      description = "Name of the ensemble. The header and the browser tab of every page show it in place of Adunata, and every mail shows it above its content and in the subject of the sign-in mail. It is public. When null, the configuration file, the page Settings or adunata config can set it.";
     };
 
     bootstrap = {

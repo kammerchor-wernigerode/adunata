@@ -17,7 +17,7 @@ export interface LegalLinks {
      */
   contactMail?: string | null;
   /**
-     * Name of the ensemble that header, browser tab and mails show in place of the product name.
+     * Name of the ensemble. Header and browser tab show it in place of the product name, and mails show it above their content and in the subject of the sign-in mail.
      * @nullable
      */
   ensembleName?: string | null;

@@ -723,7 +723,7 @@ export const LegalLinksResponse = zod.object({
   "privacyUrl": zod.string().nullish(),
   "imprintUrl": zod.string().nullish(),
   "contactMail": zod.string().nullish().describe('Mail address the page of an invalid personal link names as contact.'),
-  "ensembleName": zod.string().nullish().describe('Name of the ensemble that header, browser tab and mails show in place of the product name.')
+  "ensembleName": zod.string().nullish().describe('Name of the ensemble. Header and browser tab show it in place of the product name, and mails show it above their content and in the subject of the sign-in mail.')
 }).describe('Addresses of the privacy notice and the imprint that every page links, the contact mail address and the name of the ensemble of the instance. A missing value means that no source sets one.')
 
 
@@ -1503,7 +1503,8 @@ export const ListShortlistResponseItem = zod.object({
   "firstName": zod.string(),
   "lastName": zod.string(),
   "sectionId": zod.int().nullish(),
-  "active": zod.boolean()
+  "active": zod.boolean(),
+  "takenOffEverywhere": zod.boolean()
 }).describe('A member whom organizers shortlisted for a project, without having asked the member.')
 export const ListShortlistResponse = zod.array(ListShortlistResponseItem)
 
@@ -1518,6 +1519,27 @@ export const ChangeShortlistBody = zod.object({
 })
 
 export const ChangeShortlistResponse = zod.void()
+
+
+export const InviteFromShortlistParams = zod.object({
+  "id": zod.int().describe('Id of the project')
+})
+
+export const inviteFromShortlistBodyMemberIdsMin = 1;
+
+
+
+export const InviteFromShortlistBody = zod.object({
+  "memberIds": zod.array(zod.int()).min(inviteFromShortlistBodyMemberIdsMin)
+}).describe('The members to invite, at least one.')
+
+export const inviteFromShortlistResponseCountMin = 0;
+
+
+
+export const InviteFromShortlistResponse = zod.object({
+  "count": zod.int().min(inviteFromShortlistResponseCountMin)
+}).describe('How many members the action reached. Each route that answers with it says which members it counts, such as the members invited, notified or placed from a line-up.')
 
 
 export const ListSectionsResponseItem = zod.object({

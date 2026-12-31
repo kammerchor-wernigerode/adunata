@@ -72,17 +72,13 @@ impl<S, T: Texts> SignInMails<S, T> {
             ("ensemble", ensemble.unwrap_or_default()),
         ];
         let text = |id: &str| self.texts.text(language, id, &values);
-        let named = |id: &str| match ensemble {
-            Some(_) => text(&format!("{id}-ensemble")),
-            None => text(id),
+        let title = text("sign-in-mail-subject");
+        let subject = match ensemble {
+            Some(_) => text("sign-in-mail-subject-ensemble"),
+            None => title.clone(),
         };
-        let subject = named("sign-in-mail-subject");
-        let title = match ensemble {
-            Some(_) => named("sign-in-mail-heading"),
-            None => subject.clone(),
-        };
-        let body = named("sign-in-mail-body");
-        let label = named("sign-in-mail-button");
+        let body = text("sign-in-mail-body");
+        let label = text("sign-in-mail-button");
         let greeting = text("invitation-mail-greeting");
         let ignore = text("sign-in-mail-ignore");
         let (footer_text, footer_html) = self.footer(language);

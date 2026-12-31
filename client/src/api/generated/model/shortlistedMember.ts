@@ -13,4 +13,5 @@ export interface ShortlistedMember {
   /** @nullable */
   sectionId?: number | null;
   active: boolean;
+  takenOffEverywhere: boolean;
 }

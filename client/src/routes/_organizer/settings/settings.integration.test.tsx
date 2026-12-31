@@ -574,7 +574,7 @@ describe('form of a table', () => {
     renderApp('/settings/ensemble')
     await enter('Name of the ensemble', 'Vocal Ensemble')
     await pressWithFocusOnBody(save())
-    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(await screen.findByText('The server did not answer. Try again in a moment.')).toBeTruthy()
     await waitFor(() => expect(document.activeElement).toBe(save()))
     expect((await field('Name of the ensemble')).value).toBe('Vocal Ensemble')
   })
@@ -598,7 +598,7 @@ describe('question before a shorter retention period', () => {
     await userEvent.click(save())
     const question = await screen.findByRole('alertdialog', {
       name: 'Delete data earlier?',
-      description: 'Adunata then deletes comments on past gatherings earlier. Deleted data does not come back.',
+      description: 'Comments on past gatherings are then deleted earlier. Deleted data does not come back.',
     })
     await waitFor(() => expect(document.activeElement).toBe(within(question).getByRole('button', { name: 'Back' })))
     expect(requests).toEqual([])
@@ -670,7 +670,7 @@ describe('question before a shorter retention period', () => {
     await enter('Days until comments are deleted', '90')
     const requests = instance({ stored: { 'retention.comment-days': '365' }, refusals: [[{ field: 'retention.comment-days', code: 'unconfirmed' }]] })
     await userEvent.click(save())
-    const question = await screen.findByRole('alertdialog', { description: /^The period has changed in the meantime\. Adunata then deletes comments/ })
+    const question = await screen.findByRole('alertdialog', { description: /^The period has changed in the meantime\. Comments on past gatherings are then deleted/ })
     await waitFor(() => expect(document.activeElement).toBe(within(question).getByRole('button', { name: 'Back' })))
     expect(requests).toEqual([[{ key: 'retention.comment-days', value: '90' }]])
     await closeQuestion()
@@ -687,7 +687,7 @@ describe('question before a shorter retention period', () => {
     await enter('Days until comments are deleted', '30')
     await enter('Days until responses are deleted', '200')
     await userEvent.click(save())
-    const question = await screen.findByRole('alertdialog', { description: /deletes comments on past gatherings/ })
+    const question = await screen.findByRole('alertdialog', { description: /Comments on past gatherings are then deleted/ })
     const requests = instance({
       stored: { 'retention.comment-days': '90', 'retention.response-days': 'never' },
       refusals: [[{ field: 'retention.response-days', code: 'unconfirmed' }]],
@@ -789,7 +789,7 @@ describe('question before a shorter retention period', () => {
     await userEvent.click(save())
     const question = await screen.findByRole('alertdialog')
     await userEvent.click(within(question).getByRole('button', { name: 'Save' }))
-    expect(await within(question).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(await within(question).findByText('The server did not answer. Try again in a moment.')).toBeTruthy()
     await pressInQuestion('Save')
     await saved()
     expect(requests).toHaveLength(2)

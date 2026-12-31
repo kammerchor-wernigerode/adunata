@@ -327,11 +327,11 @@ mod tests {
         fn content_of_the_sign_in_mail() {
             let html = sign_in_mail(&organizer(), None, LegalLinks::default()).html;
             for part in [
-                ">Dein Anmeldelink für Adunata</h1>",
+                ">Dein Anmeldelink</h1>",
                 ">Hallo Ada,</p>",
-                ">öffne diesen Link innerhalb einer Stunde, um dich bei Adunata anzumelden. Er funktioniert einmal. Öffne ihn auf dem Gerät, auf dem du arbeiten willst.</p>",
+                ">öffne diesen Link innerhalb einer Stunde, um dich anzumelden. Er funktioniert einmal. Öffne ihn auf dem Gerät, auf dem du arbeiten willst.</p>",
                 &format!("<a class=\"button\" href=\"{LINK}\""),
-                ">Bei Adunata anmelden</a>",
+                ">Jetzt anmelden</a>",
                 ">Wenn du keine Anmeldung angefordert hast, ignoriere diese Mail.</p>",
             ] {
                 assert!(html.contains(part), "{part}: {html}");
@@ -365,7 +365,7 @@ mod tests {
             assert_eq!(
                 text,
                 format!(
-                    "Hallo Ada,\n\nöffne diesen Link innerhalb einer Stunde, um dich bei Adunata anzumelden. Er funktioniert einmal. Öffne ihn auf dem Gerät, auf dem du arbeiten willst.\n\n{LINK}\n\nWenn du keine Anmeldung angefordert hast, ignoriere diese Mail.\n"
+                    "Hallo Ada,\n\nöffne diesen Link innerhalb einer Stunde, um dich anzumelden. Er funktioniert einmal. Öffne ihn auf dem Gerät, auf dem du arbeiten willst.\n\n{LINK}\n\nWenn du keine Anmeldung angefordert hast, ignoriere diese Mail.\n"
                 )
             );
         }
@@ -400,15 +400,20 @@ mod tests {
 
         #[test]
         fn sign_in_mail_without_the_name_of_the_ensemble() {
-            let mut organizer = organizer();
-            organizer.language = "en".to_owned();
-            let mail = sign_in_mail(&organizer, None, LegalLinks::default());
-            assert_eq!(mail.subject, "Your sign-in link for Adunata");
-            assert!(
-                mail.html.contains(">Sign in to Adunata</a>"),
-                "{}",
-                mail.html
-            );
+            for (language, subject) in [("en", "Your sign-in link"), ("de", "Dein Anmeldelink")] {
+                let mut organizer = organizer();
+                organizer.language = language.to_owned();
+                let named = sign_in_mail(
+                    &organizer,
+                    Some("Vocal Ensemble Lindenhall"),
+                    LegalLinks::default(),
+                );
+                let mail = sign_in_mail(&organizer, None, LegalLinks::default());
+                assert_eq!(mail.subject, subject);
+                assert_eq!(mail.html, named.html);
+                assert_eq!(mail.text, named.text);
+                assert!(!mail.html.contains("Adunata") && !mail.text.contains("Adunata"));
+            }
         }
 
         #[test]

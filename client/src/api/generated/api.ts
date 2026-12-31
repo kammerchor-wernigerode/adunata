@@ -6079,6 +6079,109 @@ id: number;data: ShortlistChange}
       return useMutation(getChangeShortlistMutationOptions(options), queryClient);
     }
 
+export type inviteFromShortlistResponse201 = {
+  data: Invited
+  status: 201
+}
+
+export type inviteFromShortlistResponse401 = {
+  data: void
+  status: 401
+}
+
+export type inviteFromShortlistResponse404 = {
+  data: void
+  status: 404
+}
+
+export type inviteFromShortlistResponse422 = {
+  data: ValidationErrors
+  status: 422
+}
+
+export type inviteFromShortlistResponseSuccess = (inviteFromShortlistResponse201) & {
+  headers: Headers;
+};
+export type inviteFromShortlistResponseError = (inviteFromShortlistResponse401 | inviteFromShortlistResponse404 | inviteFromShortlistResponse422) & {
+  headers: Headers;
+};
+
+export type inviteFromShortlistResponse = (inviteFromShortlistResponseSuccess | inviteFromShortlistResponseError)
+
+export const getInviteFromShortlistUrl = (id: number,) => {
+
+
+
+
+  return `/api/projects/${id}/shortlist/invitations`
+}
+
+/**
+ * @param id Id of the project
+ */
+export const inviteFromShortlist = async (id: number,
+    invitationRequest: InvitationRequest, options?: Parameters<typeof organizerRequest>[1]): Promise<inviteFromShortlistResponse> => {
+
+  return organizerRequest<inviteFromShortlistResponse>(getInviteFromShortlistUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(invitationRequest)
+  }
+);}
+
+
+
+
+
+export const getInviteFromShortlistMutationKey = () => ['inviteFromShortlist'] as const;
+
+export const getInviteFromShortlistMutationOptions = <TError = void | ValidationErrors,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof inviteFromShortlist>>, TError,InviteFromShortlistMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof inviteFromShortlist>>, TError,InviteFromShortlistMutationVariables, TContext> => {
+
+const mutationKey = getInviteFromShortlistMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof inviteFromShortlist>>, InviteFromShortlistMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  inviteFromShortlist(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type InviteFromShortlistMutationResult = NonNullable<Awaited<ReturnType<typeof inviteFromShortlist>>>
+    export type InviteFromShortlistMutationBody = InvitationRequest
+    export type InviteFromShortlistMutationError = void | ValidationErrors
+    export type InviteFromShortlistMutationVariables = {
+/** Id of the project */
+id: number;data: InvitationRequest}
+
+    export const useInviteFromShortlist = <TError = void | ValidationErrors,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof inviteFromShortlist>>, TError,InviteFromShortlistMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof inviteFromShortlist>>,
+        TError,
+        InviteFromShortlistMutationVariables,
+        TContext
+      > => {
+      return useMutation(getInviteFromShortlistMutationOptions(options), queryClient);
+    }
+
 export type listSectionsResponse200 = {
   data: Section[]
   status: 200

@@ -81,7 +81,7 @@ const fourSections = ['Soprano', 'Alto', 'Tenor', 'Bass'].map((name, index) => (
 const title = 'Rehearsal weekend'
 const answered = '1 of 1 have answered'
 const notLoading = 'The page is not loading right now'
-const noAnswer = 'Adunata did not answer. Try again in a moment.'
+const noAnswer = 'The server did not answer. Try again in a moment.'
 const bothFailed = [`Responses: ${noAnswer}`, `Invitations: ${noAnswer}`]
 const bothSentences = 'Everyone who has a mail about it is informed by mail. All responses are lost.'
 const shapeKey = 'adunata.skeleton-shape'

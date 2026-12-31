@@ -355,10 +355,10 @@ describe('times that cannot be saved', () => {
     await screen.findByRole('checkbox', { ...otherZone, checked: true })
     await save()
     await waitFor(() => expect(document.activeElement).toBe(zone('end')))
-    expect(errorOf(zone('end'))).toBe('Adunata does not know this time zone. Choose another one.')
+    expect(errorOf(zone('end'))).toBe('This time zone is unknown. Choose another one.')
     expect(zone('start').getAttribute('aria-invalid')).toBeNull()
     await choose('end', 'tallinn', /^Tallinn/)
-    expect(screen.queryByText('Adunata does not know this time zone. Choose another one.')).toBeNull()
+    expect(screen.queryByText('This time zone is unknown. Choose another one.')).toBeNull()
   })
 
   it('an instance in a zone that the browser lacks leaves the order to the server', async () => {
@@ -380,7 +380,7 @@ describe('times that cannot be saved', () => {
     enter(start(), '18:00')
     enter(end(), '21:30')
     await save()
-    await screen.findByText('Adunata did not answer. Try again in a moment.')
+    await screen.findByText('The server did not answer. Try again in a moment.')
     expect(requests).toEqual([])
   })
 
@@ -400,7 +400,7 @@ describe('times that cannot be saved', () => {
     await openStored({ ...weekend, end: { dateTime: '2027-03-14T15:00:00+02:00', timeZone: helsinki } })
     await screen.findByRole('checkbox', { ...otherZone, checked: true })
     await save()
-    await waitFor(() => expect(errorOf(zone('end'))).toMatch(/^Adunata does not know this time zone/))
+    await waitFor(() => expect(errorOf(zone('end'))).toMatch(/^This time zone is unknown/))
     await userEvent.click(tick())
     await save()
     await waitFor(() => expect(requests).toHaveLength(2))

@@ -35,6 +35,12 @@ pub struct ShortlistChange {
     pub removing: Vec<MemberId>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShortlistedMember {
+    pub member: Member,
+    pub taken_off_everywhere: bool,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LineUpSaved {
     pub not_notified: usize,
@@ -255,6 +261,37 @@ where
     finish(transactions, transaction, asked).await
 }
 
+pub async fn ask_shortlisted_members<T, S, P, I>(
+    transactions: &T,
+    store: &S,
+    suppliers: &P,
+    instance: &I,
+    _: &OrganizerProof,
+    project: ProjectId,
+    chosen: &[MemberId],
+) -> Outcome<usize>
+where
+    T: Transactions,
+    S: Store<T::Connection>,
+    P: Suppliers<T::Connection>,
+    I: Instance,
+{
+    let mut transaction = transactions.begin().await?;
+    let connection = &mut *transaction;
+    let shortlisted = |line_up: &LineUp, member| line_up.shortlisted().contains(&member);
+    let asked = ask_those(
+        store,
+        suppliers,
+        instance,
+        connection,
+        project,
+        chosen,
+        shortlisted,
+    )
+    .await?;
+    finish(transactions, transaction, asked).await
+}
+
 pub async fn ask<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     store: &S,
     suppliers: &P,
@@ -262,6 +299,22 @@ pub async fn ask<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     connection: &mut C,
     project: ProjectId,
     chosen: &[MemberId],
+) -> Outcome<usize> {
+    let anybody = |_: &LineUp, _| true;
+    ask_those(
+        store, suppliers, instance, connection, project, chosen, anybody,
+    )
+    .await
+}
+
+async fn ask_those<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
+    store: &S,
+    suppliers: &P,
+    instance: &I,
+    connection: &mut C,
+    project: ProjectId,
+    chosen: &[MemberId],
+    may_be_asked: fn(&LineUp, MemberId) -> bool,
 ) -> Outcome<usize> {
     let mut candidates = suppliers.address_members(connection, chosen).await?;
     let Some((planned, mut open)) =
@@ -274,19 +327,14 @@ pub async fn ask<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
         return Ok(Err(LineUpRefusal::NoOpenGathering));
     }
     let mut line_up = line_up_of(store, connection, project).await?;
-    candidates.retain(|member| member.active && !line_up.holds(member.id));
+    candidates.retain(|member| {
+        member.active && !line_up.holds(member.id) && may_be_asked(&line_up, member.id)
+    });
     let open_ids: Vec<GatheringId> = open.iter().map(PlannedGathering::id).collect();
     let standings = store.standings_at(connection, &open_ids).await?;
     let mut letters = Vec::new();
     for member in candidates {
-        let taken_off = |planned: &&PlannedGathering| {
-            own_standing(&standings, planned.id(), member.id).is_some_and(Standing::is_taken_off)
-        };
-        let gatherings: Vec<PlannedGathering> = open
-            .iter()
-            .filter(|planned| !taken_off(planned))
-            .cloned()
-            .collect();
+        let gatherings = gatherings_named_to(member.id, &open, &standings);
         if gatherings.is_empty() {
             continue;
         }
@@ -313,6 +361,20 @@ pub async fn ask<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     send_to_line_up(store, suppliers, instance, connection, mail)
         .await
         .map(Ok)
+}
+
+fn gatherings_named_to(
+    member: MemberId,
+    open: &[PlannedGathering],
+    standings: &[Standing],
+) -> Vec<PlannedGathering> {
+    let taken_off = |planned: &&PlannedGathering| {
+        own_standing(standings, planned.id(), member).is_some_and(Standing::is_taken_off)
+    };
+    open.iter()
+        .filter(|planned| !taken_off(planned))
+        .cloned()
+        .collect()
 }
 
 pub async fn notify_line_up<T, S, P, I>(
@@ -651,7 +713,7 @@ pub async fn shortlisted_members<T, S, P, I>(
     clock: &I,
     _: &OrganizerProof,
     project: ProjectId,
-) -> Result<Option<Vec<Member>>, Failure>
+) -> Result<Option<Vec<ShortlistedMember>>, Failure>
 where
     T: Transactions,
     S: Store<T::Connection>,
@@ -660,16 +722,20 @@ where
 {
     let mut transaction = transactions.begin().await?;
     let connection = &mut *transaction;
-    let found = suppliers
-        .project(connection, project, clock.today())
-        .await?;
-    if found.is_none() {
+    let Some(view) = view_of(store, suppliers, connection, project, clock.today()).await? else {
         return Ok(None);
-    }
-    let line_up = line_up_of(store, connection, project).await?;
-    let ids: Vec<MemberId> = line_up.shortlisted().iter().copied().collect();
+    };
+    let mut open = view.gatherings;
+    open.retain(|known| known.gathering.takes_members());
+    let ids: Vec<MemberId> = view.line_up.shortlisted().iter().copied().collect();
     let order = MemberOrder::LastNameFirst;
-    suppliers.members(connection, &ids, order).await.map(Some)
+    let listed = suppliers.members(connection, &ids, order).await?;
+    let shortlisted = listed.into_iter().map(|member| ShortlistedMember {
+        taken_off_everywhere: !open.is_empty()
+            && gatherings_named_to(member.id, &open, &view.standings).is_empty(),
+        member,
+    });
+    Ok(Some(shortlisted.collect()))
 }
 
 struct ProjectView {

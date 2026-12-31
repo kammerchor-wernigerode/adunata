@@ -6,7 +6,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringCountsMockHandler,
@@ -35,6 +35,7 @@ import { pendingInvitations } from '@/testing/pendingInvitations'
 import { notFoundAheadOfGathering, setupApiServer } from '@/testing/server'
 import { isLocked, labelOf } from '@/testing/signs'
 import { measuredWidth, wideContainers } from '@/testing/wideContainers'
+import * as focusModule from './-components/focusButtonOrPage'
 
 const server = setupApiServer(...notFoundAheadOfGathering)
 
@@ -415,7 +416,7 @@ describe('form of a project', () => {
     await userEvent.type(await screen.findByLabelText('Name'), 'Passion')
     await userEvent.type(screen.getByLabelText('Description (optional)'), 'Johannes')
     await save()
-    const alert = await screen.findByText('Adunata did not answer. Try again in a moment.')
+    const alert = await screen.findByText('The server did not answer. Try again in a moment.')
     expect(alert.closest('[role="alert"]')).toBeTruthy()
     expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Passion')
     expect(screen.getByLabelText<HTMLTextAreaElement>('Description (optional)').value).toBe('Johannes')
@@ -438,7 +439,7 @@ describe('form of a project', () => {
     await userEvent.type(await screen.findByLabelText('Name'), 'Sommer')
     const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
     await pressWithFocusOnBody(button)
-    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(await screen.findByText('The server did not answer. Try again in a moment.')).toBeTruthy()
     await waitFor(() => expect(isLocked(button)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(button))
   })
@@ -450,7 +451,7 @@ describe('form of a project', () => {
     await userEvent.type(await screen.findByLabelText('Name'), 'Sommer')
     const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
     await pressWithFocusOnBody(button)
-    expect(await screen.findByText('Adunata did not accept this. Note your entries and reload the page, because it then loses them.')).toBeTruthy()
+    expect(await screen.findByText('This was not accepted. Note your entries and reload the page, because it then loses them.')).toBeTruthy()
     await waitFor(() => expect(isLocked(button)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(button))
   })
@@ -605,7 +606,7 @@ describe('deletion of a project', () => {
     expect(router.state.location.pathname).toBe('/gatherings')
     expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
     expect(requested).toEqual([])
-    expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
+    expect(screen.queryByText('The server did not answer. Try again in a moment.')).toBeNull()
   })
 
   it('shows the page for a missing record when "Back" reaches the page of the deleted project', async () => {
@@ -626,7 +627,7 @@ describe('deletion of a project', () => {
     expect(screen.getByText('Perhaps the project was deleted.')).toBeTruthy()
     expect(router.state.location.pathname).toBe('/projects/7')
     expect(screen.queryByRole('heading', { level: 1, name: 'Edit Weihnachtsoratorium' })).toBeNull()
-    expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
+    expect(screen.queryByText('The server did not answer. Try again in a moment.')).toBeNull()
   })
 })
 
@@ -1026,7 +1027,7 @@ describe('line-up of a project', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
     await userEvent.click(trigger)
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
-    expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
+    expect(screen.queryByText('The server did not answer. Try again in a moment.')).toBeNull()
     await act(() => router.navigate({ to: '/projects/$projectId', params: { projectId: '8' } }))
     const other = (await screen.findByRole('heading', { level: 1, name: 'Passion' })).closest('main')!
     await waitFor(() => expect(groupTriggers(other)).toEqual(['Soprano, 24 in the line-up false', 'Alto, 6 in the line-up true']))
@@ -1629,7 +1630,7 @@ describe('action "Remind line-up" of a project', () => {
     const dialog = await openReminder('Remind line-up (2)')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Send reminders' }))
     const alert = await within(dialog).findByRole('alert')
-    await waitFor(() => expect(alert.textContent).toBe('Adunata did not answer. Try again in a moment.'))
+    await waitFor(() => expect(alert.textContent).toBe('The server did not answer. Try again in a moment.'))
     expect(screen.getByRole('dialog')).toBeTruthy()
   })
 
@@ -1640,7 +1641,7 @@ describe('action "Remind line-up" of a project', () => {
     const dialog = await openReminder('Remind line-up (2)')
     const send = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Send reminders' })
     await pressWithFocusOnBody(send)
-    expect(await within(dialog).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(await within(dialog).findByText('The server did not answer. Try again in a moment.')).toBeTruthy()
     expect(screen.getByRole('dialog')).toBe(dialog)
     await waitFor(() => expect(isLocked(send)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(send))
@@ -1671,7 +1672,7 @@ describe('action "Remind line-up" of a project', () => {
     const dialog = await openReminder('Remind line-up (2)')
     const send = within(dialog).getByRole('button', { name: 'Send reminders' })
     await userEvent.click(send)
-    expect(await within(dialog).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(await within(dialog).findByText('The server did not answer. Try again in a moment.')).toBeTruthy()
     expect(await within(dialog).findByText('First0 Last00, First1 Last01, and First2 Last02')).toBeTruthy()
     await waitFor(() => expect(document.activeElement).toBe(send))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
@@ -1770,7 +1771,7 @@ describe('action "Remind line-up" of a project', () => {
     await userEvent.keyboard('{Escape}')
     answer[0]!(new HttpResponse(null, { status: 500 }))
     const alert = await within(dialog).findByRole('alert')
-    await waitFor(() => expect(alert.textContent).toBe('Adunata did not answer. Try again in a moment.'))
+    await waitFor(() => expect(alert.textContent).toBe('The server did not answer. Try again in a moment.'))
     expect(screen.getByRole('dialog')).toBe(dialog)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -1949,10 +1950,10 @@ describe('action "Notify line-up" of a project', () => {
     renderApp('/projects/7')
     const dialog = await openNotification(11)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Notify' }))
-    expect(await within(dialog).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(await within(dialog).findByText('The server did not answer. Try again in a moment.')).toBeTruthy()
     const back = within(dialog).getByRole('button', { name: 'Back' })
     await waitFor(() => expect(within(dialog).getAllByRole('button')).toEqual([back]))
-    expect(dialog.textContent).toBe('Notify the line-up?Adunata did not answer. Try again in a moment.Back')
+    expect(dialog.textContent).toBe('Notify the line-up?The server did not answer. Try again in a moment.Back')
     await waitFor(() => expect(document.activeElement).toBe(back))
     expect(screen.queryByRole('button', { name: /^Notify line-up/, hidden: true })).toBeNull()
     await userEvent.click(back)
@@ -2084,11 +2085,11 @@ function askedTrigger(count: number) {
 
 async function oneAlertInLineUp(queryClient: QueryClient, keys: string[]) {
   await waitFor(() => expect(keys.filter((key) => hasFailed(queryClient.getQueryState([key]) ?? { status: 'pending', data: undefined }))).toEqual(keys))
-  await waitFor(() => expect(screen.getAllByText('Adunata did not answer. Try again in a moment.')).toHaveLength(1))
-  expect(screen.getByText('Adunata did not answer. Try again in a moment.').closest('section')?.getAttribute('aria-labelledby')).toBe('line-up-heading')
+  await waitFor(() => expect(screen.getAllByText('The server did not answer. Try again in a moment.')).toHaveLength(1))
+  expect(screen.getByText('The server did not answer. Try again in a moment.').closest('section')?.getAttribute('aria-labelledby')).toBe('line-up-heading')
   expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1)
   expect(screen.queryByRole('heading', { name: /^Asked/ })).toBeNull()
-  return screen.getByText('Adunata did not answer. Try again in a moment.')
+  return screen.getByText('The server did not answer. Try again in a moment.')
 }
 
 describe('section "Asked" of a project', () => {
@@ -2197,7 +2198,7 @@ describe('section "Asked" of a project', () => {
     renderApp('/projects/7')
     const heading = await screen.findByRole('heading', { level: 2, name: 'Asked' })
     const section = heading.closest('section')!
-    expect(heading.compareDocumentPosition(within(section).getByText('Adunata did not answer. Try again in a moment.')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(heading.compareDocumentPosition(within(section).getByText('The server did not answer. Try again in a moment.')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     failing = false
     await userEvent.click(within(section).getByRole('button', { name: 'Try again' }))
     expect(await askedTrigger(1)).toBeTruthy()
@@ -2245,7 +2246,7 @@ describe('section "Asked" of a project', () => {
     await waitFor(() => expect(queryClient.getQueryState(['/api/projects/7/line-up'])?.status).toBe('success'))
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
     expect(screen.queryByRole('heading', { name: /^Asked/ })).toBeNull()
-    expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
+    expect(screen.queryByText('The server did not answer. Try again in a moment.')).toBeNull()
     release()
     expect(await oneAlertInLineUp(queryClient, ['/api/projects/7/asked', '/api/sections'])).toBeTruthy()
   })
@@ -2263,8 +2264,8 @@ describe('section "Asked" of a project', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(async () => expect((await askedTrigger(1)).getAttribute('aria-expanded')).toBe('true'))
     const section = screen.getByRole('heading', { level: 2, name: 'Line-up (0)' }).closest('section')
-    expect(section && within(section).queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
-    expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
+    expect(section && within(section).queryByText('The server did not answer. Try again in a moment.')).toBeNull()
+    expect(screen.queryByText('The server did not answer. Try again in a moment.')).toBeNull()
   })
 
   it('keeps the asked members folded while a cached empty line-up loads again with a member', async () => {
@@ -2367,6 +2368,7 @@ function shortlisted(count: number, sectionOf: (index: number) => number | null 
     lastName: `Member${String(index).padStart(2, '0')}`,
     sectionId: sectionOf(index),
     active: true,
+    takenOffEverywhere: false,
   }))
 }
 
@@ -2427,6 +2429,18 @@ describe('section "Shortlisted" of a project', () => {
     expect(deutsch('shortlist-not-invited')).toBe('Noch nicht eingeladen')
   })
 
+  it('marks a member who is taken off every gathering, after "Inactive" if both hold', async () => {
+    signedIn()
+    const members = shortlisted(3).map((member, index) => Object.assign(member, { takenOffEverywhere: index > 0, active: index < 2 }))
+    server.use(getListShortlistMockHandler(members))
+    renderApp('/projects/7')
+    const section = await shortlistSection(3)
+    const entries = await within(section).findAllByRole('listitem')
+    expect(entries.map((item) => item.textContent)).toEqual(['Noted0 Member00', 'Noted1 Member01 taken off every gathering', 'Noted2 Member02 Inactive, taken off every gathering'])
+    expect(within(section).getByText('taken off every gathering').className).toContain('text-muted-foreground')
+    expect(deutsch('shortlist-taken-off')).toBe('von allen Treffen genommen')
+  })
+
   it('says that nobody is shortlisted without a box', async () => {
     signedIn()
     renderApp('/projects/7')
@@ -2472,7 +2486,7 @@ describe('section "Shortlisted" of a project', () => {
     server.use(http.get('*/api/projects/7/shortlist', () => (failing ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(shortlisted(1)))))
     renderApp('/projects/7')
     const section = (await screen.findByRole('heading', { level: 2, name: 'Shortlisted' })).closest('section')!
-    expect(await within(section).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(await within(section).findByText('The server did not answer. Try again in a moment.')).toBeTruthy()
     expect(within(section).getByRole('link', { name: 'Shortlist members' })).toBeTruthy()
     expect(await screen.findByText('First0 Last00')).toBeTruthy()
     failing = false
@@ -2488,6 +2502,440 @@ describe('section "Shortlisted" of a project', () => {
     const section = await shortlistSection(3)
     expect(within(section).getAllByRole('listitem')).toHaveLength(3)
     expect(within(section).queryByRole('heading', { level: 3 })).toBeNull()
+  })
+})
+
+function shortlistServer(members: ShortlistedMember[], answer: (count: number) => Response | Promise<Response> = (count) => HttpResponse.json({ count }, { status: 201 }), takesEffect = true) {
+  const state = { members, asked: [] as AskedMember[], takesEffect, answer, sent: [] as unknown[] }
+  server.use(
+    http.get('*/api/projects/7/shortlist', () => HttpResponse.json(state.members)),
+    http.get('*/api/projects/7/asked', () => HttpResponse.json(state.asked)),
+    http.post('*/api/projects/7/shortlist/invitations', async ({ request }) => {
+      const body = (await request.json()) as { memberIds: number[] }
+      state.sent.push(body)
+      const invited = state.takesEffect ? state.members.filter((member) => body.memberIds.includes(member.memberId)) : []
+      state.members = state.members.filter((member) => !invited.includes(member))
+      state.asked = [...state.asked, ...invited.map(({ memberId, firstName, lastName }) => ({ ...askedMembers(1)[0]!, memberId, firstName, lastName }))]
+      return state.answer(invited.length)
+    }),
+  )
+  return state
+}
+
+function named(...firstNames: string[]): ShortlistedMember[] {
+  return shortlisted(firstNames.length).map((member, index) => Object.assign(member, { firstName: firstNames[index]! }))
+}
+
+function withOpenGathering() {
+  signedIn([spanned(1)])
+  withGatherings({ upcoming: [entry(20)], pastAndCancelled: [] })
+}
+
+async function openShortlistDialog(count: number) {
+  await userEvent.click(await screen.findByRole('button', { name: `Send invitations (${count})` }))
+  return screen.findByRole('dialog', { name: 'Send invitations?' })
+}
+
+async function pressSend(dialog: HTMLElement) {
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Send invitations' }))
+}
+
+function headingBehind(name: string) {
+  return screen.findByRole('heading', { level: 2, name, hidden: true })
+}
+
+async function expectNoticeInFocus(text: string) {
+  const notice = await screen.findByText(text)
+  await waitFor(() => expect(document.activeElement).toBe(notice.closest('[data-slot="alert"]')))
+}
+
+function goneShortlist() {
+  const reads: string[] = []
+  server.use(
+    http.get('*/api/projects/7/shortlist', ({ request }) => {
+      reads.push(request.url)
+      return gone()
+    }),
+  )
+  return reads
+}
+
+const noAnswerText = 'The server did not answer. Try again in a moment.'
+
+describe('action "Send invitations" of the section "Shortlisted"', () => {
+  it('counts neither inactive members nor members taken off every gathering', async () => {
+    withOpenGathering()
+    const members = shortlisted(5)
+    members[1]!.active = false
+    members[3]!.takenOffEverywhere = true
+    shortlistServer(members)
+    const { container } = renderApp('/projects/7')
+    const section = await shortlistSection(5)
+    const button = await within(section).findByRole('button', { name: 'Send invitations (3)' })
+    expect(button.getAttribute('data-variant')).toBe('outline')
+    expect(button.compareDocumentPosition(within(section).getByText('Not invited yet')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
+    expect(button.compareDocumentPosition(within(section).getByRole('list')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const primary = [...screen.getByRole('main').querySelectorAll('[data-variant="default"]')]
+    expect(primary.map((element) => element.textContent)).toEqual(['Shortlist members'])
+    expect(await violations(container)).toEqual([])
+    expect(deutsch('shortlist-invite', { count: 21 })).toBe('Einladungen senden (21)')
+  })
+
+  it.each<[string, ProjectGatherings]>([
+    ['an open gathering', { upcoming: [entry(20)], pastAndCancelled: [] }],
+    ['no gathering', { upcoming: [], pastAndCancelled: [] }],
+  ])('is missing with its reason without a recipient and with %s', async (_, gatherings) => {
+    signedIn([spanned(1)])
+    withGatherings(gatherings)
+    const members = shortlisted(2)
+    members[0]!.active = false
+    members[1]!.takenOffEverywhere = true
+    shortlistServer(members)
+    renderApp('/projects/7')
+    await screen.findByText('Invite members')
+    const section = await shortlistSection(2)
+    if (gatherings.upcoming.length > 0) await screen.findByRole('link', { name: 'Probe 20' })
+    else await screen.findByText('Create an upcoming gathering first.')
+    expect(within(section).getByText('Not invited yet')).toBeTruthy()
+    expect(within(section).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(section).queryByRole('button')).toBeNull()
+    expect(within(section).queryByText('Create an upcoming gathering first.')).toBeNull()
+  })
+
+  it.each<[string, ProjectGatherings]>([
+    ['no gathering', { upcoming: [], pastAndCancelled: [] }],
+    ['only a begun gathering', { upcoming: [entry(20, { begun: true })], pastAndCancelled: [] }],
+    ['only a gathering past its deadline', { upcoming: [entry(20, { deadlinePassed: true })], pastAndCancelled: [] }],
+  ])('stays focusable, opens nothing and names its reason with %s', async (_, gatherings) => {
+    signedIn([spanned(1)])
+    withGatherings(gatherings)
+    shortlistServer(shortlisted(21))
+    const { container } = renderApp('/projects/7')
+    const button = await screen.findByRole<HTMLButtonElement>('button', { name: 'Send invitations (21)' })
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(document.getElementById(button.getAttribute('aria-describedby')!)?.textContent).toBe('Create an upcoming gathering first.')
+    button.focus()
+    expect(document.activeElement).toBe(button)
+    await userEvent.keyboard('{Enter}')
+    await userEvent.click(button)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(await violations(container)).toEqual([])
+    expect(deutsch('project-invite-disabled')).toBe('Lege zuerst ein kommendes Treffen an.')
+  })
+
+  it('is missing while the gatherings fail and appears once they load again', async () => {
+    signedIn([spanned(1)])
+    shortlistServer(shortlisted(3))
+    let failing = true
+    server.use(http.get('*/api/projects/7/gatherings', () => (failing ? new HttpResponse(null, { status: 500 }) : HttpResponse.json({ upcoming: [entry(20)], pastAndCancelled: [] }))))
+    renderApp('/projects/7')
+    const section = await shortlistSection(3)
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    expect(within(section).getAllByRole('listitem')).toHaveLength(3)
+    expect(within(section).queryByRole('button')).toBeNull()
+    failing = false
+    await userEvent.click(retry)
+    expect(await within(section).findByRole('button', { name: 'Send invitations (3)' })).toBeTruthy()
+  })
+})
+
+describe('dialog "Send invitations?"', () => {
+  const upcoming = [entry(20), entry(21), entry(22), entry(23)]
+  const pastAndCancelled = [entry(1, { begun: true, ended: true }), entry(24, { cancelled: true })]
+
+  it.each([
+    [4, upcoming, '4 members receive an invitation to the project Weihnachtsoratorium with 4 gatherings by mail.', '4 Mitglieder bekommen per Mail eine Einladung zum Projekt Weihnachtsoratorium mit 4 Treffen.'],
+    [4, [entry(20)], '4 members receive an invitation to the project Weihnachtsoratorium with one gathering by mail.', '4 Mitglieder bekommen per Mail eine Einladung zum Projekt Weihnachtsoratorium mit einem Treffen.'],
+    [1, [entry(20)], 'One member receives an invitation to the project Weihnachtsoratorium with one gathering by mail.', 'Ein Mitglied bekommt per Mail eine Einladung zum Projekt Weihnachtsoratorium mit einem Treffen.'],
+    [1, upcoming, 'One member receives an invitation to the project Weihnachtsoratorium with 4 gatherings by mail.', 'Ein Mitglied bekommt per Mail eine Einladung zum Projekt Weihnachtsoratorium mit 4 Treffen.'],
+  ])('says what %i members get, without sending', async (count, gatherings, english, inGerman) => {
+    signedIn([spanned(1)])
+    withGatherings({ upcoming: gatherings, pastAndCancelled })
+    const state = shortlistServer(shortlisted(count))
+    renderApp('/projects/7')
+    const dialog = await openShortlistDialog(count)
+    expect(within(dialog).getByText(english)).toBeTruthy()
+    expect(state.sent).toEqual([])
+    expect(deutsch('shortlist-invite-text', { count, name: 'Weihnachtsoratorium', gatherings: gatherings.length })).toBe(inGerman)
+    expect(deutsch('shortlist-invite-title')).toBe('Einladungen senden?')
+    expect(deutsch('shortlist-invite-send')).toBe('Einladungen senden')
+  })
+
+  it('names twelve recipients as text and puts thirteen behind "Show names"', async () => {
+    withOpenGathering()
+    shortlistServer(shortlisted(12))
+    renderApp('/projects/7')
+    const twelve = await openShortlistDialog(12)
+    expect(within(twelve).getByText(/^Noted0 Member00, .*, and Noted11 Member11$/)).toBeTruthy()
+    expect(within(twelve).queryByRole('button', { name: 'Show names' })).toBeNull()
+    cleanup()
+    shortlistServer(shortlisted(13))
+    renderApp('/projects/7')
+    const thirteen = await openShortlistDialog(13)
+    expect(within(thirteen).queryByText(/Noted12 Member12/)).toBeNull()
+    await userEvent.click(within(thirteen).getByRole('button', { name: 'Show names' }))
+    expect(within(thirteen).getByText(/^Noted0 Member00, .*, and Noted12 Member12$/)).toBeTruthy()
+  })
+
+  it('keeps its text and names and sends to them after the shortlist grew behind it', async () => {
+    withOpenGathering()
+    const state = shortlistServer(named('Mia', 'Ben'))
+    const { queryClient } = renderApp('/projects/7')
+    const dialog = await openShortlistDialog(2)
+    state.members = named('Mia', 'Ben', 'Pia')
+    await act(() => queryClient.invalidateQueries())
+    await headingBehind('Shortlisted (3)')
+    expect(within(dialog).getByText('Mia Member00 and Ben Member01')).toBeTruthy()
+    expect(within(dialog).getByText(/^2 members receive/)).toBeTruthy()
+    await pressSend(dialog)
+    await expectNoticeInFocus('2 members invited.')
+    expect(state.sent).toEqual([{ memberIds: [400, 401] }])
+    expect(await screen.findByRole('button', { name: 'Send invitations (1)' })).toBeTruthy()
+  })
+
+  it('starts on "Back" and closes with Enter, Escape and a click outside without a send', async () => {
+    withOpenGathering()
+    const state = shortlistServer(shortlisted(2))
+    renderApp('/projects/7')
+    const button = await screen.findByRole('button', { name: 'Send invitations (2)' })
+    for (const close of [() => userEvent.keyboard('{Enter}'), () => userEvent.keyboard('{Escape}'), clickOutsideDialog]) {
+      const dialog = await openShortlistDialog(2)
+      await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Back' })))
+      await close()
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      await waitFor(() => expect(document.activeElement).toBe(button))
+    }
+    expect(state.sent).toEqual([])
+  })
+
+  it('stays open and locked during the send', async () => {
+    withOpenGathering()
+    const answers: ((response: Response) => void)[] = []
+    shortlistServer(shortlisted(2), () => new Promise((resolve) => answers.push(resolve)))
+    renderApp('/projects/7')
+    const dialog = await openShortlistDialog(2)
+    await pressSend(dialog)
+    await waitFor(() => expect(answers).toHaveLength(1))
+    await userEvent.keyboard('{Escape}')
+    await clickOutsideDialog()
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Back' }).disabled).toBe(true)
+    expect(isLocked(within(dialog).getByRole('button', { name: 'Send invitations' }))).toBe(true)
+    answers[0]!(HttpResponse.json({ count: 2 }, { status: 201 }))
+    await expectNoticeInFocus('2 members invited.')
+  })
+})
+
+async function afterLostAnswer() {
+  withOpenGathering()
+  const state = shortlistServer(named('Mia', 'Ben'), () => HttpResponse.error())
+  renderApp('/projects/7')
+  const dialog = await openShortlistDialog(2)
+  await pressSend(dialog)
+  expect(await within(dialog).findByText(noAnswerText)).toBeTruthy()
+  await headingBehind('Shortlisted (0)')
+  await screen.findByRole('button', { name: 'Asked (2)', hidden: true })
+  expect(screen.getByRole('dialog')).toBe(dialog)
+  expect(within(dialog).getByText('Mia Member00 and Ben Member01')).toBeTruthy()
+  expect(within(dialog).getByText(noAnswerText)).toBeTruthy()
+  return { state, dialog }
+}
+
+describe('result of "Send invitations"', () => {
+  it('shows the notice beside the new state of both sections', async () => {
+    withOpenGathering()
+    const members = shortlisted(5)
+    members[2]!.active = false
+    const state = shortlistServer(members)
+    renderApp('/projects/7')
+    await pressSend(await openShortlistDialog(4))
+    await screen.findByText('4 members invited.')
+    expect(screen.getByRole('heading', { level: 2, name: 'Shortlisted (1)' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Asked (4)' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Send invitations/ })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await expectNoticeInFocus('4 members invited.')
+    expect(state.sent).toEqual([{ memberIds: [400, 401, 403, 404] }])
+    expect(deutsch('invitations-sent', { count: 4 })).toBe('4 Mitglieder eingeladen.')
+  })
+
+  it('shows the members it asked although the first read of the asked members started before the send', async () => {
+    withOpenGathering()
+    const state = shortlistServer(shortlisted(2))
+    const firstRead: ((response: Response) => void)[] = []
+    server.use(http.get('*/api/projects/7/asked', () => (state.sent.length > 0 ? HttpResponse.json(state.asked) : new Promise<Response>((resolve) => firstRead.push(resolve)))))
+    renderApp('/projects/7')
+    const dialog = await openShortlistDialog(2)
+    await waitFor(() => expect(firstRead).toHaveLength(1))
+    await pressSend(dialog)
+    await headingBehind('Shortlisted (0)')
+    firstRead[0]!(HttpResponse.json([]))
+    await expectNoticeInFocus('2 members invited.')
+    expect(screen.getByRole('button', { name: 'Asked (2)' })).toBeTruthy()
+  })
+
+  it('opens the page that waits for the same first read when the mails go out during the navigation', async () => {
+    withOpenGathering()
+    const answers: ((response: Response) => void)[] = []
+    const state = shortlistServer(shortlisted(2), () => new Promise((resolve) => answers.push(resolve)))
+    const firstRead: ((response: Response) => void)[] = []
+    const membersRead = vi.fn<() => Member[]>(() => [ada])
+    server.use(
+      getListProjectsMockHandler([oratorio]),
+      getListMembersMockHandler(membersRead),
+      http.get('*/api/projects/7/asked', () => (state.sent.length > 0 ? HttpResponse.json(state.asked) : new Promise<Response>((resolve) => firstRead.push(resolve)))),
+    )
+    const { router } = renderApp('/projects/7')
+    const dialog = await openShortlistDialog(2)
+    await waitFor(() => expect(firstRead).toHaveLength(1))
+    await pressSend(dialog)
+    await waitFor(() => expect(answers).toHaveLength(1))
+    act(() => void router.navigate({ to: '/projects/$projectId/shortlist', params: { projectId: '7' } }))
+    await waitFor(() => expect(membersRead).toHaveBeenCalled())
+    answers[0]!(HttpResponse.json({ count: 2 }, { status: 201 }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Shortlist members' })).toBeTruthy()
+  })
+
+  it('opens another project whose first read runs when the mails go out', async () => {
+    withOpenGathering()
+    const answers: ((response: Response) => void)[] = []
+    shortlistServer(shortlisted(2), () => new Promise((resolve) => answers.push(resolve)))
+    const openings: ((response: Response) => void)[] = []
+    server.use(http.get('*/api/projects/8', () => new Promise<Response>((resolve) => openings.push(resolve))))
+    const { router } = renderApp('/projects/7')
+    await pressSend(await openShortlistDialog(2))
+    await waitFor(() => expect(answers).toHaveLength(1))
+    act(() => void router.navigate({ to: '/projects/$projectId', params: { projectId: '8' } }))
+    await waitFor(() => expect(openings).toHaveLength(1))
+    answers[0]!(HttpResponse.json({ count: 2 }, { status: 201 }))
+    await headingBehind('Shortlisted (0)')
+    openings[0]!(HttpResponse.json({ ...oratorio, id: 8, name: 'Passion' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Passion' })).toBeTruthy()
+  })
+
+  it('says that nobody was left when another organizer sent first', async () => {
+    withOpenGathering()
+    const state = shortlistServer(shortlisted(2))
+    renderApp('/projects/7')
+    const dialog = await openShortlistDialog(2)
+    state.members = []
+    await pressSend(dialog)
+    await expectNoticeInFocus('Nobody new to invite.')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(deutsch('invitations-sent', { count: 0 })).toBe('Niemand Neues einzuladen.')
+  })
+
+  it('puts the focus on the main heading when the button is gone after a lost answer', async () => {
+    const { dialog } = await afterLostAnswer()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })))
+    expect(screen.queryByRole('button', { name: /^Send invitations/ })).toBeNull()
+  })
+
+  it('moves the focus from the button to the main heading when the page loads again without recipients', async () => {
+    withOpenGathering()
+    const state = shortlistServer(named('Mia', 'Ben'))
+    const { queryClient } = renderApp('/projects/7')
+    const button = await screen.findByRole('button', { name: 'Send invitations (2)' })
+    button.focus()
+    state.members = []
+    await act(() => queryClient.invalidateQueries())
+    await waitFor(() => expect(button.isConnected).toBe(false))
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Weihnachtsoratorium' }))
+  })
+
+  it('keeps the focus on the button when the page loads again without an open gathering', async () => {
+    withOpenGathering()
+    shortlistServer(named('Mia', 'Ben'))
+    const { queryClient } = renderApp('/projects/7')
+    const button = await screen.findByRole('button', { name: 'Send invitations (2)' })
+    button.focus()
+    withGatherings({ upcoming: [], pastAndCancelled: [entry(20, { cancelled: true })] })
+    await act(() => queryClient.invalidateQueries())
+    await waitFor(() => expect(button.isConnected).toBe(false))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Send invitations (2)' }))
+  })
+
+  it('invites nobody twice on a second press after a lost answer', async () => {
+    const { state, dialog } = await afterLostAnswer()
+    state.answer = (count) => HttpResponse.json({ count }, { status: 201 })
+    await pressSend(dialog)
+    await expectNoticeInFocus('Nobody new to invite.')
+    expect(screen.getByRole('button', { name: 'Asked (2)' })).toBeTruthy()
+  })
+
+  it('invites on a second press after a lost request', async () => {
+    withOpenGathering()
+    const state = shortlistServer(named('Mia', 'Ben'), () => HttpResponse.error(), false)
+    renderApp('/projects/7')
+    const dialog = await openShortlistDialog(2)
+    await pressSend(dialog)
+    expect(await within(dialog).findByText(noAnswerText)).toBeTruthy()
+    expect(await headingBehind('Shortlisted (2)')).toBeTruthy()
+    state.takesEffect = true
+    state.answer = (count) => HttpResponse.json({ count }, { status: 201 })
+    await pressSend(dialog)
+    await expectNoticeInFocus('2 members invited.')
+  })
+
+  it('shows a failure of the server before the page has loaded again', async () => {
+    withOpenGathering()
+    shortlistServer(named('Mia', 'Ben'), serverFailure, false)
+    renderApp('/projects/7')
+    const dialog = await openShortlistDialog(2)
+    let reads = 0
+    server.use(http.get('*/api/projects/7/shortlist', () => new Promise<Response>(() => (reads += 1))))
+    await pressSend(dialog)
+    const alert = within(dialog).getByRole('alert')
+    await waitFor(() => expect(alert.textContent).toBe(failedText))
+    await waitFor(() => expect(reads).toBe(1))
+    const send = within(dialog).getByRole('button', { name: 'Send invitations' })
+    await waitFor(() => expect(isLocked(send)).toBe(false))
+    expect(within(dialog).getByText('Mia Member00 and Ben Member01')).toBeTruthy()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Send invitations (2)' })))
+  })
+
+  it('shows a refusal and disables the button behind the dialog', async () => {
+    withOpenGathering()
+    shortlistServer(shortlisted(2), () => refusal('project', 'noOpenGathering'), false)
+    renderApp('/projects/7')
+    const dialog = await openShortlistDialog(2)
+    withGatherings({ upcoming: [], pastAndCancelled: [entry(20, { cancelled: true })] })
+    await pressSend(dialog)
+    const alert = within(dialog).getByRole('alert')
+    await waitFor(() => expect(alert.textContent).toBe('No gathering of this project takes responses at the moment.'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send invitations (2)', hidden: true }).getAttribute('aria-disabled')).toBe('true'))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Send invitations (2)' })))
+  })
+
+  it('says in the open dialog that the project is gone without reading the page again', async () => {
+    withOpenGathering()
+    shortlistServer(shortlisted(2), gone, false)
+    renderApp('/projects/7')
+    const dialog = await openShortlistDialog(2)
+    const reads = goneShortlist()
+    await pressSend(dialog)
+    expect(await within(dialog).findByText('This project no longer exists.')).toBeTruthy()
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    expect(reads).toEqual([])
+  })
+
+  it('opens the sign-in page without reading the page again when the session has ended', async () => {
+    withOpenGathering()
+    shortlistServer(shortlisted(2), () => new HttpResponse(null, { status: 401 }), false)
+    renderApp('/projects/7')
+    const dialog = await openShortlistDialog(2)
+    const reads = goneShortlist()
+    const focusReturned = vi.spyOn(focusModule, 'focusButtonOrPage')
+    onTestFinished(() => focusReturned.mockRestore())
+    await pressSend(dialog)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy()
+    await waitFor(() => expect(focusReturned).toHaveBeenCalled())
+    expect(document.activeElement).toBe(screen.getByLabelText('Mail address'))
+    expect(reads).toEqual([])
   })
 })
 

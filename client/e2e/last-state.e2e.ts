@@ -40,7 +40,7 @@ const answers = {
   'gatherings/5/overview': { rows: [row], totals, sections: [], cancellationMails: 0, leftToInvite: 0 },
   invitation,
 }
-const lastState = 'Adunata did not answer. You see the last state.'
+const lastState = 'The server did not answer. You see the last state.'
 
 const chooseYes = (page: Page) => page.getByRole('radio', { name: 'Yes' }).click()
 
