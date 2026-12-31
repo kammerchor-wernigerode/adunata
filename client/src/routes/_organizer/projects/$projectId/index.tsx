@@ -140,7 +140,7 @@ function ProjectPage() {
               onFailed={readAgain}
             />
             <ProjectLineUp project={project} warnedAbove={warnedAbove} onSent={(message) => showSent(message, [getListLineUpQueryKey(project.id)])} onFailed={readAgain} />
-            <ProjectAsked projectId={project.id} warnedAbove={warnedAbove} />
+            <ProjectAsked project={project} warnedAbove={warnedAbove} onSent={(message) => showSent(message, [getListAskedQueryKey(project.id)])} onFailed={readAgain} />
           </>
         }
       />

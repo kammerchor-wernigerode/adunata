@@ -242,7 +242,7 @@ test.describe('page of a project for organizers', () => {
       const longest = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: `Asked ${longLastName}` }) })
       await expect(longest).toContainText('declines 2 gatherings')
       await expect(longest).toContainText('mail failed')
-      await expect(page.getByRole('link', { name: 'Invite again' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Invite again' })).toBeVisible()
       await checkPage(page, `page with ${count} asked members open`)
       await page.setViewportSize({ width: 390, height: 844 })
       await page.evaluate(() => {

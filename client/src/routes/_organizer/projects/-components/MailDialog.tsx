@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useId, useRef } from 'react'
-import type { inviteFromShortlist, remindLineUp } from '@/api/generated/api'
+import type { inviteFromShortlist, inviteToProject, remindLineUp } from '@/api/generated/api'
 import type { LineUpMember } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
 import { FailureAlert } from '@/components/FailureAlert'
@@ -30,14 +30,16 @@ type MailDialogProps = {
   dialog: ReturnType<typeof useDialogSubmission>
   recipients: Pick<LineUpMember, 'firstName' | 'lastName'>[]
   nobodyLeft?: boolean
+  list?: ReactNode
+  sendDisabled?: boolean
   texts: MailTexts
-  send: () => ReturnType<typeof remindLineUp | typeof inviteFromShortlist>
+  send: () => ReturnType<typeof remindLineUp | typeof inviteFromShortlist | typeof inviteToProject>
   onSent: (notice: Message) => Promise<void>
   onFailed: (status?: number) => void
   children?: ReactNode
 }
 
-export function MailDialog({ dialog, recipients, nobodyLeft = false, texts, send, onSent, onFailed, children }: MailDialogProps) {
+export function MailDialog({ dialog, recipients, nobodyLeft = false, list, sendDisabled = false, texts, send, onSent, onFailed, children }: MailDialogProps) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const back = useRef<HTMLButtonElement>(null)
@@ -80,6 +82,7 @@ export function MailDialog({ dialog, recipients, nobodyLeft = false, texts, send
       {children}
       <DialogContent
         showCloseButton={false}
+        className={list ? 'flex flex-col' : undefined}
         {...(nobodyLeftAfterFailure && { 'aria-describedby': undefined })}
         onOpenAutoFocus={(event) => {
           event.preventDefault()
@@ -95,7 +98,9 @@ export function MailDialog({ dialog, recipients, nobodyLeft = false, texts, send
           <DialogTitle>{translate(texts.title.id, texts.title.args)}</DialogTitle>
           {!nobodyLeftAfterFailure && <DialogDescription className="wrap-anywhere">{[texts.question, texts.consequence].flatMap((text) => (text ? translate(text.id, text.args) : [])).join(' ')}</DialogDescription>}
         </DialogHeader>
-        {nobodyLeftAfterFailure ? null : recipients.length > shownNames ? (
+        {nobodyLeftAfterFailure ? null : list ? (
+          list
+        ) : recipients.length > shownNames ? (
           <Collapsible>
             <CollapsibleTrigger asChild>
               <Button variant="outline" className="h-auto min-h-11 py-2 whitespace-normal aria-expanded:bg-card">
@@ -119,7 +124,7 @@ export function MailDialog({ dialog, recipients, nobodyLeft = false, texts, send
             </Button>
           </DialogClose>
           {!nobodyLeftAfterFailure && (
-            <ActionButton id={sendId} action={action} runningText="running-send" onClick={() => void confirm()}>
+            <ActionButton id={sendId} action={action} runningText="running-send" disabled={sendDisabled} onClick={() => void confirm()}>
               {translate(texts.send.id, texts.send.args)}
             </ActionButton>
           )}

@@ -1080,6 +1080,11 @@ asked-title = Asked ({ $count })
 asked-heading = Asked
 asked-no-reminder = Asked members receive no reminder.
 asked-invite-again = Invite again
+asked-invite-all-title = Invite asked members again?
+asked-invite-all-text = { $count ->
+        [one] One member receives another invitation to the project { $name } by mail. An old link stops working then.
+       *[other] { $count } members receive another invitation to the project { $name } by mail. An old link stops working then.
+    }
 asked-invite-again-title = Invite { $name } again?
 asked-invite-again-text = { $name } gets a mail with the invitation to the project { $project }.
 asked-declines = { $count ->

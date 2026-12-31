@@ -1172,6 +1172,11 @@ asked-title = Angefragt ({ $count })
 asked-heading = Angefragt
 asked-no-reminder = Angefragte bekommen keine Erinnerung.
 asked-invite-again = Erneut einladen
+asked-invite-all-title = Angefragte erneut einladen?
+asked-invite-all-text = { $count ->
+        [one] Ein Mitglied bekommt per Mail noch einmal eine Einladung zum Projekt { $name }. Ein alter Link funktioniert dann nicht mehr.
+       *[other] { $count } Mitglieder bekommen per Mail noch einmal eine Einladung zum Projekt { $name }. Ein alter Link funktioniert dann nicht mehr.
+    }
 asked-invite-again-title = { $name } erneut einladen?
 asked-invite-again-text = { $name } bekommt eine Mail mit der Einladung zum Projekt { $project }.
 asked-declines = sagt { $count } Treffen ab
