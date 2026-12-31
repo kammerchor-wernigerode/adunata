@@ -2013,6 +2013,7 @@ describe('action "Notify line-up" of a project', () => {
     members = notifiableMembers(2)
     await act(() => queryClient.invalidateQueries())
     expect(await within(dialog).findByText('First0 Last00 and First1 Last01')).toBeTruthy()
+    expect(within(dialog).getByText('2 members of the line-up each receive one invitation to the whole project Weihnachtsoratorium by mail.')).toBeTruthy()
     const question = dialog.textContent
     members = recipients(2)
     await act(() => queryClient.invalidateQueries())
