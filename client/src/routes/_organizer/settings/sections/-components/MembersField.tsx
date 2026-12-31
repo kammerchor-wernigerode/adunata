@@ -3,7 +3,7 @@ import type { Section as EnsembleSection, Member } from '@/api/generated/model'
 import { NoMatch } from '@/components/NoMatch'
 import { SearchField } from '@/components/SearchField'
 import { Section } from '@/components/Section'
-import { FieldDescription, FieldLegend, FieldSet } from '@/components/ui/field'
+import { FieldLegend, FieldSet } from '@/components/ui/field'
 import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChip } from '@/components/ui/radio-group-chip'
 import { usePausedValue } from '@/hooks/usePausedValue'
@@ -85,7 +85,6 @@ export function MembersField({ sectionId, members, sections, ticks, onTicksChang
   return (
     <FieldSet className="min-w-0 gap-3" onKeyDown={keepEnterFromSaving}>
       <FieldLegend>{translate('section-members')}</FieldLegend>
-      <FieldDescription>{translate('section-members-hint')}</FieldDescription>
       <div ref={searchArea}>
         <SearchField label={translate('invite-search')} placeholder={translate('overview-search')} value={search} onChange={find} />
       </div>

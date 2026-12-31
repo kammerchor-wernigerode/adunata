@@ -124,9 +124,7 @@ function ResponsePage() {
           question={translate('response-deadline-passed-title')}
           intro={
             <>
-              <p>
-                {closedDay} {translate('response-decline-only')}
-              </p>
+              <p>{closedDay}</p>
               {response && <p>{translate('response-yours-remains', { answer: ownAnswer(translate, response) })}</p>}
             </>
           }
@@ -149,7 +147,7 @@ function ResponsePage() {
     return (
       <Section>
         <h2>{translate(`invitation-closed-${kind}-title`)}</h2>
-        <p className="mt-2">{translate(`invitation-closed-${kind}`)}</p>
+        {kind !== 'ended' && <p className="mt-2">{translate(`invitation-closed-${kind}`)}</p>}
         {response && (kind === 'begun' || kind === 'ended') && <p className="mt-2">{translate('response-yours', { answer: ownAnswer(translate, response) })}</p>}
       </Section>
     )
