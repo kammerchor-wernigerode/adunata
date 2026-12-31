@@ -14,7 +14,7 @@ const scrollerOf = (dialog: Locator) => dialog.locator('[data-slot=sheet-scrolle
 const accountOf = (place: Locator | Page) => place.getByRole('button', { name: 'Account of Ada Lovelace' })
 const headingOf = (page: Page, name: string) => page.getByRole('heading', { level: 1, name })
 const skipLinkOf = (page: Page, name = 'Skip to main content') => page.getByRole('link', { name, exact: true })
-const failure = 'Adunata did not answer. Try again in a moment.'
+const failure = 'The server did not answer. Try again in a moment.'
 
 async function enlargeText(page: Page, size = '200%'): Promise<void> {
   await page.evaluate((fontSize) => {

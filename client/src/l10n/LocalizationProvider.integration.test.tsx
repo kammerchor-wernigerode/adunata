@@ -48,8 +48,8 @@ describe('language of the client', () => {
     preferLanguages(['de-DE'])
     const { container } = openClient(withoutDelay())
     expect((await screen.findAllByRole('alert')).map((notice) => [notice.closest('[lang]')?.getAttribute('lang'), notice.textContent])).toEqual([
-      ['de', 'Adunata kann seine Texte gerade nicht laden. Bitte lade die Seite neu.'],
-      ['en', 'Adunata cannot load its texts right now. Please reload the page.'],
+      ['de', 'Die Texte lassen sich gerade nicht laden. Bitte lade die Seite neu.'],
+      ['en', 'The texts cannot be loaded right now. Please reload the page.'],
     ])
     expect(screen.getAllByRole('button').map((button) => [button.closest('[lang]')?.getAttribute('lang'), button.textContent])).toEqual([
       ['de', 'Neu laden'],
@@ -123,7 +123,7 @@ describe('language of the client', () => {
     openClient(withoutDelay())
     const switcher = await screen.findByLabelText('Language')
     await chooseOption(switcher, 'Deutsch')
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Adunata did not answer. Try again in a moment.'))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('The server did not answer. Try again in a moment.'))
     expect(requests).toBe(4)
     expect(screen.getByLabelText('Language')).toBe(switcher)
     expect(switcher.textContent).toBe('English')

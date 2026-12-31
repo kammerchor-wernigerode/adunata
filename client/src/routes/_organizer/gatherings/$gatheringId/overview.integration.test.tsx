@@ -663,7 +663,7 @@ describe('rows of the overview', () => {
     server.use(getOverviewMockHandler(overviewOf(rows.map((row) => (row.invitationId === 5 ? { ...row, status: 'declined' } : row)))))
     await act(() => queryClient.invalidateQueries())
     await waitFor(() => expect(screen.queryByRole('heading', { name: /Pending/, hidden: true })).toBeNull())
-    expect(within(screen.getByRole('alertdialog')).getByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(within(screen.getByRole('alertdialog')).getByText('The server did not answer. Try again in a moment.')).toBeTruthy()
     await closeQuestion()
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Send invitation to Sophie Graf' })))
   })
@@ -830,7 +830,7 @@ describe('rows of the overview', () => {
       server.use(getOverviewMockHandler(overviewOf([{ ...failed, mail: 'waiting' }])))
       await act(() => queryClient.invalidateQueries())
       expect(await within(sophie).findByText('link revoked')).toBeTruthy()
-      expect(within(screen.getByRole('alertdialog')).getByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+      expect(within(screen.getByRole('alertdialog')).getByText('The server did not answer. Try again in a moment.')).toBeTruthy()
       await closeQuestion()
       await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })))
     })
@@ -1358,9 +1358,9 @@ describe('remind pending members', () => {
   it.each([
     ['deadlinePassed', () => refusal('gathering', 'deadlinePassed'), 'The deadline for responses has passed in the meantime.'],
     ['begun', () => refusal('gathering', 'begun'), 'This gathering has begun in the meantime.'],
-    ['a code it does not know', () => refusal('gathering', 'eclipsed'), 'Adunata did not accept this. Reload the page and try again.'],
+    ['a code it does not know', () => refusal('gathering', 'eclipsed'), 'This was not accepted. Reload the page and try again.'],
     ['a deleted gathering', gone, 'This gathering no longer exists. To the gatherings'],
-    ['a wrong address', () => new HttpResponse(null, { status: 403 }), 'Adunata accepts nothing from the address of this page. Tell the operator.'],
+    ['a wrong address', () => new HttpResponse(null, { status: 403 }), 'Nothing is accepted from the address of this page. Tell the operator.'],
   ])('keeps the dialog open and names the reason when the server refuses with %s', async (_, answer, text) => {
     server.use(http.post('*/api/gatherings/5/reminders', answer))
     organizerPage(weekend, remindOverview)
@@ -1390,7 +1390,7 @@ describe('remind pending members', () => {
     const dialog = await screen.findByRole('dialog')
     const send = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Send reminders' })
     await pressWithFocusOnBody(send)
-    expect(await within(dialog).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(await within(dialog).findByText('The server did not answer. Try again in a moment.')).toBeTruthy()
     expect(screen.getByRole('dialog')).toBe(dialog)
     await waitFor(() => expect(isLocked(send)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(send))
@@ -1441,7 +1441,7 @@ describe('remind pending members', () => {
     await userEvent.keyboard('{Escape}')
     answer[0]!(new HttpResponse(null, { status: 500 }))
     const alert = await within(dialog).findByRole('alert')
-    await waitFor(() => expect(alert.textContent).toBe('Adunata did not answer. Try again in a moment.'))
+    await waitFor(() => expect(alert.textContent).toBe('The server did not answer. Try again in a moment.'))
     expect(screen.getByRole('dialog')).toBe(dialog)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -1483,7 +1483,7 @@ describe('deadline on the page of the gathering', () => {
   })
 })
 
-const downloadFailure = 'Adunata did not answer. Try again in a moment.'
+const downloadFailure = 'The server did not answer. Try again in a moment.'
 const csvFileName = 'Süd & Nord 2027-03-12.csv'
 
 function csvFile(name = csvFileName) {
@@ -1579,7 +1579,7 @@ async function pageWithOtherGatheringInHistory() {
 
 describe('download the overview', () => {
 
-  const notice = 'The file holds personal data. Adunata does not delete it, so delete it once you no longer need it.'
+  const notice = 'The file holds personal data. It is not deleted automatically, so delete it once you no longer need it.'
 
   it('offers the link with the notice next to it', async () => {
     const { container } = organizerPage()
@@ -1593,7 +1593,7 @@ describe('download the overview', () => {
     germanPage(weekend)
     expect((await screen.findByRole('link', { name: 'CSV herunterladen' })).getAttribute('href')).toBe('/api/gatherings/5/overview.csv?language=de')
     expect(
-      screen.getByText('Die Datei enthält personenbezogene Daten. Adunata löscht sie nicht, also lösche sie, sobald du sie nicht mehr brauchst.'),
+      screen.getByText('Die Datei enthält personenbezogene Daten. Sie wird nicht automatisch gelöscht, also lösche sie, sobald du sie nicht mehr brauchst.'),
     ).toBeTruthy()
   })
 
@@ -2126,7 +2126,7 @@ describe('notify members', () => {
     })
     await waitFor(() => expect(answer).toHaveLength(1))
     answer[0]!(new HttpResponse(null, { status: 500 }))
-    expect(await within(dialog).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(await within(dialog).findByText('The server did not answer. Try again in a moment.')).toBeTruthy()
     expect(screen.getByRole('dialog')).toBe(dialog)
     await waitFor(() => expect(isLocked(send)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(send))
@@ -2177,7 +2177,7 @@ describe('notify members', () => {
     await userEvent.keyboard('{Escape}')
     answer[0]!(new HttpResponse(null, { status: 500 }))
     const alert = await within(dialog).findByRole('alert')
-    await waitFor(() => expect(alert.textContent).toBe('Adunata did not answer. Try again in a moment.'))
+    await waitFor(() => expect(alert.textContent).toBe('The server did not answer. Try again in a moment.'))
     expect(screen.getByRole('dialog')).toBe(dialog)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())

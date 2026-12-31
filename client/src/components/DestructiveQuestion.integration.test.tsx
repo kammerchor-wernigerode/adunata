@@ -122,7 +122,7 @@ describe('question before a destructive action', () => {
     await open()
     await userEvent.click(confirming())
     await answer({ id: 'error-unexpected' })
-    expect(question().querySelector('[role="alert"]')!.textContent).toBe('Adunata did not answer. Try again in a moment.')
+    expect(question().querySelector('[role="alert"]')!.textContent).toBe('The server did not answer. Try again in a moment.')
     expect(confirming().disabled).toBe(false)
     await waitFor(() => expect(document.activeElement).toBe(confirming()))
     await userEvent.click(confirming())
@@ -139,7 +139,7 @@ describe('question before a destructive action', () => {
     await open()
     await userEvent.click(confirming())
     await answer({ id: 'error-failed', args: { id: 'k3Jx9QmT2vLp7RaB' } })
-    expect(question().querySelector('[role="alert"]')!.textContent).toBe('Adunata could not do this. If it happens again, tell the operator the error k3Jx9QmT2vLp7RaB.')
+    expect(question().querySelector('[role="alert"]')!.textContent).toBe('This did not work. If it happens again, tell the operator the error k3Jx9QmT2vLp7RaB.')
     await waitFor(() => expect(document.activeElement).toBe(confirming()))
   })
 
@@ -156,7 +156,7 @@ describe('question before a destructive action', () => {
     onConfirm.mockRejectedValueOnce(new Error('offline'))
     await open()
     await userEvent.click(confirming())
-    await waitFor(() => expect(question().querySelector('[role="alert"]')!.textContent).toBe('Adunata did not answer. Try again in a moment.'))
+    await waitFor(() => expect(question().querySelector('[role="alert"]')!.textContent).toBe('The server did not answer. Try again in a moment.'))
     await waitFor(() => expect(document.activeElement).toBe(confirming()))
   })
 

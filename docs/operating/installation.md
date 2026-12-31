@@ -93,7 +93,7 @@ By default the module creates a local PostgreSQL database named `adunata` and co
 
 Adunata listens on `127.0.0.1:8080` by default. Set `services.adunata.http.listenAddress` to change the address, for example to `127.0.0.1:8081` when another service uses port 8080. The [reverse proxy](#reverse-proxy) has to forward to the same port.
 
-Set `services.adunata.ensemble.name` to show the name of your ensemble in place of "Adunata" on pages and in mails. The name is public.
+Set `services.adunata.ensemble.name` to show the name of your ensemble in the header and the browser tab in place of "Adunata", and in mails. The name is public.
 
 Set `services.adunata.configFile` to the path of a [configuration file](configuration.md#configuration-file) to take settings from it. An option of the module wins over the same key in the file, even when the option only has its default. So these keys have no effect in the file: `public-url` and `listen-address` in `http`, `url` in `database`, `host`, `port` and `encryption` in `smtp`, `sender` and `retry-hours` in `mail` and `time-zone` in `localization`. The options for the [settings that can change while Adunata runs](configuration.md#settings-in-the-database) have no default. So the file, the page and `adunata config` can set them unless you set the option. An option with an empty value would lose against the file, so NixOS refuses to build a configuration that has such an option next to the file. The module passes the file as a systemd credential too, so it may belong to root with mode `0600`. Write the path of a file with a secret as a string, such as `"/etc/adunata/adunata.toml"`. A path without quotes copies the file into the Nix store, where every local user can read it. Name password files in `services.adunata.database.passwordFile` and `services.adunata.smtp.passwordFile` and not in the file, because the service user may not be able to read a path that the file names. After a change to the file, run `systemctl restart adunata`, because NixOS does not notice the change. A message in the log that names `/run/credentials/adunata.service/configuration` means this file.
 
@@ -596,7 +596,7 @@ location = /api/sign-in-requests {
 }
 ```
 
-Each network address can then send 20 requests at once and one more per minute. nginx answers any further request with status 429 and does not pass it on. The sign-in page then says "Adunata did not answer. Try again in a moment.", in German "Adunata hat nicht geantwortet. Versuch es in einem Moment noch einmal.", in place of the usual confirmation. People behind one internet connection often share a network address, so choose a limit that fits all of them.
+Each network address can then send 20 requests at once and one more per minute. nginx answers any further request with status 429 and does not pass it on. The sign-in page then says "The server did not answer. Try again in a moment.", in German "Der Server hat nicht geantwortet. Versuch es in einem Moment noch einmal.", in place of the usual confirmation. People behind one internet connection often share a network address, so choose a limit that fits all of them.
 
 The NixOS module of nginx takes the line in `services.nginx.commonHttpConfig`. The location `"= /api/sign-in-requests"` of the virtual host takes the address in `proxyPass` and the two lines with `limit_req` in `extraConfig`.
 

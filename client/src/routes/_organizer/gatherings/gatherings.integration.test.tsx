@@ -538,7 +538,7 @@ describe('gathering form', () => {
     const region = [...save.closest('form')!.querySelectorAll<HTMLElement>('[role="alert"]:not([data-slot])')].at(-1)!
     expect(region.textContent).toBe('')
     await userEvent.click(save)
-    const alert = await within(region).findByText('Adunata did not answer. Try again in a moment.')
+    const alert = await within(region).findByText('The server did not answer. Try again in a moment.')
     expect(alert.closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
   })
 
@@ -549,7 +549,7 @@ describe('gathering form', () => {
     await fillNew()
     const pressed = screen.getByRole<HTMLButtonElement>('button', { name })
     await pressWithFocusOnBody(pressed)
-    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(await screen.findByText('The server did not answer. Try again in a moment.')).toBeTruthy()
     await waitFor(() => expect(isLocked(pressed)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(pressed))
   })
@@ -561,11 +561,11 @@ describe('gathering form', () => {
     await fillNew()
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
     await userEvent.click(save)
-    const first = (await screen.findByText('Adunata did not answer. Try again in a moment.')).closest('[data-slot="alert"]')
+    const first = (await screen.findByText('The server did not answer. Try again in a moment.')).closest('[data-slot="alert"]')
     await waitFor(() => expect(isLocked(save)).toBe(false))
     await userEvent.click(save)
     await waitFor(() => expect(isLocked(save)).toBe(false))
-    const second = screen.getByText('Adunata did not answer. Try again in a moment.').closest('[data-slot="alert"]')
+    const second = screen.getByText('The server did not answer. Try again in a moment.').closest('[data-slot="alert"]')
     expect(second).not.toBeNull()
     expect(second).not.toBe(first)
   })
@@ -1435,8 +1435,8 @@ describe('rows of the gathering list', () => {
     signedIn()
     server.use(http.get('*/api/gatherings', answer))
     renderApp('/gatherings')
-    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
-    expect(screen.getByText('Adunata did not answer. Try again in a moment.').closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
+    expect(await screen.findByText('The server did not answer. Try again in a moment.')).toBeTruthy()
+    expect(screen.getByText('The server did not answer. Try again in a moment.').closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
     expect(screen.queryByRole('heading', { level: 2, name: 'Upcoming' })).toBeNull()
     expect(screen.queryByRole('radiogroup')).toBeNull()
     expect(screen.getByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
@@ -1889,7 +1889,7 @@ describe('refused save of a gathering', () => {
   it.each([
     ['an ended gathering', () => refusal('gathering', 'ended'), 'This gathering has ended and can no longer change.', 'Dieses Treffen ist vorbei und lässt sich nicht mehr ändern.'],
     ['a deleted gathering', gone, 'This gathering no longer exists.', 'Dieses Treffen gibt es nicht mehr.'],
-    ['a refusal without a reason', withoutReason, notAcceptedInForm, 'Adunata hat das nicht angenommen. Notiere deine Eingaben und lade die Seite neu, denn dabei gehen sie verloren.'],
+    ['a refusal without a reason', withoutReason, notAcceptedInForm, 'Das wurde nicht angenommen. Notiere deine Eingaben und lade die Seite neu, denn dabei gehen sie verloren.'],
   ])('names %s, returns the focus to "Save" and follows a switch of the language', async (_, answer, text, translated) => {
     signedIn()
     server.use(getGetGatheringMockHandler(march), http.put('*/api/gatherings/1', answer))
