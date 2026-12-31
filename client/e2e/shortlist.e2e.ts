@@ -33,7 +33,7 @@ async function resize(page: Page, width: number, textSize: string): Promise<void
   await untilSettled(page)
 }
 
-async function expectToFit(page: Page, name: string, longText: string): Promise<void> {
+async function expectToFit(page: Page, name: string, ...parts: Locator[]): Promise<void> {
   for (const [width, textSize] of [
     [320, ''],
     [390, '200%'],
@@ -41,11 +41,13 @@ async function expectToFit(page: Page, name: string, longText: string): Promise<
     await resize(page, width, textSize)
     const at = `${name} at ${width} px with text at ${textSize || '100%'}`
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), at).toBe(true)
-    const whole = await page.getByRole('main').getByText(longText).first().evaluate((element) => {
-      const box = element.getBoundingClientRect()
-      return box.left >= 0 && box.right <= document.documentElement.clientWidth && element.scrollWidth <= element.clientWidth + 1
-    })
-    expect(whole, `long name on ${at}`).toBe(true)
+    for (const part of parts) {
+      const whole = await part.evaluate((element) => {
+        const box = element.getBoundingClientRect()
+        return box.left >= 0 && box.right <= document.documentElement.clientWidth && element.scrollWidth <= element.clientWidth + 1
+      })
+      expect(whole, `${part.toString()} on ${at}`).toBe(true)
+    }
   }
   await resize(page, 1280, '')
 }
@@ -71,14 +73,14 @@ test('organizer shortlists members, takes one out again and sends no mail', asyn
   await rowOf(page, stays).click()
   await rowOf(page, leaves).click()
   await expect(page.getByText(/^0 of \d+ shortlisted, 2 are added$/).first()).toBeVisible()
-  await expectToFit(page, 'page "Shortlist members"', longName)
+  await expectToFit(page, 'page "Shortlist members"', page.getByRole('main').getByText(longName).first())
   await expectAccessible(page, 'page "Shortlist members"')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.locator('[data-slot="alert"]', { hasText: 'Shortlist saved.' })).toBeFocused()
 
   const section = page.getByRole('region', { name: 'Shortlisted (2)' })
   await expect(section.getByRole('listitem')).toHaveCount(2)
-  await expectToFit(page, 'page of the project', longName)
+  await expectToFit(page, 'page of the project', page.getByRole('main').getByText(longName).first())
   await expectAccessible(page, 'page of the project')
 
   await section.getByRole('link', { name: 'Shortlist members' }).click()
@@ -99,4 +101,59 @@ test('organizer shortlists members, takes one out again and sends no mail', asyn
     await linkInNewMail('invitation', member.mail, new Set())
     expect((await mailsTo(member.mail)).size, 'mails to a shortlisted member besides the invitation to another gathering').toBe(1)
   }
+})
+
+test('organizer sends the invitations from the shortlist', async ({ page }) => {
+  const projectName = randomBytes(6).toString('hex').padEnd(100, 'L')
+  const [mia, ben, off] = (await shortlistableMembers(page, ['Adler', 'Zander', 'Grün'])) as [Member, Member, Member]
+  const project = await created<{ id: number }>(page.request.post('/api/projects', { data: { name: projectName } }))
+  const shortlist = (memberIds: number[]) => page.request.post(`/api/projects/${project.id}/shortlist`, { data: { memberIds, removedMemberIds: [] } })
+  expect((await shortlist([mia.id, ben.id, off.id])).ok()).toBe(true)
+
+  await page.goto(`/projects/${project.id}`)
+  const disabled = page.getByRole('button', { name: 'Send invitations (3)' })
+  await expect(disabled).toHaveAccessibleDescription('Create an upcoming gathering first.')
+  await expectToFit(page, 'disabled button', disabled, page.locator('#shortlist-invite-reason'))
+  await expectAccessible(page, 'page with the disabled button')
+
+  const day = isoDay(10)
+  const gathering = await created<{ id: number }>(
+    page.request.post('/api/gatherings', { data: { title: 'Probe', places: ['Wernigerode'], start: { date: day }, end: { date: day }, projectIds: [project.id] } }),
+  )
+  const lineUp = (memberIds: number[], removedMemberIds: number[]) => page.request.post(`/api/projects/${project.id}/line-up`, { data: { memberIds, removedMemberIds } })
+  expect((await lineUp([off.id], [])).ok()).toBe(true)
+  const [invitation] = (await (await page.request.get(`/api/gatherings/${gathering.id}/line-up`)).json()) as { invitationId: number }[]
+  expect((await page.request.post(`/api/gatherings/${gathering.id}/line-up`, { data: { takeOff: [invitation!.invitationId], takeBack: [] } })).ok()).toBe(true)
+  expect((await lineUp([], [off.id])).ok()).toBe(true)
+  expect((await shortlist([off.id])).ok()).toBe(true)
+
+  await page.reload()
+  const send = page.getByRole('button', { name: 'Send invitations (2)' })
+  const text = page.getByText('Not invited yet')
+  await expect(send).toBeVisible()
+  await expectToFit(page, 'box "Not invited yet"', send, page.getByText('taken off every gathering'))
+  await expectAccessible(page, 'box "Not invited yet"')
+  const [beside, textBeside] = [(await send.boundingBox())!, (await text.boundingBox())!]
+  expect(beside.x, 'button to the right of the text at 1280 px').toBeGreaterThan(textBeside.x + textBeside.width)
+  expect(beside.y, 'button on the line of the text at 1280 px').toBeLessThan(textBeside.y + textBeside.height)
+  await resize(page, 390, '')
+  const [below, textAbove] = [(await send.boundingBox())!, (await text.boundingBox())!]
+  expect(below.y, 'button below the text at 390 px').toBeGreaterThanOrEqual(textAbove.y + textAbove.height)
+  await resize(page, 1280, '')
+
+  await send.click()
+  const dialog = page.getByRole('dialog', { name: 'Send invitations?' })
+  const question = dialog.getByText(`2 members receive an invitation to the project ${projectName} with one gathering by mail.`)
+  await expect(dialog.getByRole('button', { name: 'Back' })).toBeFocused()
+  await expect(dialog.getByText(`${mia.firstName} Adler and ${ben.firstName} Zander`)).toBeVisible()
+  await expectToFit(page, 'dialog "Send invitations?"', dialog, question)
+  await expectAccessible(page, 'dialog "Send invitations?"')
+  await dialog.getByRole('button', { name: 'Send invitations' }).click()
+
+  await expect(page.locator('[data-slot="alert"]', { hasText: '2 members invited.' })).toBeFocused()
+  await expect(page.getByRole('region', { name: 'Shortlisted (1)' }).getByRole('listitem')).toHaveText([`${off.firstName} Grün taken off every gathering`])
+  await expect(send).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Asked (2)' }).getByRole('link', { name: /^Noted/ })).toHaveText([`${mia.firstName} Adler`, `${ben.firstName} Zander`])
+  for (const member of [mia, ben]) await linkInNewMail('project', member.mail, new Set())
+  expect((await mailsTo(off.mail)).size, 'mails to a member who is taken off every gathering').toBe(0)
 })

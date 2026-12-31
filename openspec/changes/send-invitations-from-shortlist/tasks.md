@@ -21,4 +21,4 @@
 
 ## 3. Whole way in the browser
 
-- [ ] 3.1 Extend `client/e2e/shortlist.e2e.ts` with a test that sends the invitations from the shortlist, finds the mails in Mailpit and the members under "Asked". Check there that the box and the dialog fit at 320 px and at 390 px with text at 200 % with a long name of the project and are accessible in the light and the dark colour scheme.
+- [x] 3.1 Extend `client/e2e/shortlist.e2e.ts` with a test that sends the invitations from the shortlist, finds the mails in Mailpit and the members under "Asked". Check there that the box and the dialog fit at 320 px and at 390 px with text at 200 % with a long name of the project and are accessible in the light and the dark colour scheme.
