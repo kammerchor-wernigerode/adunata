@@ -19,7 +19,7 @@ None.
 
 ### Modified Capabilities
 
-- `projects`: where the focus goes when a button that mails the line-up leaves the page after its dialog closed, and that it stays on the sign-in page after a session that ended during the send.
+- `projects`: where the focus goes when a button that mails the line-up leaves the page after its dialog closed, that it stays on the sign-in page after a session that ended during the send and that the page does not scroll when the button "Send invitations" of the section "Shortlisted" gives the focus to the main heading.
 
 ## Impact
 

@@ -28,7 +28,7 @@ A callback ref on the button returns a cleanup. React runs it before it removes 
 
 An effect that looks for the focus on the body was rejected, because it would also pull the focus to the heading when the organizer had clicked an empty part of the page. Tracking `focus` and `blur` events was rejected as more state for the same answer.
 
-The heading takes the focus with `preventScroll`. The button keeps the focus while the organizer scrolls, so a background read would otherwise make the page jump although the organizer did nothing. The closing dialog focuses the heading through the same function. So the page also keeps its position when the read returns while the dialog closes or is still open. The shortlist shares the function, so its heading takes the focus without a scroll too.
+The heading takes the focus with `preventScroll`. The button keeps the focus while the organizer scrolls, so a background read would otherwise make the page jump although the organizer did nothing. The closing dialog focuses the heading through the same function. So the page also keeps its position when the read returns while the dialog closes or is still open. The shortlist shares the function, so its heading takes the focus without a scroll too. The delta holds a requirement for it, because the change `send-invitations-from-shortlist` says where that focus goes and nothing about the scroll position.
 
 The rule follows the removal and not its cause. So it also covers a later read that finds nobody, such as the one after the browser regains the focus.
 
@@ -44,4 +44,4 @@ No decision needs a record in `docs/decisions/`, because section 8 of `docs/arc4
 
 ## Risks / Trade-offs
 
-- [The cleanup also runs when the organizer leaves the page while the button holds the focus] → The heading of the old page then takes the focus for a moment. The focus after a route change is set later and wins, as section 8 describes.
+- [The cleanup also runs when the organizer leaves the page while the button holds the focus] → The microtask runs once React has replaced the page, so the heading of the new page may take the focus first, without a scroll. The focus after a route change is set later and wins, as section 8 describes.

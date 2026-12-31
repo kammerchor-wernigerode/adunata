@@ -31,3 +31,14 @@ When the server answers "Notify line-up" or "Remind line-up" with status 401 and
 #### Scenario: Session ended during the send
 - **WHEN** the organizer sends "Notify line-up (2)" and the server answers with status 401
 - **THEN** the sign-in page opens and the field "Mail address", in German "Mailadresse", keeps the focus
+
+### Requirement: Scroll position when "Send invitations" leaves the section "Shortlisted"
+When the main heading of the page of a project takes the focus because the section "Shortlisted" no longer offers "Send invitations", the page SHALL keep its scroll position. This SHALL hold when the button leaves while it holds the focus and when the dialog "Send invitations?" closes without a successful send after the button left.
+
+#### Scenario: Button leaves while it holds the focus
+- **WHEN** the focus is on "Send invitations (2)", the organizer scrolled away from the button and the page reads its data again after another organizer invited both members
+- **THEN** "Send invitations" is missing, the main heading has the focus and the page does not scroll
+
+#### Scenario: Dialog closes after the button left
+- **WHEN** the answer to "Send invitations (2)" is lost although the server invited both members, the page has read its data again and the organizer presses "Back"
+- **THEN** the dialog closes, the main heading has the focus and the page does not scroll
