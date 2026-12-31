@@ -1498,7 +1498,8 @@ export const ListShortlistResponseItem = zod.object({
   "firstName": zod.string(),
   "lastName": zod.string(),
   "sectionId": zod.int().nullish(),
-  "active": zod.boolean()
+  "active": zod.boolean(),
+  "takenOffEverywhere": zod.boolean()
 }).describe('A member whom organizers shortlisted for a project, without having asked the member.')
 export const ListShortlistResponse = zod.array(ListShortlistResponseItem)
 

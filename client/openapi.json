@@ -1996,7 +1996,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The shortlisted members of the project, sorted by last name, then first name",
+            "description": "The shortlisted members of the project, sorted by last name, then first name. `takenOffEverywhere` is true when the project has a gathering that is neither cancelled nor ended and an organizer took the member off each of these by hand, so that a mail of the project would name no gathering to the member",
             "content": {
               "application/json": {
                 "schema": {
@@ -5101,7 +5101,8 @@
           "memberId",
           "firstName",
           "lastName",
-          "active"
+          "active",
+          "takenOffEverywhere"
         ],
         "properties": {
           "memberId": {
@@ -5122,6 +5123,9 @@
             "format": "int64"
           },
           "active": {
+            "type": "boolean"
+          },
+          "takenOffEverywhere": {
             "type": "boolean"
           }
         }

@@ -2240,6 +2240,7 @@ function shortlisted(count: number, sectionOf: (index: number) => number | null 
     lastName: `Member${String(index).padStart(2, '0')}`,
     sectionId: sectionOf(index),
     active: true,
+    takenOffEverywhere: false,
   }))
 }
 

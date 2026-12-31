@@ -3,7 +3,7 @@ use axum::extract::Path;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use participation_application as application;
-use participation_application::{Member, MemberId, ProjectId};
+use participation_application::{MemberId, ProjectId};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
@@ -23,16 +23,19 @@ pub struct ShortlistedMember {
     pub last_name: String,
     pub section_id: Option<i64>,
     pub active: bool,
+    pub taken_off_everywhere: bool,
 }
 
-impl From<Member> for ShortlistedMember {
-    fn from(member: Member) -> Self {
+impl From<application::ShortlistedMember> for ShortlistedMember {
+    fn from(shortlisted: application::ShortlistedMember) -> Self {
+        let member = shortlisted.member;
         Self {
             member_id: member.id.0,
             first_name: member.first_name,
             last_name: member.last_name,
             section_id: member.section.map(|section| section.0),
             active: member.active,
+            taken_off_everywhere: shortlisted.taken_off_everywhere,
         }
     }
 }
@@ -65,7 +68,7 @@ pub fn router<S: Wiring>() -> OpenApiRouter<S> {
     path = "/api/projects/{id}/shortlist",
     params(("id" = i64, Path, description = "Id of the project")),
     responses(
-        (status = 200, description = "The shortlisted members of the project, sorted by last name, then first name", body = Vec<ShortlistedMember>),
+        (status = 200, description = "The shortlisted members of the project, sorted by last name, then first name. `takenOffEverywhere` is true when the project has a gathering that is neither cancelled nor ended and an organizer took the member off each of these by hand, so that a mail of the project would name no gathering to the member", body = Vec<ShortlistedMember>),
         (status = 401, description = "No valid organizer session"),
         (status = 404, description = "No such project"),
     )

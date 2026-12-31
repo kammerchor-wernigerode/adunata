@@ -49,6 +49,15 @@ mod integration {
             .await;
     }
 
+    async fn cancel(instance: &Instance, gathering: i64) {
+        instance
+            .execute(
+                "UPDATE planning.gatherings SET cancelled_at = now() WHERE id = $1",
+                gathering,
+            )
+            .await;
+    }
+
     fn started(instance: &Instance, path: String, body: Value) -> JoinHandle<StatusCode> {
         let state = api::testing::state(instance.pool.clone());
         let cookie = instance.cookie.clone();
@@ -100,12 +109,65 @@ mod integration {
         assert_eq!(
             read(&instance, project).await.json,
             json!([
-                { "memberId": mia, "firstName": "Mia", "lastName": "Adler", "sectionId": null, "active": false },
-                { "memberId": ben, "firstName": "Ben", "lastName": "Tester", "sectionId": null, "active": true },
+                { "memberId": mia, "firstName": "Mia", "lastName": "Adler", "sectionId": null, "active": false, "takenOffEverywhere": false },
+                { "memberId": ben, "firstName": "Ben", "lastName": "Tester", "sectionId": null, "active": true, "takenOffEverywhere": false },
             ])
         );
         change(&instance, project, &[], &[mia]).await;
         assert_eq!(shortlisted(&instance, project).await, ["Ben"]);
+    }
+
+    async fn taken_off_everywhere(instance: &Instance, project: i64) -> Vec<bool> {
+        let listed = read(instance, project).await;
+        let listed = listed.json.as_array().unwrap().clone();
+        listed
+            .iter()
+            .map(|member| member["takenOffEverywhere"].as_bool().unwrap())
+            .collect()
+    }
+
+    async fn taken_off(instance: &Instance, gathering: i64, member: i64) {
+        instance.invitation_link(gathering, member).await;
+        instance.take_out(gathering, member).await;
+    }
+
+    #[tokio::test]
+    async fn a_member_taken_off_every_upcoming_gathering_is_marked_until_a_new_one() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        instance.gathering_in(project, -9, -8).await;
+        let probe = instance.gathering_in(project, 5, 6).await;
+        let concert = instance.gathering_in(project, 8, 9).await;
+        let ben = instance.member("Ben").await;
+        let mia = instance.member("Mia").await;
+        change(&instance, project, &[ben, mia], &[]).await;
+        for (gathering, member) in [(probe, mia), (concert, mia), (probe, ben)] {
+            taken_off(&instance, gathering, member).await;
+        }
+        assert_eq!(shortlisted(&instance, project).await, ["Ben", "Mia"]);
+        assert_eq!(
+            taken_off_everywhere(&instance, project).await,
+            [false, true]
+        );
+        instance.gathering_in(project, 11, 12).await;
+        assert_eq!(
+            taken_off_everywhere(&instance, project).await,
+            [false, false]
+        );
+    }
+
+    #[tokio::test]
+    async fn nobody_is_marked_while_no_gathering_could_be_named() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let mia = instance.member("Mia").await;
+        change(&instance, project, &[mia], &[]).await;
+        assert_eq!(taken_off_everywhere(&instance, project).await, [false]);
+        let probe = instance.gathering_in(project, 5, 6).await;
+        taken_off(&instance, probe, mia).await;
+        assert_eq!(taken_off_everywhere(&instance, project).await, [true]);
+        cancel(&instance, probe).await;
+        assert_eq!(taken_off_everywhere(&instance, project).await, [false]);
     }
 
     #[tokio::test]

@@ -35,6 +35,12 @@ pub struct ShortlistChange {
     pub removing: Vec<MemberId>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShortlistedMember {
+    pub member: Member,
+    pub taken_off_everywhere: bool,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LineUpSaved {
     pub not_notified: usize,
@@ -611,7 +617,7 @@ pub async fn shortlisted_members<T, S, P, I>(
     clock: &I,
     _: &OrganizerProof,
     project: ProjectId,
-) -> Result<Option<Vec<Member>>, Failure>
+) -> Result<Option<Vec<ShortlistedMember>>, Failure>
 where
     T: Transactions,
     S: Store<T::Connection>,
@@ -620,16 +626,20 @@ where
 {
     let mut transaction = transactions.begin().await?;
     let connection = &mut *transaction;
-    let found = suppliers
-        .project(connection, project, clock.today())
-        .await?;
-    if found.is_none() {
+    let Some(view) = view_of(store, suppliers, connection, project, clock.today()).await? else {
         return Ok(None);
-    }
-    let line_up = line_up_of(store, connection, project).await?;
-    let ids: Vec<MemberId> = line_up.shortlisted().iter().copied().collect();
+    };
+    let mut open = view.gatherings;
+    open.retain(|known| known.gathering.takes_members());
+    let ids: Vec<MemberId> = view.line_up.shortlisted().iter().copied().collect();
     let order = MemberOrder::LastNameFirst;
-    suppliers.members(connection, &ids, order).await.map(Some)
+    let listed = suppliers.members(connection, &ids, order).await?;
+    let shortlisted = listed.into_iter().map(|member| ShortlistedMember {
+        taken_off_everywhere: !open.is_empty()
+            && gatherings_named_to(member.id, &open, &view.standings).is_empty(),
+        member,
+    });
+    Ok(Some(shortlisted.collect()))
 }
 
 struct ProjectView {
