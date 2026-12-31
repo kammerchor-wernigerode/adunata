@@ -25,7 +25,7 @@ See proposal.md for the motivation. The facts that shape the approach:
 
 A callback ref on the button returns a cleanup. React runs it before it removes the element, so the cleanup can still compare `document.activeElement` with the button and focus `main h1` when they match. The callback has to be stable across renders, because React also runs the cleanup when the ref changes, and the focus would then leave a button that stays. An effect that looks for the focus on the body was rejected, because it would also pull the focus to the heading when the organizer had clicked an empty part of the page. Tracking `focus` and `blur` events was rejected as more state for the same answer.
 
-The cleanup focuses the heading with `preventScroll`. The button keeps the focus while the organizer scrolls, so a background read would otherwise make the page jump although the organizer did nothing.
+The heading takes the focus with `preventScroll`. The button keeps the focus while the organizer scrolls, so a background read would otherwise make the page jump although the organizer did nothing. The closing dialog focuses the heading through the same function. So the page also keeps its position when the read returns while the dialog closes or is still open.
 
 The rule follows the removal and not its cause. So it also covers a later read that finds nobody, such as the one after the browser regains the focus.
 
