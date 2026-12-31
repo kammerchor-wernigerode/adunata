@@ -43,3 +43,9 @@
 - [x] 8.1 In `invite/index.tsx`, invalidate the overview after the change of `leftToInvite`, so that the loader of the page of the gathering loads it. Verify the scenario "Responses after a send" with a held overview.
 - [x] 8.2 Keep `leftToInvite` at or above the number of members that the choice still offers, and let each new row stand for one member of the send. Verify the scenarios "Member added before the choice" and "Namesake invited during the choice".
 - [x] 8.3 Start the lists of the choice together with the request for the gathering. Verify with a held gathering that the requests for the lists have gone out.
+
+## 9. Hold every fact about the send in the overview
+
+- [ ] 9.1 In `invite/index.tsx`, raise the pending responses of a cached overview without rows by the invited members, and let `InvitationActions.tsx` read "Nobody invited yet" from the overview alone. Verify the scenario "Page opened again after a failed reload".
+- [ ] 9.2 Leave the overview out of the refresh after the navigation and mark the invitations as out of date without a request. Verify the scenario "Slow overview after a send".
+- [ ] 9.3 Let the loader of `invite/index.tsx` wait without a limit for the lists that the client does not hold and request no other. Verify the scenario "Page without a skeleton" of `user-interface`.

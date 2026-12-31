@@ -63,12 +63,23 @@ The page of a gathering SHALL request neither `GET /api/members` nor `GET /api/g
 - **WHEN** the overview of an open gathering carries `"remindable": true` in two rows and `"notifiable": true` in one
 - **THEN** the summary shows "Remind 2 members", in German "2 Mitglieder erinnern", and "Notify line-up (1)", in German "Mitwirkende benachrichtigen (1)"
 
-### Requirement: Page of a gathering after a send of invitations
-After a successful send of invitations the page of the gathering SHALL treat the members of the send as invited, also while the overview still loads again. It SHALL count each of them only once, also when the overview loaded during or after the send. The page SHALL load the overview again before it appears, within the 1 second that "One step for a fast page" of `user-interface` gives every page.
+### Requirement: Load of the overview after a send of invitations
+After a successful send of invitations the page of the gathering SHALL load the overview again before it appears, within the 1 second that "One step for a fast page" of `user-interface` gives every page. After the send Adunata SHALL request the overview only once.
 
 #### Scenario: Responses after a send
 - **WHEN** an organizer invites a member and the overview answers less than 1 second after the send
 - **THEN** the page to invite stays until the answer is there, and the page of the gathering appears with the row of the member
+
+#### Scenario: Slow overview after a send
+- **WHEN** an organizer invites a member and the overview has no answer after 1 second
+- **THEN** the page of the gathering appears, the request for the overview keeps running and no second one goes out, and no request for the invitations goes out
+
+### Requirement: Page of a gathering after a send of invitations
+After a successful send of invitations the page of the gathering SHALL treat the members of the send as invited until the overview has loaded again, also when the organizer leaves the page meanwhile and comes back. It SHALL count each of them only once, also when the overview loaded during or after the send.
+
+#### Scenario: Page opened again after a failed reload
+- **WHEN** an organizer invites every active member to a gathering without invitations, the overview fails to load again and the organizer opens the gathering list and then the gathering again, where the overview fails once more
+- **THEN** the page shows "Every active member is invited.", in German "Alle aktiven Mitglieder sind eingeladen.", and not "Nobody invited yet", in German "Noch niemand eingeladen"
 
 #### Scenario: First invitations
 - **WHEN** an organizer invites one of three active members to a gathering without invitations and the overview has not loaded again yet
@@ -79,7 +90,7 @@ After a successful send of invitations the page of the gathering SHALL treat the
 - **THEN** the page shows "Every active member is invited.", in German "Alle aktiven Mitglieder sind eingeladen.", and no link to invite
 
 #### Scenario: Overview from after the send
-- **WHEN** an organizer invites two of three active members to a gathering without invitations, the overview loads while the page of the gathering opens and the reload after it has no answer yet
+- **WHEN** an organizer invites two of three active members to a gathering without invitations, the overview loads after the server has saved the invitations and before the page to invite has the answer, and the reload after the send has no answer yet
 - **THEN** the page shows "Invite more members", in German "Weitere Mitglieder einladen", and not "Every active member is invited.", in German "Alle aktiven Mitglieder sind eingeladen."
 
 #### Scenario: Overview read during the send

@@ -21,6 +21,10 @@ A press that opens a page SHALL start one clock, also for a page it leads on to,
 - **WHEN** an organizer opens the page to invite members to a gathering, the gathering answers after 0.9 seconds as cancelled and the responses have no answer
 - **THEN** the page of the gathering appears 1 second after the press with a skeleton in place of the responses
 
+#### Scenario: Page without a skeleton
+- **WHEN** an organizer presses "Invite members", in German "Mitglieder einladen", on the page of a gathering and the members have no answer after 1 second
+- **THEN** the page of the gathering stays until they have one, and the page to invite then appears with its title and its choice together
+
 ### Requirement: States of an area
 An area is a part of a page that has a heading and may fail on its own. It SHALL show exactly one of its skeleton, its content, its empty state or its failure. An empty state SHALL show only after an answer. The other areas SHALL stay usable while one loads or has failed. An area that only some records have SHALL show nothing until an answer says that the record has it, or until its data fail.
 
