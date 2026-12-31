@@ -47,7 +47,6 @@ function ProjectPage() {
   const shortlistSaved = useArrivalNotice('shortlistSaved')
   const lineUpRemoved = useArrivalNotice('lineUpRemoved')
   const askedStopped = useArrivalNotice('askedStopped')
-  const invited = useArrivalNotice('invited')
   const query = useGetProject(Number(projectId))
   const gatherings = useListProjectGatherings(Number(projectId))
   const shortlist = useListShortlist(Number(projectId))
@@ -60,8 +59,8 @@ function ProjectPage() {
   const noticeRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (sent || invited !== undefined) noticeRef.current?.focus()
-  }, [sent, invited])
+    if (sent) noticeRef.current?.focus()
+  }, [sent])
 
   if ([query, gatherings, shortlist, lineUp, asked].some(isGone)) return <NotFound data="project" />
   const project = loadedData(query)
@@ -107,9 +106,7 @@ function ProjectPage() {
           ? translate('shortlist-saved')
           : lineUpRemoved
             ? translate('line-up-member-removed', { name: lineUpRemoved })
-            : askedStopped
-              ? translate('asked-stopped', { name: askedStopped })
-              : invited !== undefined && translate('invitations-sent', { count: invited })
+            : askedStopped && translate('asked-stopped', { name: askedStopped })
   const shown = sent ? translate(sent.id, sent.args) : notice
 
   return (
@@ -144,7 +141,7 @@ function ProjectPage() {
               onFailed={readAgain}
             />
             <ProjectLineUp project={project} warnedAbove={warnedAbove} onSent={(message) => showSent(message, [getListLineUpQueryKey(project.id)])} onFailed={readAgain} />
-            <ProjectAsked projectId={project.id} warnedAbove={warnedAbove} />
+            <ProjectAsked project={project} warnedAbove={warnedAbove} onSent={(message) => showSent(message, [getListAskedQueryKey(project.id)])} onFailed={readAgain} />
           </>
         }
       />

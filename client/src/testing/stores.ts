@@ -5,7 +5,6 @@ import { noteSessionEnd } from '@/access/sessionEnd'
 import { useActions } from '@/hooks/actionStore'
 import { clearLoadingAnnouncement } from '@/hooks/loadingAnnouncement'
 import { useSkeletonShape } from '@/hooks/skeletonShape'
-import { useSentInvitations } from '@/participation/invite/sentInvitations'
 import { useStoredChoices } from '@/participation/invite/storedChoices'
 import { useSends } from '@/participation/invite/useInvitationSend'
 import { resetOverviewView } from '@/participation/overviewStore'
@@ -42,7 +41,6 @@ export function reloadStores() {
   reload(pastProjectYears)
   reload(useStaffing)
   reload(useLineUpGroups)
-  reload(useSentInvitations)
   reload(useStoredChoices)
   reload(usePageAfterSignIn)
   noteSessionEnd(undefined)

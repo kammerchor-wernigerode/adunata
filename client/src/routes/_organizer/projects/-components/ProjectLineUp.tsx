@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { notifyLineUp, remindLineUp, useListAsked, useListLineUp, useListProjectGatherings, useListSections } from '@/api/generated/api'
+import { notifyLineUp, remindLineUp, useListAsked, useListLineUp, useListSections } from '@/api/generated/api'
 import type { Project } from '@/api/generated/model'
 import { Area } from '@/components/Area'
 import { Button } from '@/components/ui/button'
@@ -9,9 +9,8 @@ import { isAreaOutOfDate, loadAgain, loadedData } from '@/lib/source'
 import { LineUpNames } from './LineUpNames'
 import { MailLineUp } from './MailLineUp'
 import { MembersBySection } from './MembersBySection'
-import { takesResponses } from './takesResponses'
 
-/** The section "Line-up" of the page of a project: the count with the inactive members among it, the ways to invite members, to notify the members of the line-up who are not notified at any gathering of the project, to remind those who left a gathering unanswered and to set the line-up and the members in groups by section. Inviting stays disabled with its reason while no gathering of the project takes responses. Its "Try again" also loads the asked members again when they failed. In a narrow container a large line-up folds each group and remembers the choice on the device. */
+/** The section "Line-up" of the page of a project: the count with the inactive members among it, the ways to notify the members of the line-up who are not notified at any gathering of the project, to remind those who left a gathering unanswered and to set the line-up and the members in groups by section. Its "Try again" also loads the asked members again when they failed. In a narrow container a large line-up folds each group and remembers the choice on the device. */
 export function ProjectLineUp({ project, warnedAbove, onSent, onFailed }: { project: Project; warnedAbove: boolean; onSent: (notice: Message) => Promise<void>; onFailed: () => void }) {
   const projectId = project.id
   const failedToLoad = useFailedToLoad()
@@ -19,9 +18,6 @@ export function ProjectLineUp({ project, warnedAbove, onSent, onFailed }: { proj
   const lineUp = useListLineUp(projectId)
   const asked = useListAsked(projectId)
   const sections = useListSections()
-  const projectGatherings = useListProjectGatherings(projectId)
-  const gatherings = failedToLoad(projectGatherings) ? undefined : loadedData(projectGatherings)
-  const closed = gatherings !== undefined && !takesResponses(gatherings)
   const failed = failedToLoad(lineUp) || failedToLoad(sections)
   const members = failed ? undefined : loadedData(lineUp)
   const sectionList = failed ? undefined : loadedData(sections)
@@ -37,63 +33,39 @@ export function ProjectLineUp({ project, warnedAbove, onSent, onFailed }: { proj
         </h2>
         {inactive > 0 && <p className="text-muted-foreground">{translate('line-up-inactive', { count: inactive })}</p>}
       </div>
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap gap-3">
-          {closed ? (
-            <Button
-              variant="outline"
-              aria-disabled="true"
-              aria-describedby="invite-members-reason"
-              onClick={(event) => event.preventDefault()}
-              className="h-auto min-h-11 max-w-full py-2 whitespace-normal aria-disabled:hover:bg-card aria-disabled:text-muted-foreground forced-colors:aria-disabled:border-[GrayText] forced-colors:aria-disabled:text-[GrayText]"
-            >
-              {translate('invite-title')}
-            </Button>
-          ) : (
-            <Button asChild variant="outline" className="h-auto min-h-11 max-w-full py-2 whitespace-normal">
-              <Link to="/projects/$projectId/invite" params={{ projectId: String(projectId) }}>
-                {translate('invite-title')}
-              </Link>
-            </Button>
-          )}
-          <MailLineUp
-            recipients={notifiable}
-            texts={{
-              label: { id: 'notify-members', args: { count: notifiable.length } },
-              title: { id: 'notify-title' },
-              question: { id: 'line-up-notify-text', args: { count: notifiable.length, name: project.name } },
-              consequence: notifiable.some((member) => member.linkActive) ? { id: 'line-up-notify-link' } : undefined,
-              send: { id: 'notify-send' },
-              sent: (count) => ({ id: 'notify-sent', args: { count } }),
-            }}
-            send={() => notifyLineUp(projectId, {})}
-            onSent={onSent}
-            onFailed={onFailed}
-          />
-          <MailLineUp
-            recipients={remindable}
-            texts={{
-              label: { id: 'line-up-remind', args: { count: remindable.length } },
-              title: { id: 'line-up-remind-title' },
-              question: { id: 'line-up-remind-text', args: { count: remindable.length } },
-              send: { id: 'overview-remind-send' },
-              sent: (count) => ({ id: 'reminders-sent', args: { count } }),
-            }}
-            send={() => remindLineUp(projectId, {})}
-            onSent={onSent}
-            onFailed={onFailed}
-          />
-          <Button asChild variant="outline" className="h-auto min-h-11 max-w-full py-2 whitespace-normal">
-            <Link to="/projects/$projectId/line-up" params={{ projectId: String(projectId) }}>
-              {translate('line-up-set')}
-            </Link>
-          </Button>
-        </div>
-        {closed && (
-          <p id="invite-members-reason" className="max-w-reading text-sm text-muted-foreground">
-            {translate('project-invite-disabled')}
-          </p>
-        )}
+      <div className="flex flex-wrap gap-3">
+        <MailLineUp
+          recipients={notifiable}
+          texts={{
+            label: { id: 'notify-members', args: { count: notifiable.length } },
+            title: { id: 'notify-title' },
+            question: { id: 'line-up-notify-text', args: { count: notifiable.length, name: project.name } },
+            consequence: notifiable.some((member) => member.linkActive) ? { id: 'line-up-notify-link' } : undefined,
+            send: { id: 'notify-send' },
+            sent: (count) => ({ id: 'notify-sent', args: { count } }),
+          }}
+          send={() => notifyLineUp(projectId, {})}
+          onSent={onSent}
+          onFailed={onFailed}
+        />
+        <MailLineUp
+          recipients={remindable}
+          texts={{
+            label: { id: 'line-up-remind', args: { count: remindable.length } },
+            title: { id: 'line-up-remind-title' },
+            question: { id: 'line-up-remind-text', args: { count: remindable.length } },
+            send: { id: 'overview-remind-send' },
+            sent: (count) => ({ id: 'reminders-sent', args: { count } }),
+          }}
+          send={() => remindLineUp(projectId, {})}
+          onSent={onSent}
+          onFailed={onFailed}
+        />
+        <Button asChild variant="outline" className="h-auto min-h-11 max-w-full py-2 whitespace-normal">
+          <Link to="/projects/$projectId/line-up" params={{ projectId: String(projectId) }}>
+            {translate('line-up-set')}
+          </Link>
+        </Button>
       </div>
       <Area
         name={translate('line-up-legend')}

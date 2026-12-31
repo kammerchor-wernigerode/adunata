@@ -403,28 +403,7 @@ invite-back = Back to the choice
 invite-send-failed = The invitations were not sent. Try again.
 invite-asked = asked
 invite-in-line-up = in the line-up
-invite-invited-again = invited again
-project-invite-subtitle = { $count ->
-        [one] to { $name } with one upcoming gathering
-       *[other] to { $name } with { $count } upcoming gatherings
-    }
 project-invite-disabled = Create an upcoming gathering first.
-project-invite-skipped = { $count ->
-        [one] One asked member stays unticked.
-       *[other] { $count } asked members stay unticked.
-    }
-project-invite-check-count = { $count ->
-        [one] One member receives an invitation to { $name }.
-       *[other] { $count } members receive an invitation to { $name }.
-    }
-project-invite-check-gatherings = { $count ->
-        [one] The mail names this gathering.
-       *[other] The mail names these { $count } gatherings.
-    }
-project-invite-check-asked = { $count ->
-        [one] One of them is asked already and receives a new link. An old link stops working then.
-       *[other] { $count } of them are asked already and receive a new link. An old link stops working then.
-    }
 invitation-link-active = link works
 invitation-link-revoked = link revoked
 invitation-link-expired = link expired
@@ -1075,6 +1054,11 @@ asked-title = Asked ({ $count })
 asked-heading = Asked
 asked-no-reminder = Asked members receive no reminder.
 asked-invite-again = Invite again
+asked-invite-all-title = Invite asked members again?
+asked-invite-all-text = { $count ->
+        [one] One member receives another invitation to the project { $name } by mail. An old link stops working then.
+       *[other] { $count } members receive another invitation to the project { $name } by mail. An old link stops working then.
+    }
 asked-invite-again-title = Invite { $name } again?
 asked-invite-again-text = { $name } gets a mail with the invitation to the project { $project }.
 asked-declines = { $count ->
@@ -1082,6 +1066,7 @@ asked-declines = { $count ->
        *[other] declines { $count } gatherings
     }
 asked-invited-again = { $name } invited again.
+asked-invited-nobody = No invitation went out.
 asked-invite-nobody = No invitation went out, because { $name } is inactive, in the line-up already or taken off every gathering.
 asked-state-inactive = asked, inactive
 asked-no-declines = No declines yet.

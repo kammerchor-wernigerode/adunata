@@ -483,28 +483,7 @@ invite-back = Zurück zur Auswahl
 invite-send-failed = Die Einladungen sind nicht verschickt. Versuch es noch einmal.
 invite-asked = angefragt
 invite-in-line-up = wirkt mit
-invite-invited-again = wird erneut eingeladen
-project-invite-subtitle = { $count ->
-        [one] zum Projekt { $name } mit einem kommenden Treffen
-       *[other] zum Projekt { $name } mit { $count } kommenden Treffen
-    }
 project-invite-disabled = Lege zuerst ein kommendes Treffen an.
-project-invite-skipped = { $count ->
-        [one] Ein angefragtes Mitglied bleibt ohne Häkchen.
-       *[other] { $count } angefragte Mitglieder bleiben ohne Häkchen.
-    }
-project-invite-check-count = { $count ->
-        [one] Ein Mitglied bekommt eine Einladung zum Projekt { $name }.
-       *[other] { $count } Mitglieder bekommen eine Einladung zum Projekt { $name }.
-    }
-project-invite-check-gatherings = { $count ->
-        [one] Die Mail nennt dieses Treffen.
-       *[other] Die Mail nennt diese { $count } Treffen.
-    }
-project-invite-check-asked = { $count ->
-        [one] Eines davon ist schon angefragt und bekommt einen neuen Link. Ein alter Link funktioniert dann nicht mehr.
-       *[other] { $count } davon sind schon angefragt und bekommen einen neuen Link. Ein alter Link funktioniert dann nicht mehr.
-    }
 invitation-link-active = Link gültig
 invitation-link-revoked = Link widerrufen
 invitation-link-expired = Link abgelaufen
@@ -1167,10 +1146,16 @@ asked-title = Angefragt ({ $count })
 asked-heading = Angefragt
 asked-no-reminder = Angefragte bekommen keine Erinnerung.
 asked-invite-again = Erneut einladen
+asked-invite-all-title = Angefragte erneut einladen?
+asked-invite-all-text = { $count ->
+        [one] Ein Mitglied bekommt per Mail noch einmal eine Einladung zum Projekt { $name }. Ein alter Link funktioniert dann nicht mehr.
+       *[other] { $count } Mitglieder bekommen per Mail noch einmal eine Einladung zum Projekt { $name }. Ein alter Link funktioniert dann nicht mehr.
+    }
 asked-invite-again-title = { $name } erneut einladen?
 asked-invite-again-text = { $name } bekommt eine Mail mit der Einladung zum Projekt { $project }.
 asked-declines = sagt { $count } Treffen ab
 asked-invited-again = { $name } erneut eingeladen.
+asked-invited-nobody = Es ging keine Einladung hinaus.
 asked-invite-nobody = Es ging keine Einladung hinaus, weil { $name } inaktiv ist, schon mitwirkt oder von jedem Treffen genommen ist.
 asked-state-inactive = angefragt, inaktiv
 asked-no-declines = Noch keine Absagen.

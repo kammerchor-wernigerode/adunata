@@ -90,7 +90,7 @@ function failing(path: string) {
   return http.get(`*/api/${path}`, () => new HttpResponse(null, { status: 500 }))
 }
 
-type RouteOfRouter = { id: string; to: string; children?: unknown; options: { staticData?: StaticDataRouteOption } }
+type RouteOfRouter = { id: string; to: string; children?: unknown; options: { component?: unknown; staticData?: StaticDataRouteOption } }
 
 const gatherings = ['Gatherings', '/gatherings']
 const settings = ['Settings', '/settings']
@@ -107,7 +107,6 @@ const trails = [
   ['/projects/new', [gatherings, ['Create project', null]]],
   ['/projects/7', [gatherings, ['Passion 2028', null]]],
   ['/projects/7/edit', [gatherings, ['Passion 2028', '/projects/7'], ['Edit', null]]],
-  ['/projects/7/invite', [gatherings, ['Passion 2028', '/projects/7'], ['Invite members', null]]],
   ['/projects/7/line-up', [gatherings, ['Passion 2028', '/projects/7'], ['Line-up', null]]],
   ['/projects/7/shortlist', [gatherings, ['Passion 2028', '/projects/7'], ['Shortlist members', null]]],
   ['/projects/7/members/100', [gatherings, ['Passion 2028', '/projects/7'], ['Clara Schumann', null]]],
@@ -142,7 +141,7 @@ describe('steps of a page', () => {
   it('are stated by every page of the organizer area that is no destination', () => {
     serve()
     const { router } = renderApp('/members')
-    const pages = (Object.values(router.routesById) as RouteOfRouter[]).filter((route) => route.id.startsWith('/_organizer/') && !route.children)
+    const pages = (Object.values(router.routesById) as RouteOfRouter[]).filter((route) => route.id.startsWith('/_organizer/') && !route.children && route.options.component)
     expect(pages.length).toBeGreaterThan(destinations.length)
     const lastSteps = pages.map((route) => route.options.staticData?.steps?.at(-1)?.to ?? 'no steps')
     const expected = pages.map((route) => (destinations.some(({ to }) => to === route.to) ? 'no steps' : route.to))

@@ -356,7 +356,6 @@ describe('page for a missing record', () => {
     ['/gatherings/99/invitations/3', ...gathering],
     ['/projects/99', ...project],
     ['/projects/99/edit', ...project],
-    ['/projects/99/invite', ...project],
     ['/projects/99/line-up', ...project],
     ['/projects/99/members/3', ...project],
     ['/members/99', 'Perhaps the member was deleted.', 'To the members', '/members'],

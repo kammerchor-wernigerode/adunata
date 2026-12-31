@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import type { Member, Section as SectionModel } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
 import { FailureAlert } from '@/components/FailureAlert'
@@ -11,7 +10,6 @@ import { sendId } from './useInvitationSend'
 
 type CheckStepProps = {
   count: string
-  details?: ReactNode
   chosen: Member[]
   everyone?: boolean
   sections: SectionModel[]
@@ -22,12 +20,11 @@ type CheckStepProps = {
   onBack: () => void
 }
 
-export function CheckStep({ count, details, chosen, everyone = false, sections, action, leaving, failure, onSend, onBack }: CheckStepProps) {
+export function CheckStep({ count, chosen, everyone = false, sections, action, leaving, failure, onSend, onBack }: CheckStepProps) {
   const translate = useTranslate()
   return (
     <Section className="flex flex-col gap-4">
       <p>{count}</p>
-      {details}
       {everyone && <p className="font-semibold">{translate('invite-check-everyone')}</p>}
       <div className="flex flex-col gap-2">
         {namesPerSection(chosen, sections, translate('overview-filter-no-section')).map((group) => (

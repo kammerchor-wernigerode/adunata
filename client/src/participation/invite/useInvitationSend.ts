@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { inviteResponse, inviteToProjectResponse } from '@/api/generated/api'
+import type { inviteResponse } from '@/api/generated/api'
 import { shownLongEnough, useActions } from '@/hooks/actionStore'
 import { useSubmission } from '@/hooks/useSubmission'
 import type { Message } from '@/l10n/translate'
@@ -10,7 +10,7 @@ type Send = { answered: boolean; selections: string[][]; followedEntries: Record
 
 type Start = {
   ticked: string[]
-  request: () => Promise<inviteResponse | inviteToProjectResponse>
+  request: () => Promise<inviteResponse>
   openNextPage: (invited: number) => Promise<unknown>
   refreshLists: () => void
   gone: string
@@ -37,7 +37,7 @@ function covers(send: Send, ticked: string[]) {
   return send.selections.some((selection) => haveSameTicks(selection, ticked))
 }
 
-function failureOf(response: inviteResponse | inviteToProjectResponse | undefined, gone: string): Message {
+function failureOf(response: inviteResponse | undefined, gone: string): Message {
   const failure = response ? messageOfAnswer(response, { gone }) : noAnswer
   return failure.id === noAnswer.id ? { id: 'invite-send-failed' } : failure
 }
@@ -55,7 +55,7 @@ export function useInvitationSend(invitation: string) {
     await submit(async () => {
       const running: Send = { answered: false, selections: [ticked], followedEntries: {} }
       keepSend(invitation, running)
-      const response = await orFallback<inviteResponse | inviteToProjectResponse | undefined>(request, undefined)
+      const response = await orFallback<inviteResponse | undefined>(request, undefined)
       if (response?.status === 401) {
         forgetSend(invitation)
         return signedOut

@@ -1,10 +1,10 @@
 import { useId, useState } from 'react'
 import { useSubmission } from '@/hooks/useSubmission'
 
-export function useDialogSubmission() {
+export function useDialogSubmission(sharedKey?: string) {
   const [open, setOpen] = useState(false)
   const triggerId = useId()
-  const { action, pending, failure, submit, reset } = useSubmission()
+  const { action, pending, failure, submit, reset } = useSubmission({ sharedKey })
 
   function onOpenChange(next: boolean) {
     if (!next && pending) return
