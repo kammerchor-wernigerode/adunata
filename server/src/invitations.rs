@@ -1366,17 +1366,40 @@ mod tests {
         let (member, gathering) = sample();
         let mail = invitation(&member, &gathering, MailKind::Reminder);
         assert!(
-            mail.html.contains(
-                "Antworte über den Button. Eine Antwort auf diese Mail kommt bei Adunata nicht an."
-            ),
+            mail.html
+                .contains("Antworte über den Button. Eine Antwort auf diese Mail kommt nicht an."),
             "{}",
             mail.html
         );
         assert!(
-            mail.text.contains(&format!("Antworte über den Link. Eine Antwort auf diese Mail kommt bei Adunata nicht an.\n\n{LINK}\n")),
+            mail.text.contains(&format!(
+                "Antworte über den Link. Eine Antwort auf diese Mail kommt nicht an.\n\n{LINK}\n"
+            )),
             "{}",
             mail.text
         );
+        let mut english = member.clone();
+        english.language = "en".to_owned();
+        let english = invitation(&english, &gathering, MailKind::Reminder);
+        assert!(
+            english
+                .html
+                .contains("Answer with the button. A reply to this mail does not arrive."),
+            "{}",
+            english.html
+        );
+        assert!(
+            english
+                .text
+                .contains("Answer through the link. A reply to this mail does not arrive.\n"),
+            "{}",
+            english.text
+        );
+        for mail in [&mail, &english] {
+            for part in [&mail.subject, &mail.html, &mail.text] {
+                assert!(!part.contains("Adunata"), "{part}");
+            }
+        }
         let invitation = invitation(&member, &gathering, MailKind::Invitation);
         assert!(
             !invitation.text.contains("Antworte über"),

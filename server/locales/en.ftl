@@ -115,10 +115,8 @@ reminder-mail-subject = Reminder: { $title }, { $span }
 reminder-mail-preheader = We have no answer from you yet.
 reminder-mail-pending = we have no answer from you yet.
 reminder-mail-pending-deadline = please answer by the end of { $day }. We have no answer from you yet.
-reminder-mail-reply-button = Answer with the button. A reply to this mail does not reach Adunata.
-reminder-mail-reply-link = Answer through the link. A reply to this mail does not reach Adunata.
-reminder-mail-reply-button-ensemble = Answer with the button. A reply to this mail does not arrive.
-reminder-mail-reply-link-ensemble = Answer through the link. A reply to this mail does not arrive.
+reminder-mail-reply-button = Answer with the button. A reply to this mail does not arrive.
+reminder-mail-reply-link = Answer through the link. A reply to this mail does not arrive.
 reminder-mail-reply-button-contact = Answer with the button.
 reminder-mail-reply-link-contact = Answer through the link.
 
@@ -194,14 +192,11 @@ project-mail-calendar = { $count ->
        *[other] The attached file adds the gatherings to your calendar. That does not answer the invitation yet.
     }
 
-sign-in-mail-subject = Your sign-in link for Adunata
+sign-in-mail-subject = Your sign-in link
 sign-in-mail-preheader = The link works for one hour and only once.
-sign-in-mail-body = open this link within one hour to sign in to Adunata. It works once. Open it on the device you want to work on.
-sign-in-mail-button = Sign in to Adunata
+sign-in-mail-body = open this link within one hour to sign in. It works once. Open it on the device you want to work on.
+sign-in-mail-button = Sign in now
 sign-in-mail-subject-ensemble = Your sign-in link · { $ensemble }
-sign-in-mail-heading-ensemble = Your sign-in link
-sign-in-mail-body-ensemble = open this link within one hour to sign in. It works once. Open it on the device you want to work on.
-sign-in-mail-button-ensemble = Sign in now
 sign-in-mail-ignore = If you did not ask to sign in, ignore this mail.
 
 nav-label = Main navigation

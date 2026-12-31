@@ -516,7 +516,7 @@ mod tests {
     fn invite_again_german_plain_text_without_the_name_of_the_ensemble() {
         let mail = again_of("de", &oratorio(), None);
         let english = again_of("en", &oratorio(), None);
-        assert!(english.text.contains("there is nothing to do. Answer through the link. A reply to this mail does not reach Adunata.\n"), "{}", english.text);
+        assert!(english.text.contains("there is nothing to do. Answer through the link. A reply to this mail does not arrive.\n"), "{}", english.text);
         assert!(
             mail.text.contains("wir fragen dich noch einmal, ob du im Projekt Weihnachtsoratorium 2027 mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst.\n"),
             "{}",
@@ -664,7 +664,7 @@ mod tests {
             "",
             "you are in the line-up of Weihnachtsoratorium 2027. Tell us for the gatherings below whether you come.",
             "",
-            "Answer through the link. A reply to this mail does not reach Adunata.",
+            "Answer through the link. A reply to this mail does not arrive.",
             "",
             "https://adunata.example.org/project#secret",
             "",
@@ -816,7 +816,7 @@ mod tests {
             "",
             "you are in the line-up of Weihnachtsoratorium 2027. Tell us for the gatherings below whether you come.",
             "",
-            "Answer through the link. A reply to this mail does not reach Adunata.",
+            "Answer through the link. A reply to this mail does not arrive.",
             "",
             "https://adunata.example.org/project#secret",
             "",
@@ -835,7 +835,7 @@ mod tests {
         assert_eq!(mail.text, lines.join("\n"));
         assert!(
             mail.html
-                .contains("Answer with the button. A reply to this mail does not reach Adunata.")
+                .contains("Answer with the button. A reply to this mail does not arrive.")
         );
         assert_eq!(mail.calendar, Some(calendar_in("en", &oratorio()[1..])));
     }
@@ -870,6 +870,34 @@ mod tests {
             mail.text
                 .contains("Answer through the link. A reply to this mail does not arrive.\n")
         );
+    }
+
+    #[test]
+    fn mails_of_a_project_without_the_name_of_the_ensemble_do_not_name_the_product() {
+        for (language, by_button, by_link) in [
+            (
+                "en",
+                "Answer with the button. A reply to this mail does not arrive.",
+                "Answer through the link. A reply to this mail does not arrive.",
+            ),
+            (
+                "de",
+                "Antworte über den Button. Eine Antwort auf diese Mail kommt nicht an.",
+                "Antworte über den Link. Eine Antwort auf diese Mail kommt nicht an.",
+            ),
+        ] {
+            for mail in [
+                again_of(language, &oratorio(), None),
+                notification_of(language, &oratorio(), None),
+                reminder_of(language, &oratorio(), None),
+            ] {
+                assert!(mail.html.contains(by_button), "{}", mail.html);
+                assert!(mail.text.contains(by_link), "{}", mail.text);
+                for part in [&mail.subject, &mail.html, &mail.text] {
+                    assert!(!part.contains("Adunata"), "{part}");
+                }
+            }
+        }
     }
 
     #[test]
