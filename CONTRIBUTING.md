@@ -305,6 +305,8 @@ A new check or package needs a `meta.description`. The check `targetDescriptions
 
 The check `planning` belongs to no target, because `integration` already runs its tests. CI evaluates it and does not build it, so build it yourself after a change of its services, of `nix/context.nix` or of what the crates of Planning read or depend on. `server/planning/default.nix` describes it and names the services that its tests need. `nix/context.nix` builds it and reads the crates that Planning uses from the `Cargo.toml` files.
 
+The checks that start PostgreSQL or Mailpit set `__darwinAllowLocalNetworking`, because the sandbox of Nix on macOS otherwise forbids their tests to use the loopback address. No job of CI runs on macOS, so CI does not notice when the attribute is missing.
+
 The target `quick` stands beside them. It holds the checks of `lint` that read files without a build, and CI runs it alone when [no build reads the changed files](docs/maintenance/ci.md#quick-checks).
 
 Each check inside a target is also a check of its own, such as `clippy` or `serverIntegrationTests`, so a failing one runs again alone.
