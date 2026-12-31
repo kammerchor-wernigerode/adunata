@@ -6,7 +6,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringCountsMockHandler,
@@ -2062,6 +2062,95 @@ describe('action "Notify line-up" of a project', () => {
     expect(document.activeElement).toBe(notice)
     expect(heldReads).toHaveLength(1)
     heldReads.forEach((answer) => answer(HttpResponse.json(gatherings)))
+  })
+})
+
+function holdReadAfterFailedSend(mails: 'notifications' | 'reminders', members: LineUpMember[], failure: () => Response = serverFailure) {
+  const heldReads: ((response: Response) => void)[] = []
+  let failed = false
+  server.use(
+    http.get('*/api/projects/7/line-up', () => (failed ? new Promise<Response>((resolve) => heldReads.push(resolve)) : HttpResponse.json(members))),
+    http.post(`*/api/projects/7/${mails}`, () => {
+      failed = true
+      return failure()
+    }),
+  )
+  return async () => {
+    await waitFor(() => expect(heldReads).toHaveLength(1))
+    heldReads[0]!(HttpResponse.json(lineUp(members.length)))
+  }
+}
+
+async function failSend(dialog: HTMLElement, send: string) {
+  await userEvent.click(within(dialog).getByRole('button', { name: send }))
+  await waitFor(() => expect(within(dialog).getByRole('alert').textContent).not.toBe(''))
+}
+
+async function pressBack(dialog: HTMLElement, trigger: HTMLElement) {
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
+  await waitFor(() => expect(document.activeElement).toBe(trigger))
+}
+
+describe('focus when a button that mails the line-up of a project leaves the page', () => {
+  it('moves from "Notify line-up" to the main heading', async () => {
+    silenceProvokedErrors('fetch failed')
+    signedIn([spanned(1)])
+    const findNobodyLeft = holdReadAfterFailedSend('notifications', notifiableMembers(2), () => HttpResponse.error())
+    renderApp('/projects/7')
+    const trigger = await screen.findByRole('button', { name: 'Notify line-up (2)' })
+    const dialog = await openNotification(2)
+    await failSend(dialog, 'Notify')
+    await pressBack(dialog, trigger)
+    await findNobodyLeft()
+    await waitFor(() => expect(trigger.isConnected).toBe(false))
+    expect(focusedHeading()).toBe('H1 Weihnachtsoratorium')
+  })
+
+  it('moves from "Remind line-up" to the main heading', async () => {
+    signedIn([spanned(1)])
+    const findNobodyLeft = holdReadAfterFailedSend('reminders', recipients(2))
+    renderApp('/projects/7')
+    const trigger = await screen.findByRole('button', { name: 'Remind line-up (2)' })
+    const dialog = await openReminder('Remind line-up (2)')
+    await failSend(dialog, 'Send reminders')
+    await pressBack(dialog, trigger)
+    await findNobodyLeft()
+    await waitFor(() => expect(trigger.isConnected).toBe(false))
+    expect(focusedHeading()).toBe('H1 Weihnachtsoratorium')
+  })
+
+  it('stays on the link that edits the project', async () => {
+    signedIn([spanned(1)])
+    const findNobodyLeft = holdReadAfterFailedSend('notifications', notifiableMembers(2))
+    renderApp('/projects/7')
+    const trigger = await screen.findByRole('button', { name: 'Notify line-up (2)' })
+    const dialog = await openNotification(2)
+    await failSend(dialog, 'Notify')
+    await pressBack(dialog, trigger)
+    const edit = screen.getByRole('link', { name: /^Edit/ })
+    act(() => edit.focus())
+    await findNobodyLeft()
+    await waitFor(() => expect(trigger.isConnected).toBe(false))
+    expect(document.activeElement).toBe(edit)
+  })
+
+  it('moves to the main heading when the read returns while the dialog still closes', async () => {
+    signedIn([spanned(1)])
+    const findNobodyLeft = holdReadAfterFailedSend('notifications', notifiableMembers(2))
+    renderApp('/projects/7')
+    const trigger = await screen.findByRole('button', { name: 'Notify line-up (2)' })
+    const dialog = await openNotification(2)
+    await failSend(dialog, 'Notify')
+    const style = document.head.appendChild(document.createElement('style'))
+    onTestFinished(() => style.remove())
+    style.textContent = '[data-state="closed"] { animation-name: closing }'
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
+    expect(dialog.isConnected).toBe(true)
+    expect(dialog.getAttribute('data-state')).toBe('closed')
+    await findNobodyLeft()
+    await waitFor(() => expect(dialog.isConnected).toBe(false))
+    expect(trigger.isConnected).toBe(false)
+    await waitFor(() => expect(focusedHeading()).toBe('H1 Weihnachtsoratorium'))
   })
 })
 

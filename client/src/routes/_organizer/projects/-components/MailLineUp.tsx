@@ -34,6 +34,16 @@ type MailLineUpProps = {
   onFailed: () => Promise<void>
 }
 
+function focusMainHeading() {
+  document.querySelector<HTMLElement>('main h1')?.focus()
+}
+
+function handFocusOnWhenRemoved(button: HTMLButtonElement) {
+  return () => {
+    if (document.activeElement === button) focusMainHeading()
+  }
+}
+
 export function MailLineUp({ recipients, texts, send, onSent, onFailed }: MailLineUpProps) {
   const translate = useTranslate()
   const { locale } = useLocale()
@@ -81,7 +91,7 @@ export function MailLineUp({ recipients, texts, send, onSent, onFailed }: MailLi
     >
       {!nobodyLeft && (
         <DialogTrigger asChild>
-          <ActionButton id={triggerId} action={triggerAction} runningText="running-send" variant="outline">
+          <ActionButton ref={handFocusOnWhenRemoved} id={triggerId} action={triggerAction} runningText="running-send" variant="outline">
             {translate(texts.label.id, texts.label.args)}
           </ActionButton>
         </DialogTrigger>
@@ -94,8 +104,9 @@ export function MailLineUp({ recipients, texts, send, onSent, onFailed }: MailLi
           back.current?.focus()
         }}
         onCloseAutoFocus={(event) => {
-          if (sent.current || nobodyLeft) event.preventDefault()
-          if (!sent.current && nobodyLeft) document.querySelector<HTMLElement>('main h1')?.focus()
+          const triggerGone = document.getElementById(triggerId) === null
+          if (sent.current || triggerGone) event.preventDefault()
+          if (!sent.current && triggerGone) focusMainHeading()
           sent.current = false
         }}
       >
