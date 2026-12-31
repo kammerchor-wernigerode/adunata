@@ -41,7 +41,7 @@ An area is a part of a page that has a heading and may fail on its own. It SHALL
 - **THEN** the page stays usable and the section "This gathering", in German "Dieses Treffen", shows the failure with "Try again", which loads only the line-up
 
 ### Requirement: Failure of an area
-A failed area SHALL show in its place the text "Adunata did not answer. Try again in a moment.", in German "Adunata hat nicht geantwortet. Versuch es in einem Moment noch einmal.", with "Try again", in German "Erneut versuchen", which loads only this area. Data that another area needs too SHALL load for both. The failure SHALL stay while the retry runs, and no skeleton SHALL come back. The focus after the retry follows "Focus after a successful retry of a part" and "Focus after a retry that fails again".
+A failed area SHALL show in its place the text "The server did not answer. Try again in a moment.", in German "Der Server hat nicht geantwortet. Versuch es in einem Moment noch einmal.", with "Try again", in German "Erneut versuchen", which loads only this area. Data that another area needs too SHALL load for both. The failure SHALL stay while the retry runs, and no skeleton SHALL come back. The focus after the retry follows "Focus after a successful retry of a part" and "Focus after a retry that fails again".
 
 #### Scenario: Retry runs
 - **WHEN** an organizer presses "Try again" in a failed area and the request has no answer after 1 second

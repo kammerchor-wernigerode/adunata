@@ -76,3 +76,4 @@ No decision needs a record. The section above holds the subject of the one about
 - [A new row of a namesake whom somebody else invites during the send counts as the row of the member of the send.] → Accepted. The page then offers to invite until the overview has loaded again, and the choice shows who is left.
 - [Each read of the overview and of its CSV file reads the active members as well.] → Accepted. It is one query over the members of one ensemble, and the page saves two requests.
 - [An older client that still runs in a tab ignores the new fields.] → No action. It keeps its own requests, which stay in the API.
+- [The delta builds on `drop-product-name-from-texts`, which is merged and not archived. Both change "Failure of an area" of `user-interface`.] → Archive `drop-product-name-from-texts` first. In the other order its delta removes the sentence and the scenario about data that two areas need.
