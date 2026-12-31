@@ -1015,6 +1015,8 @@ describe('choice of members to invite', () => {
     const rendered = renderInBrowser('/gatherings/5/invite')
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
     await userEvent.click(box(/Hannah Grünewald/))
+    reloadInBrowser(rendered)
+    await waitFor(() => expect(statusLine().textContent).toBe('2 of 3 active members selected'))
     await userEvent.click(box(/Ada Lovelace/))
     reloadInBrowser(rendered)
     await waitFor(() => expect(statusLine().textContent).toBe('1 of 3 active members selected'))
