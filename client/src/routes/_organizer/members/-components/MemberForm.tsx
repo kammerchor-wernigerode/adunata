@@ -23,6 +23,7 @@ import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAn
 import { schemaResolver } from '@/lib/schemaCheck'
 import { finished } from '@/lib/succeeded'
 import { memberListSearch } from '@/roster/memberListStore'
+import { countNewlyActive } from './countNewlyActive'
 import { DeleteMember } from './DeleteMember'
 import { ExportMember } from './ExportMember'
 import { memberSchema, type MemberValues } from './memberSchema'
@@ -126,7 +127,10 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
     if (result.status === 409) ask({ count: result.data.count, values })
     else if (result.status === 422 && namesField(result.data.errors)) report(result.data.errors)
     else if (result.status !== 200 && result.status !== 201) return messageOfAnswer(result, memberTexts)
-    else if (!(await finished(() => (member && chosen !== shownRole ? saveRole(member.id, chosen) : done())))) await refuse(noAnswer)
+    else {
+      if (result.data.active && !member?.active) countNewlyActive(queryClient, member)
+      if (!(await finished(() => (member && chosen !== shownRole ? saveRole(member.id, chosen) : done())))) await refuse(noAnswer)
+    }
     return true
   }
 

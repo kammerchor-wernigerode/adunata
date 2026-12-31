@@ -14,6 +14,8 @@ import {
   getLegalLinksMockHandler,
   getListGatheringsMockHandler,
   getListLineUpAtMockHandler,
+  getListMembersMockHandler,
+  getListOrganizersMockHandler,
   getListProjectsMockHandler,
   getListSectionsMockHandler,
   getOverviewMockHandler,
@@ -659,5 +661,44 @@ describe('counts after a change on another page while the overview fails', () =>
     await userEvent.click(save)
     await screen.findByRole('region', { name: 'Responses' })
     expect(screen.queryAllByRole('button', { name: /^Remind/ }).map(labelOf)).toEqual(buttons)
+  })
+
+  async function openMemberForm(form: string, members: Member[]) {
+    server.use(getListMembersMockHandler(members), getListOrganizersMockHandler([ada.id]))
+    const page = organizerPage([adaRow, claraRow, { ...claraRow, invitationId: 42, firstName: 'Johannes', lastName: 'Brahms', active: false }])
+    await screen.findByText('Every active member is invited.')
+    await act(() => page.router.navigate({ to: form }))
+    await screen.findByLabelText('First name')
+    failOverview()
+    return page
+  }
+
+  it('offers to invite a member who was added since, also a namesake of an invited one', async () => {
+    const { router } = await openMemberForm('/members/new', [ada])
+    server.use(http.post('*/api/members', () => HttpResponse.json({ ...ada, id: 4 }, { status: 201 })))
+    await userEvent.type(screen.getByLabelText('First name'), 'Ada')
+    await userEvent.type(screen.getByLabelText('Last name'), 'Lovelace')
+    await userEvent.type(screen.getByLabelText('Mail address'), 'ada.l@example.org')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
+    await screen.findByRole('region', { name: 'Responses' })
+    expect(screen.queryByText('Every active member is invited.')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Invite more members' })).toBeTruthy()
+  })
+
+  it.each([
+    ['offers to invite a member without an invitation', 'Emilie', 'Mayer', true],
+    ['offers nothing for a member with an invitation', 'Johannes', 'Brahms', false],
+  ])('%s who became active since', async (_, firstName, lastName, offered) => {
+    const inactive: Member = { ...ada, id: 3, firstName, lastName, active: false }
+    const { router } = await openMemberForm('/members/3', [ada, inactive])
+    server.use(http.put('*/api/members/3', () => HttpResponse.json({ ...inactive, active: true })))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Active' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
+    await screen.findByRole('region', { name: 'Responses' })
+    expect(screen.queryAllByRole('link', { name: 'Invite more members' })).toHaveLength(offered ? 1 : 0)
   })
 })
