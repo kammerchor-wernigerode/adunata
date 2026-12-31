@@ -3083,6 +3083,14 @@ describe('result of "Invite again" for several asked members', () => {
     expect(state.sent).toEqual([{ memberIds: [300, 301] }])
   })
 
+  it('says that no invitation went out when the server skips every ticked member', async () => {
+    askedServer(askedMembers(1), accepted(0))
+    renderApp('/projects/7')
+    await userEvent.click(sendAgain(await openAskedDialog()))
+    await expectNoticeInFocus('No invitation went out.')
+    expect(deutsch('asked-invited-nobody')).toBe('Es ging keine Einladung hinaus.')
+  })
+
   it.each([
     ['a failure of the server', serverFailure, failedText],
     ['a refusal', () => refusal('project', 'noOpenGathering'), 'No gathering of this project takes responses at the moment.'],

@@ -1071,6 +1071,7 @@ asked-declines = { $count ->
        *[other] declines { $count } gatherings
     }
 asked-invited-again = { $name } invited again.
+asked-invited-nobody = No invitation went out.
 asked-invite-nobody = No invitation went out, because { $name } is inactive, in the line-up already or taken off every gathering.
 asked-state-inactive = asked, inactive
 asked-no-declines = No declines yet.

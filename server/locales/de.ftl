@@ -1160,6 +1160,7 @@ asked-invite-again-title = { $name } erneut einladen?
 asked-invite-again-text = { $name } bekommt eine Mail mit der Einladung zum Projekt { $project }.
 asked-declines = sagt { $count } Treffen ab
 asked-invited-again = { $name } erneut eingeladen.
+asked-invited-nobody = Es ging keine Einladung hinaus.
 asked-invite-nobody = Es ging keine Einladung hinaus, weil { $name } inaktiv ist, schon mitwirkt oder von jedem Treffen genommen ist.
 asked-state-inactive = angefragt, inaktiv
 asked-no-declines = Noch keine Absagen.

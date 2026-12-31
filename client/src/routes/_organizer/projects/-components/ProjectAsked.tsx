@@ -142,7 +142,7 @@ export function ProjectAsked({ project, warnedAbove, onSent, onFailed }: Project
             title: { id: 'asked-invite-all-title' },
             question: { id: 'asked-invite-all-text', args: { count: choice.ticked.length, name: project.name } },
             send: { id: 'asked-invite-again' },
-            sent: (count) => ({ id: 'invitations-sent', args: { count } }),
+            sent: (count) => (count === 0 ? { id: 'asked-invited-nobody' } : { id: 'invitations-sent', args: { count } }),
           }}
           send={() => inviteToProject(projectId, { memberIds: choice.ticked })}
           onSent={onSent}
