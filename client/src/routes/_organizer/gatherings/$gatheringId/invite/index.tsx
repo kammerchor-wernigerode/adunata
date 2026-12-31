@@ -62,7 +62,9 @@ export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invite
       queryClient.query(getListInvitationsQueryOptions(Number(load.params.gatheringId), onlyMissing)),
       queryClient.query(getListGatheringsQueryOptions(onlyMissing)),
     ])
-    if (await loadOpenGathering(load)) await lists
+    if (!(await loadOpenGathering(load))) return
+    await lists
+    await loadOpenGathering(load)
   },
   remountDeps: ({ params }) => params,
   component: InvitePage,
