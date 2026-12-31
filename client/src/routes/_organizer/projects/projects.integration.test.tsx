@@ -6,7 +6,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringCountsMockHandler,
@@ -35,6 +35,7 @@ import { pendingInvitations } from '@/testing/pendingInvitations'
 import { notFoundAheadOfGathering, setupApiServer } from '@/testing/server'
 import { isLocked, labelOf } from '@/testing/signs'
 import { measuredWidth, wideContainers } from '@/testing/wideContainers'
+import * as focusModule from './-components/focusButtonOrPage'
 
 const server = setupApiServer(...notFoundAheadOfGathering)
 
@@ -2874,9 +2875,11 @@ describe('result of "Send invitations"', () => {
     renderApp('/projects/7')
     const dialog = await openShortlistDialog(2)
     const reads = goneShortlist()
+    const focusReturned = vi.spyOn(focusModule, 'focusButtonOrPage')
+    onTestFinished(() => focusReturned.mockRestore())
     await pressSend(dialog)
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy()
-    await new Promise((resolve) => setTimeout(resolve))
+    await waitFor(() => expect(focusReturned).toHaveBeenCalled())
     expect(document.activeElement).toBe(screen.getByLabelText('Mail address'))
     expect(reads).toEqual([])
   })
