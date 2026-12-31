@@ -370,7 +370,8 @@ describe('card of a gathering', () => {
   it('lets a member of the line-up only decline after the deadline', async () => {
     openLink(() => HttpResponse.json(lineUp([gathering(1, { state: 'deadlinePassed', lastDayToAnswer: '2027-03-01' })])))
     const region = await card('Probe 1')
-    expect(within(region).getByText(/You can only decline now\./)).toBeTruthy()
+    expect(within(region).getByText('The deadline has passed')).toBeTruthy()
+    expect(within(region).getByText('Responses were possible until the end of Mar 1, 2027.')).toBeTruthy()
     expect(within(region).getByRole('button', { name: 'I decline' })).toBeTruthy()
     expect(within(region).queryByRole('radio')).toBeNull()
   })

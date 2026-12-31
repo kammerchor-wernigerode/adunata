@@ -445,12 +445,11 @@ describe('member form', () => {
     expect(await violations(container)).toEqual([])
   })
 
-  it('describes the active flag with its hint', async () => {
+  it('describes neither "Active" nor "Organizer" without an error', async () => {
     signedIn()
     renderApp('/members/2')
-    const active = await screen.findByLabelText('Active')
-    expect(document.getElementById(active.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Only active members receive invitations.')
-    expect(deutsch('member-active-hint')).toBe('Nur aktive Mitglieder bekommen Einladungen.')
+    expect((await screen.findByRole('checkbox', { name: 'Active' })).hasAttribute('aria-describedby')).toBe(false)
+    expect(screen.getByRole('checkbox', { name: 'Organizer' }).hasAttribute('aria-describedby')).toBe(false)
   })
 
   it('says that an invalid mail address is incomplete', async () => {
@@ -1040,7 +1039,7 @@ describe('organizer role in the member form', () => {
     await waitFor(() => expect(document.activeElement).toBe(role))
     expect(requests).toEqual(['PUT /api/members/1', 'DELETE /api/organizers/1'])
     expect(changes[0]).toMatchObject({ firstName: 'Augusta' })
-    expect(descriptionOf(role)).toContain('The instance needs at least one active organizer.')
+    expect(descriptionOf(role)).toBe('The instance needs at least one active organizer.')
     expect(deutsch('error-last-organizer')).toBe('Die Instanz braucht mindestens einen aktiven Organisator.')
     expect(router.state.location.pathname).toBe('/members/1')
     expect(await violations(container)).toEqual([])
@@ -3078,9 +3077,9 @@ describe('refused save of a member', () => {
     const role = await screen.findByRole('checkbox', { name: 'Organizer' })
     await userEvent.click(role)
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(descriptionOf(role)).toContain('The instance needs at least one active organizer.'))
+    await waitFor(() => expect(descriptionOf(role)).toBe('The instance needs at least one active organizer.'))
     await userEvent.click(screen.getByRole('checkbox', { name: 'Active' }))
-    expect(descriptionOf(role)).toContain('The instance needs at least one active organizer.')
+    expect(descriptionOf(role)).toBe('The instance needs at least one active organizer.')
   })
 })
 

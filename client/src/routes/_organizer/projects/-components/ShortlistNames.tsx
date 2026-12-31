@@ -10,7 +10,12 @@ export function ShortlistNames({ members, className }: { members: ShortlistedMem
           <span className="font-medium">
             {member.firstName} {member.lastName}
           </span>
-          {!member.active && <span className="text-muted-foreground"> {translate('member-inactive')}</span>}
+          {(!member.active || member.takenOffEverywhere) && (
+            <span className="text-muted-foreground">
+              {' '}
+              {[!member.active && translate('member-inactive'), member.takenOffEverywhere && translate('shortlist-taken-off')].filter(Boolean).join(', ')}
+            </span>
+          )}
         </li>
       ))}
     </ul>

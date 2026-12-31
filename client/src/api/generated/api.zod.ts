@@ -1498,7 +1498,8 @@ export const ListShortlistResponseItem = zod.object({
   "firstName": zod.string(),
   "lastName": zod.string(),
   "sectionId": zod.int().nullish(),
-  "active": zod.boolean()
+  "active": zod.boolean(),
+  "takenOffEverywhere": zod.boolean()
 }).describe('A member whom organizers shortlisted for a project, without having asked the member.')
 export const ListShortlistResponse = zod.array(ListShortlistResponseItem)
 
@@ -1513,6 +1514,27 @@ export const ChangeShortlistBody = zod.object({
 })
 
 export const ChangeShortlistResponse = zod.void()
+
+
+export const InviteFromShortlistParams = zod.object({
+  "id": zod.int().describe('Id of the project')
+})
+
+export const inviteFromShortlistBodyMemberIdsMin = 1;
+
+
+
+export const InviteFromShortlistBody = zod.object({
+  "memberIds": zod.array(zod.int()).min(inviteFromShortlistBodyMemberIdsMin)
+}).describe('The members to invite, at least one.')
+
+export const inviteFromShortlistResponseCountMin = 0;
+
+
+
+export const InviteFromShortlistResponse = zod.object({
+  "count": zod.int().min(inviteFromShortlistResponseCountMin)
+}).describe('How many members the action reached. Each route that answers with it says which members it counts, such as the members invited, notified or placed from a line-up.')
 
 
 export const ListSectionsResponseItem = zod.object({

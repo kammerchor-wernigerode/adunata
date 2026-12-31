@@ -359,7 +359,7 @@ describe('sign-in page', () => {
     renderApp('/sign-in')
     const confirm = await screen.findByRole('button', { name: 'Sign in' })
     await waitFor(() => expect(document.activeElement).toBe(confirm))
-    expect(description(confirm)).toMatch(/^Confirm sign-in ./)
+    expect(description(confirm)).toBe('Confirm sign-in')
     expect(confirmations).toBe(0)
     await userEvent.keyboard('{Enter}')
     await screen.findByRole('heading', { level: 1, name: 'This link no longer works' })

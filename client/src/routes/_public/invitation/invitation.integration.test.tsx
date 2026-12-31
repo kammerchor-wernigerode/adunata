@@ -508,7 +508,7 @@ describe('response page', () => {
       }),
     )
     expect(await screen.findByRole('heading', { level: 2, name: 'The deadline has passed' })).toBeTruthy()
-    expect(screen.getByText('Responses were possible until the end of Mar 6, 2027. You can only decline now.')).toBeTruthy()
+    expect(screen.getByText('Responses were possible until the end of Mar 6, 2027.')).toBeTruthy()
     expect(screen.getByText('Your response remains: Yes')).toBeTruthy()
     expect(screen.queryAllByRole('radio')).toHaveLength(0)
     const decline = screen.getByRole('button', { name: 'I decline' })
@@ -769,6 +769,7 @@ describe('period on the response page', () => {
     const whole = screen.getByRole('radio', { name: new RegExp(`^The whole time`) })
     expect(whole.getAttribute('aria-checked')).toBe('true')
     expect(whole.textContent).toBe(`The whole time${span}`)
+    expect(screen.getByRole('radio', { name: /^Only part of the time/ }).textContent).toBe('Only part of the time')
   })
 
   it('starts a period on the first evening and ends it on the last afternoon with a preview', async () => {
@@ -796,7 +797,7 @@ describe('period on the response page', () => {
     await accept()
     await userEvent.click(screen.getByRole('radio', { name: /Only part of the time/ }))
     expect(screen.queryByRole('button', { name: /^Day of/ })).toBeNull()
-    expect(screen.getByRole('radio', { name: /Only part of the time/ }).textContent).toContain('State arrival and departure')
+    expect(screen.getByRole('radio', { name: /Only part of the time/ }).textContent).toBe('Only part of the time')
     const leave = within(screen.getByRole('group', { name: 'Departure' })).getByLabelText<HTMLInputElement>('Time of departure')
     expect(screen.getByLabelText<HTMLInputElement>('Time of arrival').value).toBe('10:00')
     expect(leave.value).toBe('18:00')
@@ -889,11 +890,13 @@ describe('stored responses on the response page', () => {
     expect(screen.queryByRole('button', { name: 'I decline' })).toBeNull()
   })
 
-  it('says that an ended gathering keeps the response', async () => {
-    openLink(() => HttpResponse.json({ ...page, state: 'ended', attendees: null, response: { ...stored, status: 'accepted' } }))
-    expect(await screen.findByRole('heading', { level: 2, name: 'The gathering is over' })).toBeTruthy()
-    expect(screen.getByText('Your response can no longer change.')).toBeTruthy()
-    expect(screen.getByText('Your response: Yes, without a car')).toBeTruthy()
+  it.each([
+    ['only the response that is stored', { ...stored, status: 'accepted' as const }, ['Your response: Yes, without a car']],
+    ['nothing without a response', null, []],
+  ])('says below the heading of an ended gathering %s', async (_, response, paragraphs) => {
+    openLink(() => HttpResponse.json({ ...page, state: 'ended', attendees: null, response }))
+    const heading = await screen.findByRole('heading', { level: 2, name: 'The gathering is over' })
+    expect([...heading.parentElement!.children].slice(1).map((element) => element.textContent)).toEqual(paragraphs)
   })
 
   it('shows a failed save as an error alert in a region that was there before', async () => {

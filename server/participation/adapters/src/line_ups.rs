@@ -287,7 +287,7 @@ pub fn refused(refusal: LineUpRefusal) -> Response {
     }
 }
 
-fn invited(count: usize) -> Response {
+pub fn invited(count: usize) -> Response {
     (StatusCode::CREATED, Json(Invited { count })).into_response()
 }
 

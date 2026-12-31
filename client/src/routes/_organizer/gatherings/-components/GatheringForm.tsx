@@ -29,7 +29,7 @@ import { Section } from '@/components/Section'
 import { TwoGroups } from '@/components/TwoGroups'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field'
+import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChoice } from '@/components/ui/radio-group-choice'
@@ -50,7 +50,7 @@ import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAn
 import { schemaResolver } from '@/lib/schemaCheck'
 import { finished, orFallback } from '@/lib/succeeded'
 import { ChangeMailQuestion } from './ChangeMailQuestion'
-import { CheckboxWithHint } from './CheckboxWithHint'
+import { LabelledCheckbox } from './LabelledCheckbox'
 import { JoinCheckStep } from './JoinCheckStep'
 import { PlacesField, type PlacesFieldHandle } from './PlacesField'
 import { ProjectsField } from './ProjectsField'
@@ -564,8 +564,7 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
               {...form.register(timeName, { onChange: () => recheckRefused('startTime', 'endTime') })}
               onKeyUp={() => recheckEmptied(timeName)}
               aria-required={form.getValues(timeName === 'startTime' ? 'endTime' : 'startTime') ? true : undefined}
-              aria-invalid={errors[timeName] ? true : undefined}
-              aria-describedby={[errors[timeName] ? `${id}-${timeName}-error` : '', `${id}-times-hint`].filter(Boolean).join(' ')}
+              {...described(timeName)}
             />
           </Field>
         </div>
@@ -666,19 +665,6 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
     )
   }
 
-  function lastDaySentence(lastDay: string, days: number) {
-    if (!lastDay) return null
-    const marker = '\u0000'
-    const [before, after] = translate(days === 1 ? 'gathering-deadline-ahead' : 'gathering-deadline-sentence', { day: marker }).split(marker)
-    return (
-      <p>
-        {before}
-        <strong>{formatDay(lastDay, locale, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })}</strong>
-        {after}
-      </p>
-    )
-  }
-
   function lateMessage(latest: string, noDayLeft: boolean) {
     if (noDayLeft) return translate('error-deadline-no-day-left')
     return translate('error-deadline-too-late', { day: formatDay(latest, locale, { day: 'numeric', month: 'long', year: 'numeric' }) })
@@ -706,7 +692,7 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
             value={deadlineAmount}
             onChange={(event) => changeDeadline(event.target.value, deadlineUnit)}
             aria-invalid={errors[name] ? true : undefined}
-            aria-describedby={[`${id}-${name}-question`, `${id}-${name}-hint`, errors[name] ? `${id}-${name}-error` : ''].filter(Boolean).join(' ')}
+            aria-describedby={[`${id}-${name}-question`, errors[name] ? `${id}-${name}-error` : ''].filter(Boolean).join(' ')}
           />
           <RadioGroup
             variant="choice"
@@ -740,8 +726,7 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
             />
           </div>
         </div>
-        <FieldDescription id={`${id}-${name}-hint`}>{translate('gathering-deadline-hint')}</FieldDescription>
-        {chosenFirstDay && chosenDeadline ? lastDaySentence(lastDayToAnswer(chosenFirstDay, chosenDeadline), chosenDeadline) : null}
+        {chosenFirstDay && chosenDeadline && chosenDeadline > 1 && lastDayToAnswer(chosenFirstDay, chosenDeadline) ? <p>{translate('gathering-deadline-sentence')}</p> : null}
         <FieldError id={`${id}-${name}-error`} errors={refused ? [{ message: refused }] : []} />
       </FieldSet>
     )
@@ -822,12 +807,11 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
                       )}
                       {dayAndTime('firstDay', translate('gathering-first-day'), 'startTime', translate('gathering-start-time'))}
                       {dayAndTime('lastDay', translate('gathering-last-day'), 'endTime', translate('gathering-end-time'))}
-                      <FieldDescription id={`${id}-times-hint`}>{translate('gathering-times-hint')}</FieldDescription>
                       {timeZones()}
-                      <CheckboxWithHint
+                      <LabelledCheckbox
                         id={`${id}-daysProbable`}
                         label={translate('gathering-days-probable')}
-                        hint={translate('gathering-days-probable-hint')}
+                        accessibleName={translate('gathering-days-probable-name')}
                         checked={daysProbable}
                         onChange={(probable) => form.setValue('daysProbable', probable)}
                       />

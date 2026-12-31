@@ -43,7 +43,7 @@ test('clears the mark of places that are not fixed yet after the question about 
   await page.goto(`/gatherings/${gathering.id}`)
   await expect(page.getByText(/, probably Harz$/)).toBeVisible()
   await page.goto(`/gatherings/${gathering.id}/edit`)
-  const mark = page.getByRole('checkbox', { name: 'Not fixed yet' }).first()
+  const mark = page.getByRole('checkbox', { name: 'Not fixed yet: places' })
   await expect(mark).toBeChecked()
   await mark.click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()

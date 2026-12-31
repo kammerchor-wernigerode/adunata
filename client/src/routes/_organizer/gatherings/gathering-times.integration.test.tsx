@@ -126,10 +126,10 @@ async function choose(name: 'start' | 'end', term: string, entry: RegExp) {
 }
 
 describe('time fields in the form of a gathering', () => {
-  it('start empty with a hint that describes both and without a choice of time zones', async () => {
+  it('start empty without a description and without a choice of time zones', async () => {
     const { container } = await openNew()
     expect([start().value, end().value]).toEqual(['', ''])
-    for (const field of [start(), end()]) expect(errorOf(field)).toBe('Without start and end, only the days count.')
+    for (const field of [start(), end()]) expect(field.hasAttribute('aria-describedby')).toBe(false)
     expect(screen.queryByRole('checkbox', otherZone)).toBeNull()
     expect(await violations(container)).toEqual([])
   })
@@ -155,7 +155,7 @@ describe('time fields in the form of a gathering', () => {
     await openNew()
     enter(start(), '18:00')
     expect((await screen.findByRole('checkbox', otherZone)).getAttribute('aria-checked')).toBe('false')
-    expect(screen.getByText('Without the tick, both are in Berlin time.')).toBeTruthy()
+    expect(screen.getByRole('checkbox', { ...otherZone, description: 'Without the tick, both are in Berlin time.' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /^Time zone/ })).toBeNull()
     enter(end(), '21:30')
     await userEvent.click(screen.getByRole('button', { name: 'Save & add another' }))
@@ -251,6 +251,7 @@ describe('times that cannot be saved', () => {
     await save()
     const refused = screen.getByLabelText(label)
     await waitFor(() => expect(document.activeElement).toBe(refused))
+    expect(refused.getAttribute('aria-describedby')?.split(' ')).toHaveLength(1)
     expect(errorOf(refused)).toBe(text)
     expect(screen.getByLabelText(label === 'End (optional)' ? 'Start (optional)' : 'End (optional)').getAttribute('aria-invalid')).toBeNull()
     expect(requests).toEqual([])

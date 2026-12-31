@@ -783,7 +783,8 @@ describe('list "Members" of a section', () => {
 
   it('names every member with the members of the section ticked', async () => {
     const { container } = await openAlto()
-    expect(within(membersField()).getByText('A member is in one section at most. Whoever gets a tick here leaves the section they had. Whoever loses the tick has no section.')).toBeTruthy()
+    expect(membersField().querySelector('legend')!.nextElementSibling!.contains(within(membersField()).getByRole('searchbox'))).toBe(true)
+    expect(within(membersField()).getByRole('radiogroup', { name: 'Show' })).toBeTruthy()
     expect(rowNames()).toEqual(['Anna Alt', 'Berta Alt', 'Clara Alt', 'Dora Frei', 'Emil Frei', 'Ben Tenor', 'Tim Tenor'])
     const ticked = within(membersField())
       .getAllByRole('checkbox')
@@ -793,9 +794,6 @@ describe('list "Members" of a section', () => {
     expect(statusLine()).toBe('3 of 7 selected')
     expect(await violations(container)).toEqual([])
     expect(deutsch('section-members')).toBe('Mitglieder')
-    expect(deutsch('section-members-hint')).toBe(
-      'Ein Mitglied steht in höchstens einem Register. Wer hier ein Häkchen bekommt, verlässt sein bisheriges Register. Wer das Häkchen verliert, steht ohne Register da.',
-    )
   })
 
   it('starts a new section without a tick', async () => {

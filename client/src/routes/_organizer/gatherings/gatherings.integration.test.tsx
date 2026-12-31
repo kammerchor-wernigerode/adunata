@@ -703,23 +703,20 @@ describe('gathering form', () => {
     expect(screen.queryByText(/Drübeck Abbey,/)).toBeNull()
   })
 
-  it('asks for the deadline and names the last day to answer from the form', async () => {
+  it('asks for the deadline and says that members can only decline after it', async () => {
     vi.setSystemTime(new Date(2027, 2, 1, 12))
     signedIn()
     renderApp('/gatherings/new')
     await screen.findByLabelText('First day')
-    expect(screen.getByText('How long before the first day does the deadline end?')).toBeTruthy()
-    expect(screen.getByText('Leave it empty for no deadline.')).toBeTruthy()
+    expect(screen.getByRole('spinbutton', { name: 'Number of days or weeks', description: 'How long before the first day does the deadline end?' })).toBeTruthy()
     await pickDay('First day', '14')
-    expect(screen.queryByText(/After that, members/)).toBeNull()
+    expect(screen.queryByText(/members can only decline/)).toBeNull()
     await userEvent.type(screen.getByLabelText('Number of days or weeks'), '7')
-    expect(screen.getByText(/After that, members/).textContent).toBe('Last day to answer: Sun, March 7, 2027. After that, members can only decline.')
+    expect(screen.getByText('After this deadline, members can only decline.')).toBeTruthy()
+    expect(screen.queryByText(/^Last day to answer:/)).toBeNull()
     expect(screen.getByLabelText('Last day to answer').textContent).toBe('Sun, March 7, 2027')
     expect(deutsch('gathering-deadline-question')).toBe('Wie lange vor dem ersten Tag endet die Frist?')
-    expect(deutsch('gathering-deadline-hint')).toBe('Leer heißt keine Frist.')
-    expect(deutsch('gathering-deadline-sentence', { day: 'So., 7. März 2027' })).toBe(
-      'Letzter Tag für Antworten: So., 7. März 2027. Danach können Mitglieder nur noch absagen.',
-    )
+    expect(deutsch('gathering-deadline-sentence')).toBe('Nach dieser Frist können Mitglieder nur noch absagen.')
   })
 
   it('promises no late decline when the gathering begins right after the last day to answer', async () => {
@@ -729,9 +726,8 @@ describe('gathering form', () => {
     await screen.findByLabelText('First day')
     await pickDay('First day', '14')
     await userEvent.type(screen.getByLabelText('Number of days or weeks'), '1')
-    expect(screen.getByText(/^Last day to answer:/).textContent).toBe('Last day to answer: Sat, March 13, 2027')
-    expect(screen.queryByText(/members can only decline/)).toBeNull()
-    expect(deutsch('gathering-deadline-ahead', { day: 'Sa., 13. März 2027' })).toBe('Letzter Tag für Antworten: Sa., 13. März 2027')
+    expect(screen.getByLabelText('Last day to answer').textContent).toBe('Sat, March 13, 2027')
+    expect(screen.queryByText(/^Last day to answer:|members can only decline/)).toBeNull()
   })
 
   it('lists the gathering stored with save and add another', async () => {
