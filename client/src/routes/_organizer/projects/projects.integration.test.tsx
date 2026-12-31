@@ -2121,6 +2121,20 @@ describe('focus when a button that mails the line-up of a project leaves the pag
     expect(focusedHeading()).toBe('H1 Weihnachtsoratorium')
   })
 
+  it('leaves the page where the organizer scrolled to', async () => {
+    signedIn([spanned(1)])
+    const findNobodyLeft = holdReadAfterFailedSend('notifications', notifiableMembers(2))
+    renderApp('/projects/7')
+    const trigger = await screen.findByRole('button', { name: 'Notify line-up (2)' })
+    const dialog = await openNotification(2)
+    await failSend(dialog, 'Notify')
+    await pressBack(dialog, trigger)
+    const focus = vi.spyOn(screen.getByRole('heading', { level: 1 }), 'focus')
+    await findNobodyLeft()
+    await waitFor(() => expect(trigger.isConnected).toBe(false))
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]])
+  })
+
   it('stays on the mail address of the sign-in page when the session ended during the send', async () => {
     signedIn([spanned(1)])
     notificationCalls(notifiableMembers(2), sessionExpired)
