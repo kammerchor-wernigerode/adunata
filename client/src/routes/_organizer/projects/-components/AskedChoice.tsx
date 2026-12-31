@@ -33,8 +33,7 @@ function keepRowsWithoutRoom(list: HTMLUListElement | null) {
   const fit = () => {
     const wasWhole = list.style.flexShrink === '0'
     const isWhole = roomForList(list, dialog) < heightOfLowestRow() + (wasWhole ? roundingInPixels : 0)
-    if (isWhole === wasWhole) return
-    list.style.flexShrink = isWhole ? '0' : ''
+    if (isWhole !== wasWhole) list.style.flexShrink = isWhole ? '0' : ''
     keepInView(list, dialog)
   }
   const observer = new ResizeObserver(fit)
@@ -54,7 +53,7 @@ function heightOfLowestRow(): number {
 }
 
 function keepInView(list: HTMLElement, dialog: HTMLElement) {
-  const focused = document.activeElement
-  if (list.contains(focused)) focused?.scrollIntoView({ block: 'nearest' })
-  else if (dialog.querySelector('[role="alert"]:not(:empty)')) dialog.scrollTop = dialog.scrollHeight
+  const focusedInList = list.querySelector(':focus')
+  if (focusedInList) focusedInList.scrollIntoView({ block: 'nearest' })
+  else if (dialog.querySelector('[role="alert"]:not(:empty), :focus-visible')) dialog.scrollTop = dialog.scrollHeight
 }

@@ -102,7 +102,7 @@ test('list of two asked members with long names scrolls instead of the question 
 
 test('list of asked members stays readable where enlarged text leaves no room for it', async ({ page }) => {
   for (const names of [['L'.repeat(100)], ['Adler', 'Zander'], ['L'.repeat(100), 'N'.repeat(100)], ['L'.repeat(100), 'N'.repeat(100), 'Zander']]) {
-    const dialog = await openQuestion(page, `Vorhaben ${randomBytes(6).toString('hex')}`, await namedMembers(page, names))
+    const dialog = await openQuestion(page, randomBytes(6).toString('hex').padEnd(100, 'P'), await namedMembers(page, names))
     const list = dialog.getByRole('list')
     const members = `with ${names.length} members`
     await resize(page, 390, '200%')
@@ -152,10 +152,11 @@ test('list of two asked members scrolls while it has room and shows whole rows w
 
   await page.setViewportSize(windowWithRoom(100))
   await expect.poll(() => hiddenHeight(dialog), 'height that the dialog hides with room again').toBe(0)
+  expect(await hiddenHeight(list), 'height that the list hides with room again').toBeGreaterThan(0)
   await expectWholeIn(last, 'second checkbox with room again')
 })
 
-test('question without a failure stays at its title when the list loses its room', async ({ page }) => {
+test('question without a failure stays at its title, or at a button with keyboard focus, when the list loses its room', async ({ page }) => {
   const members = await namedMembers(page, ['L'.repeat(100), 'N'.repeat(100)])
   await page.setViewportSize({ width: 320, height: 568 })
   const dialog = await openQuestion(page, `Vorhaben ${randomBytes(6).toString('hex')}`, members)
@@ -166,17 +167,29 @@ test('question without a failure stays at its title when the list loses its room
   await page.setViewportSize({ width: 320, height: 568 - room + 30 })
   await expect.poll(() => hiddenHeight(list), 'height that the list hides without room').toBe(0)
   await expect(dialog.getByRole('heading', { name: 'Invite asked members again?' })).toBeInViewport({ ratio: 1 })
+
+  await page.setViewportSize({ width: 320, height: 568 })
+  await expect.poll(() => hiddenHeight(dialog), 'height that the dialog hides with room again').toBe(0)
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  await expect(dialog.getByRole('button', { name: 'Back' })).toBeFocused()
+  await page.setViewportSize({ width: 320, height: 568 - room + 30 })
+  await expect.poll(() => hiddenHeight(list), 'height that the list hides without room and with keyboard focus').toBe(0)
+  await expectButtonsInView(dialog, 'after the list lost its room')
 })
 
-test('failed sending keeps its message and the buttons in view when the list of two long names loses its room', async ({ page }) => {
+for (const { roomBefore, when } of [
+  { roomBefore: 60, when: 'takes the last room of the list' },
+  { roomBefore: 30, when: 'appears while the list has no room' },
+]) test(`failed sending keeps its message and the buttons in view when the message ${when}`, async ({ page }) => {
   const members = await namedMembers(page, ['L'.repeat(100), 'N'.repeat(100)])
   await page.setViewportSize({ width: 320, height: 568 })
   const dialog = await openQuestion(page, `Vorhaben ${randomBytes(6).toString('hex')}`, members)
   const list = dialog.getByRole('list')
   await untilSettled(page)
   const room = await list.evaluate((element) => element.clientHeight)
-  await page.setViewportSize({ width: 320, height: 568 - room + 60 })
-  await expect.poll(() => list.evaluate((element) => element.clientHeight), 'height of the list before the failure').toBe(60)
+  await page.setViewportSize({ width: 320, height: 568 - room + roomBefore })
+  await expect.poll(async () => (await hiddenHeight(list)) > 0, 'list scrolls before the failure').toBe(roomBefore === 60)
   await page.route('**/api/projects/*/invitations', (route) => route.abort())
   await dialog.getByRole('button', { name: 'Invite again' }).click()
 
