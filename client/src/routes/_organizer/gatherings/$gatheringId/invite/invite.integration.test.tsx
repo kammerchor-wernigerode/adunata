@@ -920,10 +920,27 @@ describe('choice of members to invite', () => {
     await lists.asked()
     await clock.pass(3000)
     expect(screen.queryByRole('heading', { level: 1, name: 'Invite members' })).toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: 'Rehearsal weekend' })).toBeTruthy()
     lists.answer(HttpResponse.json([]))
     await screen.findByRole('heading', { level: 1, name: 'Invite members' })
     expect(rowBoxes()).toHaveLength(3)
     expect(router.state.location.pathname).toBe('/gatherings/5/invite')
+  })
+
+  it('shows the choice at once from lists the client holds while they load again', async () => {
+    const { router, queryClient } = openChoice()
+    await waitFor(() => expect(rowBoxes()).toHaveLength(3))
+    server.use(getOverviewMockHandler({ ...noResponses, leftToInvite: 3 }))
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
+    const link = await screen.findByRole('link', { name: 'Invite members' })
+    await queryClient.invalidateQueries({ queryKey: getListInvitationsQueryKey(5), refetchType: 'none' })
+    const invitations = heldRequest('*/api/gatherings/5/invitations')
+    server.use(invitations.handler)
+    await userEvent.click(link)
+    await invitations.asked()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Invite members' })).toBeTruthy()
+    expect(rowBoxes()).toHaveLength(3)
+    invitations.answer(HttpResponse.json([]))
   })
 
   it('refetches the gathering and the gatherings of its projects after sending', async () => {
