@@ -9,7 +9,7 @@ Interface texts and mails name "Adunata". People who use an instance know their 
 - 19 texts per language and the notice for missing catalogs lose the product name and get the wording of the issue.
 - A sign-in mail and a reminder mail read the same with and without the name of the ensemble. The name of the ensemble still stands above the content and in the subject of the sign-in mail.
 - The variants of mail texts that exist only to avoid the product name go, and so does the choice between them.
-- A new requirement says that no interface text and no mail names the product. The header and the browser tab of an instance without the name of an ensemble stay the only exception.
+- A new requirement says that no interface text and no mail names the product. The header and the browser tab of an instance without the name of an ensemble keep it. So do the title of the entry page before the client sets one and the `PRODID` of a calendar file, which are no texts of the catalogs.
 - Requirements that quote a changed text quote the new wording. Nothing else about them changes.
 
 ## Capabilities
@@ -40,4 +40,5 @@ None.
 - `server/access/adapters/src/sign_in_mail.rs` and `server/participation/adapters/src/letters.rs`
 - Tests of server and client and `client/e2e/` that hold the old texts
 - `docs/operating/installation.md`, which quotes a changed text and says where the name of the ensemble replaces "Adunata"
+- The description of `services.adunata.ensemble.name` in `nix/module.nix`, which says the same
 - No change to the API, the database, settings or dependencies

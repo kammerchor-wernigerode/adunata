@@ -18,7 +18,7 @@ A search of both catalogs, the client and the mail code found the texts of the i
 **Non-Goals:**
 
 - The sender that the operator configures, logs and configuration errors, the calendar `PRODID`, the product site and generated API descriptions stay.
-- `product-name` and the title in `client/index.html` stay.
+- `product-name` and the title in `client/index.html` stay. The requirement in `localization` names this title and the `PRODID` as exceptions.
 - No new wording beyond the table of the issue, and no renamed keys.
 
 ## Decisions
@@ -47,7 +47,7 @@ Three requirements of `mail-delivery` applied only to an instance with a name. T
 
 ### Documentation
 
-The operating guide is out of scope as far as it names the product. `docs/operating/installation.md` changes in two sentences all the same, because they would be wrong otherwise. One quotes `error-unexpected`, and one says that the name of the ensemble replaces "Adunata" in mails.
+The operating guide is out of scope as far as it names the product. `docs/operating/installation.md` changes in two sentences all the same, because they would be wrong otherwise. One quotes `error-unexpected`, and one says that the name of the ensemble replaces "Adunata" in mails. The description of `services.adunata.ensemble.name` in `nix/module.nix` says the same and changes too.
 
 No section of arc42 changes. "Localization" and "User interface" in `docs/arc42/08-cross-cutting-concepts.md` describe the catalogs and the name in the header, and both stay true. No decision needs a record, because the wording of texts is no architecture and no existing record changes.
 
@@ -55,4 +55,4 @@ No section of arc42 changes. "Localization" and "User interface" in `docs/arc42/
 
 - [The delta builds on `keep-project-shortlist`, which is merged and not archived. It changes "Question about the responses" and adds "Failed load of the section "Shortlisted"" and "Failed save of the shortlist".] → Archive `keep-project-shortlist` first. In the other order the archive refuses this change or brings back the old wording.
 - [Many tests hold the old texts, and one that asserts the absence of an old text would pass without checking anything.] → Search for the old wording in positive and negative assertions alike.
-- [`docs/operating/` belongs to the paths that a person merges.] → The pull request waits for a person. A wrong quote in the guide would be worse.
+- [`docs/operating/` and `nix/` belong to the paths that a person merges.] → The pull request waits for a person. A wrong text for operators would be worse.

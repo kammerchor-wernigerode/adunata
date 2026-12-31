@@ -6,7 +6,7 @@
 - [x] 1.2 Put the wording of the table into `server/locales/en.ftl` and `server/locales/de.ftl`, in both plural forms of `member-links-text`. Verify with a new test next to `no_text_exclaims` in `server/src/localization.rs` that fails for every line with "Adunata" except `product-name`
 - [x] 1.3 Put the wording of the table into `client/src/l10n/CatalogUnavailable.tsx`. Verify with the test of the notice in `client/src/l10n/LocalizationProvider.integration.test.tsx`
 - [x] 1.4 Adapt the tests under `client/src/` and `client/e2e/` that hold an old text, also those that assert its absence. Verify that a search for the old texts in `client/src/` and `client/e2e/` finds nothing and that the tests of the header and the browser tab still expect "Adunata"
-- [x] 1.5 Correct `docs/operating/installation.md`. The passage about the request limit quotes `error-unexpected` in both languages. The passage about `services.adunata.ensemble.name` says that the name shows in the header and the browser tab in place of "Adunata", and in mails. Verify that `python3 dev/markdown_links.py` prints nothing and that no other page under `docs/` quotes an old text
+- [x] 1.5 Correct `docs/operating/installation.md`. The passage about the request limit quotes `error-unexpected` in both languages. The passage about `services.adunata.ensemble.name` says that the name shows in the header and the browser tab in place of "Adunata", and in mails. The description of that option in `nix/module.nix` says the same. Verify that `python3 dev/markdown_links.py` prints nothing and that no other page under `docs/` quotes an old text
 
 ## 2. Mails
 
