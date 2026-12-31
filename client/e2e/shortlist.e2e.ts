@@ -152,7 +152,7 @@ test('organizer sends the invitations from the shortlist', async ({ page }) => {
 
   await expect(page.locator('[data-slot="alert"]', { hasText: '2 members invited.' })).toBeFocused()
   await expect(page.getByRole('region', { name: 'Shortlisted (1)' }).getByRole('listitem')).toHaveText([`${off.firstName} Grün taken off every gathering`])
-  await expect(send).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Send invitations/ })).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Asked (2)' }).getByRole('link', { name: /^Noted/ })).toHaveText([`${mia.firstName} Adler`, `${ben.firstName} Zander`])
   for (const member of [mia, ben]) await linkInNewMail('project', member.mail, new Set())
   expect((await mailsTo(off.mail)).size, 'mails to a member who is taken off every gathering').toBe(0)
