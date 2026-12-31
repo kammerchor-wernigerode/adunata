@@ -2876,6 +2876,8 @@ describe('result of "Send invitations"', () => {
     const reads = goneShortlist()
     await pressSend(dialog)
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy()
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(document.activeElement).toBe(screen.getByLabelText('Mail address'))
     expect(reads).toEqual([])
   })
 })

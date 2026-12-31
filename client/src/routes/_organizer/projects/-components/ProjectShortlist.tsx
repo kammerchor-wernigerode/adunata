@@ -40,9 +40,7 @@ export function ProjectShortlist({ project, warnedAbove, onSent, onFailed }: Pro
   const handOnFocus = useCallback(
     (button: HTMLButtonElement) => () => {
       if (button !== document.activeElement) return
-      queueMicrotask(() => {
-        if (document.activeElement === document.body) focusButtonOrPage(triggerId)
-      })
+      queueMicrotask(() => focusButtonOrPage(triggerId))
     },
     [triggerId],
   )
