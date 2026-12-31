@@ -6,6 +6,7 @@ import { DialogTrigger } from '@/components/ui/dialog'
 import { useDialogSubmission } from '@/hooks/useDialogSubmission'
 import { type Message, useTranslate } from '@/l10n/translate'
 import { MailDialog, type MailTexts } from './MailDialog'
+import { useHandOnFocus } from './useHandOnFocus'
 
 type MailLineUpProps = {
   recipients: LineUpMember[]
@@ -18,6 +19,7 @@ type MailLineUpProps = {
 export function MailLineUp({ recipients, texts, send, onSent, onFailed }: MailLineUpProps) {
   const translate = useTranslate()
   const dialog = useDialogSubmission()
+  const handOnFocus = useHandOnFocus(dialog.triggerId)
   const nobodyLeft = recipients.length === 0
   const [asked, setAsked] = useState({ recipients, texts })
   if (!nobodyLeft && (asked.recipients !== recipients || asked.texts !== texts)) setAsked({ recipients, texts })
@@ -28,7 +30,7 @@ export function MailLineUp({ recipients, texts, send, onSent, onFailed }: MailLi
     <MailDialog dialog={dialog} recipients={asked.recipients} nobodyLeft={nobodyLeft} texts={asked.texts} send={send} onSent={onSent} onFailed={onFailed}>
       {!nobodyLeft && (
         <DialogTrigger asChild>
-          <ActionButton id={dialog.triggerId} action={dialog.triggerAction} runningText="running-send" variant="outline">
+          <ActionButton ref={handOnFocus} id={dialog.triggerId} action={dialog.triggerAction} runningText="running-send" variant="outline">
             {translate(texts.label.id, texts.label.args)}
           </ActionButton>
         </DialogTrigger>

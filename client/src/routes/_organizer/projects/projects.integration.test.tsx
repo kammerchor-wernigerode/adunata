@@ -7,9 +7,11 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { getListLineUpQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringCountsMockHandler,
+  getGetGatheringMockHandler,
   getGetLineUpEntryMockHandler,
   getLegalLinksMockHandler,
   getListInvitationsMockHandler,
@@ -23,7 +25,7 @@ import {
   getListShortlistMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
-import type { AskedMember, Gathering, LineUpMember, ListedProject, Member, ProjectGathering, ProjectGatherings, Section, ShortlistedMember } from '@/api/generated/model'
+import type { AskedMember, Gathering, GatheringLineUpMember, LineUpMember, ListedProject, Member, ProjectGathering, ProjectGatherings, Section, ShortlistedMember } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { hasFailed } from '@/lib/source'
 import type { Translate } from '@/l10n/translate'
@@ -2035,6 +2037,152 @@ describe('action "Notify line-up" of a project', () => {
     expect(heldReads).toHaveLength(1)
     heldReads.forEach((answer) => answer(HttpResponse.json(gatherings)))
   })
+
+  it('shows the notified members at a gathering whose first read of the line-up started before the send', async () => {
+    signedIn([spanned(1)])
+    const answers: ((response: Response) => void)[] = []
+    notificationCalls(notifiableMembers(2), () => new Promise((resolve) => answers.push(resolve)))
+    const ben: GatheringLineUpMember = { invitationId: 42, memberId: 2, firstName: 'Ben', lastName: 'Adler', sectionId: null, active: true, status: 'pending', notified: false, takenOut: false }
+    const reads: ((response: Response) => void)[] = []
+    server.use(
+      getGetGatheringMockHandler(rehearsal),
+      http.get('*/api/gatherings/31/line-up', () =>
+        reads.length > 0 ? HttpResponse.json([{ ...ben, notified: true }]) : new Promise<Response>((resolve) => reads.push(resolve)),
+      ),
+    )
+    const { router, queryClient } = renderApp('/projects/7')
+    const dialog = await openNotification(2)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Notify' }))
+    await waitFor(() => expect(answers).toHaveLength(1))
+    act(() => void router.navigate({ to: '/gatherings/$gatheringId/line-up', params: { gatheringId: '31' } }))
+    await waitFor(() => expect(reads).toHaveLength(1))
+    answers[0]!(HttpResponse.json({ count: 2 }, { status: 201 }))
+    await waitFor(() => expect(queryClient.getQueryData(getListLineUpQueryKey(7))).toMatchObject({ data: [{ notifiable: false }, { notifiable: false }] }))
+    reads[0]!(HttpResponse.json([ben]))
+    await screen.findByRole('heading', { level: 1, name: 'Line-up at Probe' })
+    expect(screen.getByRole('checkbox', { name: /Ben Adler/ }).closest('li')!.textContent).not.toContain('not notified yet')
+  })
+})
+
+const sessionExpired = () => new HttpResponse(null, { status: 401 })
+
+function holdReadAfterFailedSend(mails: 'notifications' | 'reminders', members: LineUpMember[], failure: () => Response = serverFailure) {
+  const heldReads: ((response: Response) => void)[] = []
+  let failed = false
+  server.use(
+    http.get('*/api/projects/7/line-up', () => (failed ? new Promise<Response>((resolve) => heldReads.push(resolve)) : HttpResponse.json(members))),
+    http.post(`*/api/projects/7/${mails}`, () => {
+      failed = true
+      return failure()
+    }),
+  )
+  return async () => {
+    await waitFor(() => expect(heldReads).toHaveLength(1))
+    heldReads[0]!(HttpResponse.json(lineUp(members.length)))
+  }
+}
+
+async function failSend(dialog: HTMLElement, send: string) {
+  await userEvent.click(within(dialog).getByRole('button', { name: send }))
+  await waitFor(() => expect(within(dialog).getByRole('alert').textContent).not.toBe(''))
+}
+
+async function pressBack(dialog: HTMLElement, trigger: HTMLElement) {
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
+  await waitFor(() => expect(document.activeElement).toBe(trigger))
+}
+
+describe('focus when a button that mails the line-up of a project leaves the page', () => {
+  it('moves from "Notify line-up" to the main heading', async () => {
+    silenceProvokedErrors('fetch failed')
+    signedIn([spanned(1)])
+    const findNobodyLeft = holdReadAfterFailedSend('notifications', notifiableMembers(2), () => HttpResponse.error())
+    renderApp('/projects/7')
+    const trigger = await screen.findByRole('button', { name: 'Notify line-up (2)' })
+    const dialog = await openNotification(2)
+    await failSend(dialog, 'Notify')
+    await pressBack(dialog, trigger)
+    await findNobodyLeft()
+    await waitFor(() => expect(trigger.isConnected).toBe(false))
+    expect(focusedHeading()).toBe('H1 Weihnachtsoratorium')
+  })
+
+  it('moves from "Remind line-up" to the main heading', async () => {
+    signedIn([spanned(1)])
+    const findNobodyLeft = holdReadAfterFailedSend('reminders', recipients(2))
+    renderApp('/projects/7')
+    const trigger = await screen.findByRole('button', { name: 'Remind line-up (2)' })
+    const dialog = await openReminder('Remind line-up (2)')
+    await failSend(dialog, 'Send reminders')
+    await pressBack(dialog, trigger)
+    await findNobodyLeft()
+    await waitFor(() => expect(trigger.isConnected).toBe(false))
+    expect(focusedHeading()).toBe('H1 Weihnachtsoratorium')
+  })
+
+  it('leaves the page where the organizer scrolled to', async () => {
+    signedIn([spanned(1)])
+    const findNobodyLeft = holdReadAfterFailedSend('notifications', notifiableMembers(2))
+    renderApp('/projects/7')
+    const trigger = await screen.findByRole('button', { name: 'Notify line-up (2)' })
+    const dialog = await openNotification(2)
+    await failSend(dialog, 'Notify')
+    await pressBack(dialog, trigger)
+    const focus = vi.spyOn(screen.getByRole('heading', { level: 1 }), 'focus')
+    await findNobodyLeft()
+    await waitFor(() => expect(trigger.isConnected).toBe(false))
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]])
+  })
+
+  it('stays on the mail address of the sign-in page when the session ended during the send', async () => {
+    signedIn([spanned(1)])
+    notificationCalls(notifiableMembers(2), sessionExpired)
+    renderApp('/projects/7')
+    const dialog = await openNotification(2)
+    const dialogGaveFocusBack = vi.fn<() => void>()
+    dialog.addEventListener('focusScope.autoFocusOnUnmount', dialogGaveFocusBack)
+    server.use(http.get('*/api/session', sessionExpired))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Notify' }))
+    const mail = await screen.findByRole('textbox', { name: 'Mail address' })
+    await waitFor(() => expect(dialogGaveFocusBack).toHaveBeenCalledOnce())
+    await waitFor(() => expect(document.activeElement).toBe(mail))
+  })
+
+  it('stays on the link that edits the project', async () => {
+    signedIn([spanned(1)])
+    const findNobodyLeft = holdReadAfterFailedSend('notifications', notifiableMembers(2))
+    renderApp('/projects/7')
+    const trigger = await screen.findByRole('button', { name: 'Notify line-up (2)' })
+    const dialog = await openNotification(2)
+    await failSend(dialog, 'Notify')
+    await pressBack(dialog, trigger)
+    const edit = screen.getByRole('link', { name: /^Edit/ })
+    act(() => edit.focus())
+    await findNobodyLeft()
+    await waitFor(() => expect(trigger.isConnected).toBe(false))
+    expect(document.activeElement).toBe(edit)
+  })
+
+  it('moves to the main heading when the read returns while the dialog still closes', async () => {
+    signedIn([spanned(1)])
+    const findNobodyLeft = holdReadAfterFailedSend('notifications', notifiableMembers(2))
+    renderApp('/projects/7')
+    const trigger = await screen.findByRole('button', { name: 'Notify line-up (2)' })
+    const focus = vi.spyOn(screen.getByRole('heading', { level: 1 }), 'focus')
+    const dialog = await openNotification(2)
+    await failSend(dialog, 'Notify')
+    const style = document.head.appendChild(document.createElement('style'))
+    onTestFinished(() => style.remove())
+    style.textContent = '[data-state="closed"] { animation-name: closing }'
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
+    expect(dialog.isConnected).toBe(true)
+    expect(dialog.getAttribute('data-state')).toBe('closed')
+    await findNobodyLeft()
+    await waitFor(() => expect(dialog.isConnected).toBe(false))
+    expect(trigger.isConnected).toBe(false)
+    await waitFor(() => expect(focusedHeading()).toBe('H1 Weihnachtsoratorium'))
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]])
+  })
 })
 
 /** `count` asked members, numbered by last name, as the server lists them. */
@@ -2778,7 +2926,8 @@ describe('result of "Send invitations"', () => {
     await waitFor(() => expect(openings).toHaveLength(1))
     answers[0]!(HttpResponse.json({ count: 2 }, { status: 201 }))
     await headingBehind('Shortlisted (0)')
-    openings[0]!(HttpResponse.json({ ...oratorio, id: 8, name: 'Passion' }))
+    await waitFor(() => expect(openings).toHaveLength(2))
+    openings[1]!(HttpResponse.json({ ...oratorio, id: 8, name: 'Passion' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Passion' })).toBeTruthy()
   })
 
@@ -2812,6 +2961,27 @@ describe('result of "Send invitations"', () => {
     await act(() => queryClient.invalidateQueries())
     await waitFor(() => expect(button.isConnected).toBe(false))
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Weihnachtsoratorium' }))
+  })
+
+  it('leaves the page where the organizer scrolled to when the button with the focus leaves', async () => {
+    withOpenGathering()
+    const state = shortlistServer(named('Mia', 'Ben'))
+    const { queryClient } = renderApp('/projects/7')
+    const button = await screen.findByRole('button', { name: 'Send invitations (2)' })
+    button.focus()
+    const focus = vi.spyOn(screen.getByRole('heading', { level: 1 }), 'focus')
+    state.members = []
+    await act(() => queryClient.invalidateQueries())
+    await waitFor(() => expect(button.isConnected).toBe(false))
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]])
+  })
+
+  it('leaves the page where the organizer scrolled to when the dialog closes after the button left', async () => {
+    const { dialog } = await afterLostAnswer()
+    const focus = vi.spyOn(screen.getByRole('heading', { level: 1, hidden: true }), 'focus')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
+    await waitFor(() => expect(focus).toHaveBeenCalled())
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]])
   })
 
   it('keeps the focus on the button when the page loads again without an open gathering', async () => {
