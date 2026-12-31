@@ -174,15 +174,21 @@ function InvitePage() {
   async function lowerLeftToInvite() {
     const queryKey = getOverviewQueryKey(id)
     await queryClient.cancelQueries({ queryKey })
+    const stillOffered = notInvited.length - chosen.length
     changeCached<overviewResponse>(queryClient, queryKey, (cached) =>
-      cached.status === 200 ? { ...cached, data: { ...cached.data, leftToInvite: Math.max(0, cached.data.leftToInvite - withoutNewRow(cached.data.rows).length) } } : cached,
+      cached.status === 200 ? { ...cached, data: { ...cached.data, leftToInvite: Math.max(stillOffered, cached.data.leftToInvite - withoutNewRow(cached.data.rows).length) } } : cached,
     )
+    await queryClient.invalidateQueries({ queryKey, refetchType: 'none' })
   }
 
   function withoutNewRow(rows: OverviewRow[]) {
     const known = new Set(invitationList?.map((invitation) => invitation.id))
     const newRows = rows.filter((row) => !known.has(row.invitationId))
-    return chosen.filter((member) => !newRows.some((row) => row.firstName === member.firstName && row.lastName === member.lastName))
+    return chosen.filter((member) => {
+      const own = newRows.findIndex((row) => row.firstName === member.firstName && row.lastName === member.lastName)
+      if (own >= 0) newRows.splice(own, 1)
+      return own < 0
+    })
   }
 
   function addInvitedToList() {
