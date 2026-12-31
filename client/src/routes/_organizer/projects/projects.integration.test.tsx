@@ -2966,6 +2966,27 @@ describe('result of "Send invitations"', () => {
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Weihnachtsoratorium' }))
   })
 
+  it('leaves the page where the organizer scrolled to when the button with the focus leaves', async () => {
+    withOpenGathering()
+    const state = shortlistServer(named('Mia', 'Ben'))
+    const { queryClient } = renderApp('/projects/7')
+    const button = await screen.findByRole('button', { name: 'Send invitations (2)' })
+    button.focus()
+    const focus = vi.spyOn(screen.getByRole('heading', { level: 1 }), 'focus')
+    state.members = []
+    await act(() => queryClient.invalidateQueries())
+    await waitFor(() => expect(button.isConnected).toBe(false))
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]])
+  })
+
+  it('leaves the page where the organizer scrolled to when the dialog closes after the button left', async () => {
+    const { dialog } = await afterLostAnswer()
+    const focus = vi.spyOn(screen.getByRole('heading', { level: 1, hidden: true }), 'focus')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
+    await waitFor(() => expect(focus).toHaveBeenCalled())
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]])
+  })
+
   it('keeps the focus on the button when the page loads again without an open gathering', async () => {
     withOpenGathering()
     shortlistServer(named('Mia', 'Ben'))
