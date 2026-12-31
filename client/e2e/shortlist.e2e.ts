@@ -1,70 +1,21 @@
 /// <reference lib="dom" />
 import { randomBytes } from 'node:crypto'
-import { AxeBuilder } from '@axe-core/playwright'
 import { created, isoDay } from './data.ts'
 import { expect, test, type Locator, type Page } from './fixtures.ts'
 import { linkInNewMail, mailsTo } from './mailpit.ts'
+import { type Member, namedMembers } from './members.ts'
+import { expectAccessible, expectToFit, resize } from './pageChecks.ts'
 import { session } from './session.ts'
-import { untilSettled } from './settled.ts'
 
 test.use({ locale: 'en-US', storageState: session })
-
-type Member = { id: number; firstName: string; lastName: string; mail: string }
-
-async function shortlistableMembers(page: Page, lastNames: string[]): Promise<Member[]> {
-  const tag = randomBytes(6).toString('hex')
-  const members: Member[] = []
-  for (const [index, lastName] of lastNames.entries()) {
-    const data = { firstName: `Noted${index}${tag}`, lastName, mail: `noted-${index}-${tag}@example.org`, language: 'en', sectionId: null }
-    members.push(await created<Member>(page.request.post('/api/members', { data })))
-  }
-  return members
-}
 
 function rowOf(page: Page, member: Member): Locator {
   return page.getByRole('checkbox', { name: new RegExp(member.firstName) })
 }
 
-async function resize(page: Page, width: number, textSize: string): Promise<void> {
-  await page.setViewportSize({ width, height: 844 })
-  await page.evaluate((size) => {
-    document.documentElement.style.fontSize = size
-  }, textSize)
-  await untilSettled(page)
-}
-
-async function expectToFit(page: Page, name: string, ...parts: Locator[]): Promise<void> {
-  for (const [width, textSize] of [
-    [320, ''],
-    [390, '200%'],
-  ] as const) {
-    await resize(page, width, textSize)
-    const at = `${name} at ${width} px with text at ${textSize || '100%'}`
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), at).toBe(true)
-    for (const part of parts) {
-      const whole = await part.evaluate((element) => {
-        const box = element.getBoundingClientRect()
-        return box.left >= 0 && box.right <= document.documentElement.clientWidth && element.scrollWidth <= element.clientWidth + 1
-      })
-      expect(whole, `${part.toString()} on ${at}`).toBe(true)
-    }
-  }
-  await resize(page, 1280, '')
-}
-
-async function expectAccessible(page: Page, name: string): Promise<void> {
-  for (const colorScheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme })
-    await untilSettled(page)
-    const { violations } = await new AxeBuilder({ page }).analyze()
-    expect(violations.map((violation) => violation.id), `${name} in ${colorScheme} mode`).toEqual([])
-  }
-  await page.emulateMedia({ colorScheme: 'light' })
-}
-
 test('organizer shortlists members, takes one out again and sends no mail', async ({ page }) => {
   const longName = 'L'.repeat(100)
-  const [stays, leaves] = (await shortlistableMembers(page, [longName, 'Zander'])) as [Member, Member]
+  const [stays, leaves] = (await namedMembers(page, [longName, 'Zander'])) as [Member, Member]
   const project = await created<{ id: number }>(page.request.post('/api/projects', { data: { name: `Vorhaben ${randomBytes(6).toString('hex')}` } }))
 
   await page.goto(`/projects/${project.id}`)
@@ -105,7 +56,7 @@ test('organizer shortlists members, takes one out again and sends no mail', asyn
 
 test('organizer sends the invitations from the shortlist', async ({ page }) => {
   const projectName = randomBytes(6).toString('hex').padEnd(100, 'L')
-  const [mia, ben, off] = (await shortlistableMembers(page, ['Adler', 'Zander', 'Grün'])) as [Member, Member, Member]
+  const [mia, ben, off] = (await namedMembers(page, ['Adler', 'Zander', 'Grün'])) as [Member, Member, Member]
   const project = await created<{ id: number }>(page.request.post('/api/projects', { data: { name: projectName } }))
   const shortlist = (memberIds: number[]) => page.request.post(`/api/projects/${project.id}/shortlist`, { data: { memberIds, removedMemberIds: [] } })
   expect((await shortlist([mia.id, ben.id, off.id])).ok()).toBe(true)
