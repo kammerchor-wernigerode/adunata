@@ -41,4 +41,5 @@ None.
 - Tests of server and client and `client/e2e/` that hold the old texts
 - `docs/operating/installation.md`, which quotes a changed text and says where the name of the ensemble replaces "Adunata"
 - The description of `services.adunata.ensemble.name` in `nix/module.nix`, which says the same
-- No change to the API, the database, settings or dependencies
+- The description of `ensembleName` in `server/src/legal.rs`, which says the same, with `client/openapi.json` and the code under `client/src/api/generated/` that follow from it
+- No change to the behaviour of the API, the database, settings or dependencies

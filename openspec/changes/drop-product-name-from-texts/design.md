@@ -17,7 +17,7 @@ A search of both catalogs, the client and the mail code found the texts of the i
 
 **Non-Goals:**
 
-- The sender that the operator configures, logs and configuration errors, the calendar `PRODID`, the product site and generated API descriptions stay.
+- The sender that the operator configures, logs and configuration errors, the calendar `PRODID` and the product site stay. API descriptions that name the product stay too.
 - `product-name` and the title in `client/index.html` stay. The requirement in `localization` names this title and the `PRODID` as exceptions.
 - The first line of `/licenses.txt` and the title in `client/public/favicon.svg` stay. The notices name the software they belong to, and the icon belongs to the product. A scenario of the requirement says that neither is a text of an interface.
 - No new wording beyond the table of the issue, and no renamed keys.
@@ -48,7 +48,7 @@ Three requirements of `mail-delivery` applied only to an instance with a name. T
 
 ### Documentation
 
-The operating guide is out of scope as far as it names the product. `docs/operating/installation.md` changes in two sentences all the same, because they would be wrong otherwise. One quotes `error-unexpected`, and one says that the name of the ensemble replaces "Adunata" in mails. The description of `services.adunata.ensemble.name` in `nix/module.nix` says the same and changes too.
+The operating guide is out of scope as far as it names the product. `docs/operating/installation.md` changes in two sentences all the same, because they would be wrong otherwise. One quotes `error-unexpected`, and one says that the name of the ensemble replaces "Adunata" in mails. The description of `services.adunata.ensemble.name` in `nix/module.nix` says the same and changes too. So does the description of `ensembleName` in the API document, which comes from `server/src/legal.rs`. The document and the client generated from it follow.
 
 No section of arc42 changes. "Localization" and "User interface" in `docs/arc42/08-cross-cutting-concepts.md` describe the catalogs and the name in the header, and both stay true. No decision needs a record, because the wording of texts is no architecture and no existing record changes.
 
