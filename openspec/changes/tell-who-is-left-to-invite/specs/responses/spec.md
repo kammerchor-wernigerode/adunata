@@ -64,7 +64,11 @@ The page of a gathering SHALL request neither `GET /api/members` nor `GET /api/g
 - **THEN** the summary shows "Remind 2 members", in German "2 Mitglieder erinnern", and "Notify line-up (1)", in German "Mitwirkende benachrichtigen (1)"
 
 ### Requirement: Page of a gathering after a send of invitations
-After a successful send of invitations the page of the gathering SHALL treat the members of the send as invited, also while the overview still loads again. It SHALL count each of them only once, also when the overview loaded during or after the send.
+After a successful send of invitations the page of the gathering SHALL treat the members of the send as invited, also while the overview still loads again. It SHALL count each of them only once, also when the overview loaded during or after the send. The page SHALL load the overview again before it appears, within the 1 second that "One step for a fast page" of `user-interface` gives every page.
+
+#### Scenario: Responses after a send
+- **WHEN** an organizer invites a member and the overview answers less than 1 second after the send
+- **THEN** the page to invite stays until the answer is there, and the page of the gathering appears with the row of the member
 
 #### Scenario: First invitations
 - **WHEN** an organizer invites one of three active members to a gathering without invitations and the overview has not loaded again yet
@@ -85,6 +89,14 @@ After a successful send of invitations the page of the gathering SHALL treat the
 #### Scenario: Member added during the choice
 - **WHEN** an organizer has the choice open with two members left, another organizer adds an active member, the overview loads with `"leftToInvite": 3`, the first organizer invites the two and the reload after the send has no answer yet
 - **THEN** the page shows "Invite more members", in German "Weitere Mitglieder einladen", and not "Every active member is invited.", in German "Alle aktiven Mitglieder sind eingeladen."
+
+#### Scenario: Member added before the choice
+- **WHEN** the overview loaded with `"leftToInvite": 2`, another organizer adds an active member, the choice then offers three members, an organizer invites two of them and the reload after the send has no answer yet
+- **THEN** the page shows "Invite more members" and not "Every active member is invited."
+
+#### Scenario: Namesake invited during the choice
+- **WHEN** the choice offers two members of the same name, another organizer invites one of them, the overview loads with `"leftToInvite": 1`, the first organizer invites both and the reload after the send has no answer yet
+- **THEN** the page shows "Every active member is invited." and no link to invite
 
 #### Scenario: Namesake invited before
 - **WHEN** an organizer invites every member who was left, one of them has the same name as a member invited before, and the reload after the send has no answer yet

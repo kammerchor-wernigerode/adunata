@@ -37,3 +37,9 @@
 ## 7. Count a member who joins during the choice
 
 - [x] 7.1 In `invite/index.tsx`, subtract from `leftToInvite` only the members of the send who have no new row in the cached overview. Verify the scenarios "Member added during the choice" and "Namesake invited before", and that the tests of 5.1 and 6.1 pass.
+
+## 8. Load the overview before the page appears and all lists at once
+
+- [ ] 8.1 In `invite/index.tsx`, invalidate the overview after the change of `leftToInvite`, so that the loader of the page of the gathering loads it. Verify the scenario "Responses after a send" with a held overview.
+- [ ] 8.2 Keep `leftToInvite` at or above the number of members that the choice still offers, and let each new row stand for one member of the send. Verify the scenarios "Member added before the choice" and "Namesake invited during the choice".
+- [ ] 8.3 Start the lists of the choice together with the request for the gathering. Verify with a held gathering that the requests for the lists have gone out.
