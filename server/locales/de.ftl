@@ -498,8 +498,8 @@ project-invite-check-gatherings = { $count ->
        *[other] Die Mail nennt diese { $count } Treffen.
     }
 project-invite-check-asked = { $count ->
-        [one] Eines davon ist schon angefragt und bekommt einen neuen Link. Sein alter Link funktioniert dann nicht mehr.
-       *[other] { $count } davon sind schon angefragt und bekommen einen neuen Link. Ihr alter Link funktioniert dann nicht mehr.
+        [one] Eines davon ist schon angefragt und bekommt einen neuen Link. Ein alter Link funktioniert dann nicht mehr.
+       *[other] { $count } davon sind schon angefragt und bekommen einen neuen Link. Ein alter Link funktioniert dann nicht mehr.
     }
 invitation-link-active = Link gültig
 invitation-link-revoked = Link widerrufen

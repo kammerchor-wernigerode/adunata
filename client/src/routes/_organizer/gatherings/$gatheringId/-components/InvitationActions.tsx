@@ -63,7 +63,6 @@ export function InvitationActions({ gathering, deleted, warnedAbove }: { gatheri
   const projects = inProject ? gathering.projects : undefined
   const overview = useOverview(gathering.id, { query: { enabled: !deleted } })
   const overviewData = availableData(overview)
-  const cancellationMails = overview.isSuccess && !overview.isFetching ? overviewData?.cancellationMails : undefined
   const nobody = open && list?.length === 0
   const invitedIds = new Set(list?.map((invitation) => invitation.memberId))
   const candidates = memberList?.filter((member) => member.active && !invitedIds.has(member.id))
@@ -162,7 +161,6 @@ export function InvitationActions({ gathering, deleted, warnedAbove }: { gatheri
         <CancelGathering
           onQuestionChange={setAsking}
           gathering={gathering}
-          mails={cancellationMails}
           onCancelled={async () => {
             focusAfterCancellation.focus(cancelledStatementId)
             await queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(gathering.id) })
