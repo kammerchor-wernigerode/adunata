@@ -225,6 +225,13 @@ A page of the organizer area whose record does not exist SHALL look like the pag
 - **WHEN** an organizer opens the invite page, and once more the line-up page, of a gathering that is cancelled or has ended
 - **THEN** the page of that gathering opens, as before
 
+### Requirement: Content of a failed area that needs no data
+A failed area SHALL keep its heading, its links and its buttons that do not need the missing data. Other areas SHALL keep what they show.
+
+#### Scenario: Line-up of a project fails
+- **WHEN** the line-up of a project fails to load and its asked members load
+- **THEN** the section "Line-up" shows "Set line-up" and the failure with "Try again", and the section "Asked" shows the asked members
+
 ## REMOVED Requirements
 
 ### Requirement: Alert in place of old data
