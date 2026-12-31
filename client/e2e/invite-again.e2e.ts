@@ -147,6 +147,19 @@ test('list of two asked members shows whole rows in a window too low for the tal
   expect(await hiddenHeight(list), 'height that the list hides in the higher window').toBeGreaterThan(0)
 })
 
+test('failed sending keeps its message and the buttons in view when the list of two long names loses its room', async ({ page }) => {
+  const members = await namedMembers(page, ['L'.repeat(100), 'N'.repeat(100)])
+  await page.setViewportSize({ width: 320, height: 568 })
+  const dialog = await openQuestion(page, `Vorhaben ${randomBytes(6).toString('hex')}`, members)
+  await page.route('**/api/projects/*/invitations', (route) => route.abort())
+  await dialog.getByRole('button', { name: 'Invite again' }).click()
+
+  await expect(dialog.getByRole('alert')).not.toBeEmpty()
+  await expect.poll(() => hiddenHeight(dialog), 'height that the dialog hides').toBeGreaterThan(0)
+  await expect(dialog.getByRole('alert')).toBeInViewport({ ratio: 1 })
+  await expectButtonsInView(dialog, 'after the failure')
+})
+
 test('short list of asked members leaves no empty room below its last row', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   for (const names of [['Adler'], ['Adler', 'Zander']]) {

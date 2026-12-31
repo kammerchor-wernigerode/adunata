@@ -34,6 +34,7 @@ function keepRowsWithoutRoom(list: HTMLUListElement | null) {
     const isWhole = roomForList(list, dialog) < heightOfTallestRow(list) + (wasWhole ? roundingInPixels : 0)
     if (isWhole === wasWhole) return
     list.style.flexShrink = isWhole ? '0' : ''
+    if (isWhole && !list.contains(document.activeElement)) dialog.scrollTop = dialog.scrollHeight
   }
   const observer = new ResizeObserver(fit)
   for (const part of [dialog, ...dialog.children]) observer.observe(part)
