@@ -2065,6 +2065,8 @@ describe('action "Notify line-up" of a project', () => {
   })
 })
 
+const sessionExpired = () => new HttpResponse(null, { status: 401 })
+
 function holdReadAfterFailedSend(mails: 'notifications' | 'reminders', members: LineUpMember[], failure: () => Response = serverFailure) {
   const heldReads: ((response: Response) => void)[] = []
   let failed = false
@@ -2117,6 +2119,20 @@ describe('focus when a button that mails the line-up of a project leaves the pag
     await findNobodyLeft()
     await waitFor(() => expect(trigger.isConnected).toBe(false))
     expect(focusedHeading()).toBe('H1 Weihnachtsoratorium')
+  })
+
+  it('stays on the mail address of the sign-in page when the session ended during the send', async () => {
+    signedIn([spanned(1)])
+    notificationCalls(notifiableMembers(2), sessionExpired)
+    renderApp('/projects/7')
+    const dialog = await openNotification(2)
+    const dialogGaveFocusBack = vi.fn<() => void>()
+    dialog.addEventListener('focusScope.autoFocusOnUnmount', dialogGaveFocusBack)
+    server.use(http.get('*/api/session', sessionExpired))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Notify' }))
+    const mail = await screen.findByRole('textbox', { name: 'Mail address' })
+    await waitFor(() => expect(dialogGaveFocusBack).toHaveBeenCalledOnce())
+    await waitFor(() => expect(document.activeElement).toBe(mail))
   })
 
   it('stays on the link that edits the project', async () => {

@@ -106,7 +106,7 @@ export function MailLineUp({ recipients, texts, send, onSent, onFailed }: MailLi
         onCloseAutoFocus={(event) => {
           const triggerGone = document.getElementById(triggerId) === null
           if (sent.current || triggerGone) event.preventDefault()
-          if (!sent.current && triggerGone) focusMainHeading()
+          if (!sent.current && triggerGone && document.activeElement === document.body) focusMainHeading()
           sent.current = false
         }}
       >
