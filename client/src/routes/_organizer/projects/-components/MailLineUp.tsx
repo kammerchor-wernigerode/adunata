@@ -14,11 +14,12 @@ type MailLineUpProps = {
   send: () => ReturnType<typeof remindLineUp>
   onSent: (notice: Message) => Promise<void>
   onFailed: () => void
+  sharedKey?: string
 }
 
-export function MailLineUp({ recipients, texts, send, onSent, onFailed }: MailLineUpProps) {
+export function MailLineUp({ recipients, texts, send, onSent, onFailed, sharedKey }: MailLineUpProps) {
   const translate = useTranslate()
-  const dialog = useDialogSubmission()
+  const dialog = useDialogSubmission(sharedKey)
   const handOnFocus = useHandOnFocus(dialog.triggerId)
   const nobodyLeft = recipients.length === 0
   const [asked, setAsked] = useState({ recipients, texts })

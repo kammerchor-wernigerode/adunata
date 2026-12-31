@@ -30,7 +30,7 @@ export function RemindPending({
   onReminded: (notice: Message) => Promise<void>
 }) {
   const translate = useTranslate()
-  const { open, setOpen, onOpenChange, triggerId, triggerAction, action, pending, failure, submit } = useDialogSubmission()
+  const { open, setOpen, onOpenChange, triggerId, triggerAction, action, pending, failure, submit } = useDialogSubmission(`gatherings/${gathering.id}/remind`)
   const sendId = useId()
 
   function send() {

@@ -60,6 +60,7 @@ export function ProjectLineUp({ project, warnedAbove, onSent, onFailed }: { proj
           send={() => remindLineUp(projectId, {})}
           onSent={onSent}
           onFailed={onFailed}
+          sharedKey={`projects/${projectId}/remind`}
         />
         <Button asChild variant="outline" className="h-auto min-h-11 max-w-full py-2 whitespace-normal">
           <Link to="/projects/$projectId/line-up" params={{ projectId: String(projectId) }}>
