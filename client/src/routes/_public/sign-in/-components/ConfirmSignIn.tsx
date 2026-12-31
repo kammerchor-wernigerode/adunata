@@ -13,7 +13,7 @@ import { useSubmission } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
 import { messageOfAnswer } from '@/lib/refusal'
 
-/** The confirmation of a sign-in link, which gives way to the expired link. The button has the focus from the start, so Enter signs in, and its description names the heading and the text a screen reader would skip. */
+/** The confirmation of a sign-in link, which gives way to the expired link. The button has the focus from the start, so Enter signs in, and its description names the heading a screen reader would skip. */
 export function ConfirmSignIn({ secret, onRequestNew }: { secret: string; onRequestNew: () => void }) {
   const translate = useTranslate()
   const router = useRouter()
@@ -68,15 +68,12 @@ export function ConfirmSignIn({ secret, onRequestNew }: { secret: string; onRequ
   return (
     <Section ref={section}>
       <PageTitle id={`${confirmId}-title`} title={translate('sign-in-confirm-title')} />
-      <p id={`${confirmId}-text`} className="mt-2">
-        {translate('sign-in-confirm-text')}
-      </p>
       <ActionButton
         id={confirmId}
         action={action}
         runningText="running-sign-in"
         data-arrival-focus
-        aria-describedby={`${confirmId}-title ${confirmId}-text`}
+        aria-describedby={`${confirmId}-title`}
         className="mt-6"
         onClick={confirm}
       >

@@ -496,9 +496,7 @@ export function ResponseForm({
                 <RadioGroupChoice value="whole" detail={withProbable(wholeDetail(), daysProbable, 'at-start', translate)}>
                   {translate('response-when-whole')}
                 </RadioGroupChoice>
-                <RadioGroupChoice value="partial" detail={translate(oneDay ? 'response-when-partial-one-day-hint' : 'response-when-partial-hint')}>
-                  {translate('response-when-partial')}
-                </RadioGroupChoice>
+                <RadioGroupChoice value="partial">{translate('response-when-partial')}</RadioGroupChoice>
               </RadioGroup>
               {partial && (
                 <>

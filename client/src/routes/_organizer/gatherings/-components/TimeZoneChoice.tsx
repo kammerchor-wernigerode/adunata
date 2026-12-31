@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { cityOf } from '@/l10n/dates'
 import { useTranslate } from '@/l10n/translate'
-import { CheckboxWithHint } from './CheckboxWithHint'
+import { LabelledCheckbox } from './LabelledCheckbox'
 import { TimeZoneField } from './TimeZoneField'
 
 export type ZoneName = 'startZone' | 'endZone'
@@ -60,7 +60,7 @@ export function TimeZoneChoice({ id, instanceTimeZone, otherZones, onOtherZones,
 
   return (
     <>
-      <CheckboxWithHint
+      <LabelledCheckbox
         id={`${id}-otherZones`}
         label={translate('gathering-other-time-zone')}
         hint={translate('gathering-other-time-zone-hint', { zone: cityOf(instanceTimeZone, translate) })}
