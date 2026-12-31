@@ -57,7 +57,7 @@ export function ProjectLinkSection({ projectId, projectName, noticeId, entry, wa
   const lineUpMailId = `${sectionId}-${lineUpMail?.text}`
   const state = link
     ? [translate(`invitation-link-${link.state}`), link.mail && translate(`invitation-mail-${link.mail}`)].filter(Boolean).join(', ')
-    : translate('notify-not-notified')
+    : translate(entry.gatherings.some((gathering) => gathering.notified) ? 'project-link-none' : 'notify-not-notified')
 
   async function readAgainAfter(run: () => Promise<Outcome>, success: string): Promise<Outcome> {
     const outcome = await orFallback(run, noAnswer)
