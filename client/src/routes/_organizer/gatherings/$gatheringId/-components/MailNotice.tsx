@@ -29,13 +29,17 @@ export function MailNotice({ row, gathering, mails }: { row: OverviewRow; gather
     return queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
   }
 
+  function awaitsReminder({ status, active }: OverviewRow) {
+    return !cancelled && status === 'pending' && (active || gathering.projectIds.length === 0)
+  }
+
   async function send(): Promise<Outcome> {
     const result = await (cancelled ? resendCancellation : resend)(row.invitationId)
     if (result.status === 404) void loadOverviewAgain()
     if (result.status !== 204) return messageOfAnswerBelow({ read: () => getGathering(gathering.id), gone: 'error-gathering-gone' }, result, { gone: 'error-invitation-gone' })
     mails.remember({ invitationId: row.invitationId })
     await showQueuedMail(queryClient, gathering.id, (shown) =>
-      shown.invitationId === row.invitationId ? { ...shown, mail: 'waiting', linkActive: shown.linkActive || !cancelled } : shown,
+      shown.invitationId === row.invitationId ? { ...shown, mail: 'waiting', linkActive: shown.linkActive || !cancelled, remindable: awaitsReminder(shown) } : shown,
     )
     await resultRendered()
     mails.remember({ invitationId: row.invitationId, notice: cancelled ? 'invitation-cancellation-resent' : 'invitation-resent' })

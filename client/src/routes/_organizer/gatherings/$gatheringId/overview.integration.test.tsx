@@ -703,6 +703,24 @@ describe('rows of the overview', () => {
     expect(within(paul).queryByRole('button')).toBeNull()
   })
 
+  it.each([
+    ['a pending member', weekend, {}, 'Remind one member'],
+    ['an inactive member outside of a project', weekend, { active: false }, 'Remind one member'],
+    ['an inactive member in a project', { ...weekend, projectIds: [7], projects: [{ id: 7, name: 'Oratorio' }] }, { active: false }, undefined],
+    ['a member with an answer', weekend, { status: 'accepted' as const }, undefined],
+  ])('counts for the reminder only who gets it after a resend renewed the revoked link of %s and the overview does not load', async (_, gathering, change, button) => {
+    recordInvitationRequests(204)
+    const revoked: OverviewRow = { ...base, invitationId: 6, firstName: 'Paul', lastName: 'Roth', status: 'pending', linkActive: false, remindable: false, ...change }
+    const { queryClient } = organizerPage(gathering, overviewOf([revoked]))
+    const paul = await rowOf('Paul Roth')
+    expect(screen.queryByRole('button', { name: /^Remind/ })).toBeNull()
+    server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.error()))
+    await confirmQuestion(...invitationTo('Paul Roth'))
+    await waitFor(() => expect(queryClient.getQueryState(getOverviewQueryKey(5))?.status).toBe('error'))
+    await waitFor(() => expect(within(paul).queryByText('link revoked')).toBeNull())
+    expect(screen.queryAllByRole('button', { name: /^Remind/ }).map(labelOf)).toEqual(button ? [button] : [])
+  })
+
   it('keeps a failed mail when the gathering ended before the cancellation and the overview does not load', async () => {
     const { queryClient } = organizerPage()
     await rowOf('Sophie Graf')
