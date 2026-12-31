@@ -2301,6 +2301,18 @@ describe('section "Shortlisted" of a project', () => {
     expect(deutsch('shortlist-not-invited')).toBe('Noch nicht eingeladen')
   })
 
+  it('marks a member who is taken off every gathering, after "Inactive" if both hold', async () => {
+    signedIn()
+    const members = shortlisted(3).map((member, index) => Object.assign(member, { takenOffEverywhere: index > 0, active: index < 2 }))
+    server.use(getListShortlistMockHandler(members))
+    renderApp('/projects/7')
+    const section = await shortlistSection(3)
+    const entries = await within(section).findAllByRole('listitem')
+    expect(entries.map((item) => item.textContent)).toEqual(['Noted0 Member00', 'Noted1 Member01 taken off every gathering', 'Noted2 Member02 Inactive, taken off every gathering'])
+    expect(within(section).getByText('taken off every gathering').className).toContain('text-muted-foreground')
+    expect(deutsch('shortlist-taken-off')).toBe('von allen Treffen genommen')
+  })
+
   it('says that nobody is shortlisted without a box', async () => {
     signedIn()
     renderApp('/projects/7')

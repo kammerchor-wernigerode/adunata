@@ -965,6 +965,7 @@ shortlist-heading = Shortlisted
 shortlist-page-title = Shortlist members
 shortlist-subtitle = for the project { $name }
 shortlist-not-invited = Not invited yet
+shortlist-taken-off = taken off every gathering
 shortlist-empty = Nobody shortlisted.
 shortlist-group-trigger = { $name }, { $count } shortlisted
 shortlist-no-section-trigger = No section, { $count } shortlisted

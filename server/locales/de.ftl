@@ -1051,6 +1051,7 @@ shortlist-heading = Vorgemerkt
 shortlist-page-title = Mitglieder vormerken
 shortlist-subtitle = für das Projekt { $name }
 shortlist-not-invited = Noch nicht eingeladen
+shortlist-taken-off = von allen Treffen genommen
 shortlist-empty = Niemand vorgemerkt.
 shortlist-group-trigger = { $name }, { $count } vorgemerkt
 shortlist-no-section-trigger = Ohne Register, { $count } vorgemerkt
