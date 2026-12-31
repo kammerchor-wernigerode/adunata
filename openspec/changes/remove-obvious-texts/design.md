@@ -53,6 +53,6 @@ No section of `docs/arc42/` changes, because none names these texts. No decision
 
 ## Risks / Trade-offs
 
-- [The accessible name of a checkbox for a mark and its visible label are two texts that can drift apart.] → Both keys stand next to each other in the catalogs, and the tests compare the start of the name with the visible label in both languages.
+- [The accessible name of a checkbox for a mark and its visible label are two texts that can drift apart.] → Both keys stand next to each other in the catalogs, and one test holds each name beside its visible label in both languages. It fails when either text changes, and whoever adapts it sees both.
 - [Tests find these two checkboxes by their description.] → They find them by their accessible names instead.
 - [The skeleton of the staffing block keeps the height of the old line and the page moves once it has loaded.] → The line goes from the skeleton too.

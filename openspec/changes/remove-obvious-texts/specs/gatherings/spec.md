@@ -78,5 +78,5 @@ The form of a gathering SHALL show the checkbox "Not fixed yet", in German "Steh
 ## REMOVED Requirements
 
 ### Requirement: Hints of the checkboxes for the marks
-**Reason**: The hints state what the checkboxes already say through their name and their place.
-**Migration**: None. The checkboxes keep their names, places and behavior, as "Checkboxes for the marks in the form" describes.
+**Reason**: On screen, the hints state what the checkboxes already say through their visible label and their place. For people who use a screen reader or voice control, accessible names that differ tell the checkboxes apart instead.
+**Migration**: None. The checkboxes keep their visible labels, places and behavior. Their accessible names change, as "Checkboxes for the marks in the form" describes.

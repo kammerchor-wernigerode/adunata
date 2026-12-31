@@ -34,5 +34,5 @@ None.
 ## Impact
 
 - Components below `client/src/routes/` and `client/src/participation/ResponseForm.tsx`, with the tests that quote the texts.
-- `server/locales/en.ftl` and `server/locales/de.ftl` lose the texts that nothing uses any more, and one text changes.
+- `server/locales/en.ftl` and `server/locales/de.ftl` lose the texts that nothing uses any more, and one text changes. Each gains two texts, the accessible names of the checkboxes "Not fixed yet".
 - No change to the API, the database or a dependency.
