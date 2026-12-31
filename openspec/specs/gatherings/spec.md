@@ -2257,7 +2257,7 @@ Without any gathering and any project the gathering list SHALL show, in place of
 - **THEN** the gathering list shows the notice of the deletion with the focus on it and the card below it
 
 ### Requirement: Question before cancelling while the number of mails is unknown
-Until the overview that the question before a cancellation requests has arrived, and for as long as the question is open when that request fails or its answer holds no number, its description SHALL read "Everyone who has a mail about it is informed by mail.", in German "Alle, die eine Mail dazu haben, werden per Mail informiert.". A number that the page loaded before SHALL not change that. An answer that arrives after the organizer has pressed the confirming button SHALL not change the description.
+Until the overview that the question before a cancellation requests has arrived, and for as long as the question is open when that request fails or its answer holds no number, its description SHALL read "Everyone who has a mail about it is informed by mail.", in German "Alle, die eine Mail dazu haben, werden per Mail informiert.". A number that the page loaded before SHALL not change that. An answer that arrives after the confirming press SHALL not change the description.
 
 #### Scenario: Question before the overview has loaded
 - **WHEN** an organizer chooses "Cancel gathering" on the overview of the gathering "Probe" before the overview has loaded
@@ -2708,19 +2708,22 @@ An upgrade SHALL leave both marks of every stored gathering unset and SHALL queu
 - **THEN** both marks are not set and the save raises no question about a mail
 
 ### Requirement: Checkboxes for the marks in the form
-The form of a gathering SHALL show the checkbox "Not fixed yet", in German "Stehen noch nicht fest", directly below the field of the places, and the checkbox "Not fixed yet", in German "Steht noch nicht fest", below start and end and above the day strip. Neither SHALL carry a hint or an accessible description. The accessible name of the first SHALL be "Not fixed yet: places", in German "Stehen noch nicht fest: Orte", and that of the second "Not fixed yet: start and end", in German "Steht noch nicht fest: Beginn und Ende".
+The form of a gathering SHALL show the checkbox "Not fixed yet", in German "Stehen noch nicht fest", directly below the field of the places, and the checkbox "Not fixed yet", in German "Steht noch nicht fest", below start and end and above the day strip. Neither SHALL carry a hint or an accessible description.
 
 #### Scenario: New gathering
 - **WHEN** an organizer opens the form for a new gathering
 - **THEN** both checkboxes have no tick, no `aria-describedby` and no text below them that explains them
 
-#### Scenario: Names that differ
-- **WHEN** a person who uses a screen reader lists the checkboxes of the form
-- **THEN** the list holds "Not fixed yet: places" and "Not fixed yet: start and end", in German "Stehen noch nicht fest: Orte" and "Steht noch nicht fest: Beginn und Ende", while the visible labels hold no place, start or end
-
 #### Scenario: Stored marks
 - **WHEN** an organizer opens the form of a gathering whose days are marked and whose places are not
 - **THEN** only the checkbox below start and end has a tick
+
+### Requirement: Accessible names of the checkboxes for the marks
+The accessible name of the checkbox below the field of the places SHALL be "Not fixed yet: places", in German "Stehen noch nicht fest: Orte", and that of the checkbox below start and end "Not fixed yet: start and end", in German "Steht noch nicht fest: Beginn und Ende".
+
+#### Scenario: Names that differ
+- **WHEN** a person who uses a screen reader lists the checkboxes of the form
+- **THEN** the list holds "Not fixed yet: places" and "Not fixed yet: start and end", in German "Stehen noch nicht fest: Orte" and "Steht noch nicht fest: Beginn und Ende", while the visible labels hold no place, start or end
 
 ### Requirement: Checkbox of the places without a place
 The checkbox of the places SHALL be disabled and show no tick while the field of the places holds neither an entry nor typed text. A tick set before SHALL come back when the field holds a place again before the gathering is saved or the form is left.

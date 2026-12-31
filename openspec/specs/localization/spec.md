@@ -224,7 +224,7 @@ In the German subject of a mail the name of a gathering or a project SHALL stand
 - **THEN** the subject reads "Your gatherings in Weihnachtsoratorium: 2 open", in German "Erinnerung: Weihnachtsoratorium, 2 Treffen offen"
 
 ### Requirement: Switch to a language whose texts do not load
-When the texts of a chosen language fail to load, the page SHALL stay in the language it had with its state and every input, and the choice SHALL jump back to that language. "The server did not answer. Try again in a moment.", in German "Der Server hat nicht geantwortet. Versuch es in einem Moment noch einmal.", SHALL stand next to the choice in a region with `role="alert"`, in the organizer area above the button of the account menu. The next choice SHALL remove it and SHALL ask for the texts again.
+When the texts of a chosen language fail to load, the page SHALL stay in the language it had with its state and every input, and the choice SHALL jump back to that language. "The server did not answer. Try again in a moment.", in German "Der Server hat nicht geantwortet. Versuch es in einem Moment noch einmal.", SHALL stand next to the choice in a region with `role="alert"`, in the organizer area above the button of the account menu. The next choice SHALL remove it and ask for the texts again.
 
 #### Scenario: Texts fail on the sign-in page
 - **WHEN** a person in the English client chooses Deutsch and every request for the German texts fails

@@ -440,7 +440,7 @@ The question about a shorter retention period SHALL have the title "Delete data 
 - **THEN** a dialog with the role `alertdialog` shows this title, this description and the buttons "Back" and "Save"
 
 ### Requirement: Question about the responses
-When the period of the responses gets shorter, alone or with the one of the comments, the description SHALL read "Invitations, responses and comments of past gatherings are then deleted earlier, and also shortlists, line-ups, links and mails of past projects. Deleted data does not come back.", in German "Einladungen, Rückmeldungen und Kommentare vergangener Treffen werden dann früher gelöscht, ebenso Vorgemerkte, Listen der Mitwirkenden, Links und Mails vergangener Projekte. Gelöschte Daten kommen nicht zurück."
+When the period of the responses shrinks, alone or with the other, the description SHALL read "Invitations, responses and comments of past gatherings are then deleted earlier, and also shortlists, line-ups, links and mails of past projects. Deleted data does not come back.", in German "Einladungen, Rückmeldungen und Kommentare vergangener Treffen werden dann früher gelöscht, ebenso Vorgemerkte, Listen der Mitwirkenden, Links und Mails vergangener Projekte. Gelöschte Daten kommen nicht zurück."
 
 #### Scenario: Data of projects
 - **WHEN** an organizer shortens both periods and presses "Save"

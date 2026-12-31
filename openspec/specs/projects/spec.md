@@ -1809,10 +1809,17 @@ The attachment SHALL be named `gathering.ics` as for every mail with a calendar 
 - **THEN** the calendar file is attached as `gathering.ics`
 
 ### Requirement: Sentence about the calendar file in the mail of a project
-The sentence about the calendar file SHALL be one catalog text with a selector on the number of named gatherings: with one gathering it SHALL read as `invitation-mail-calendar`, with several "The attached file adds the gatherings to your calendar. That does not answer the invitation yet.", in German "Die angehängte Datei trägt die Treffen in deinen Kalender ein. Damit hast du noch nicht geantwortet." The mail about a single gathering SHALL keep `invitation-mail-calendar`. A mail "Notify line-up" that names only begun gatherings SHALL hold the sentence of "Preheader and calendar sentence of the mail "Notify line-up" that names only begun gatherings" instead.
+The sentence about the calendar file SHALL be one catalog text with a selector on the number of named gatherings: with one gathering it SHALL read as `invitation-mail-calendar`, with several "The attached file adds the gatherings to your calendar. That does not answer the invitation yet.", in German "Die angehängte Datei trägt die Treffen in deinen Kalender ein. Damit hast du noch nicht geantwortet."
 
 #### Scenario: Sentence with one gathering
 - **WHEN** Adunata sends the mail of a project with one named gathering in English
+- **THEN** the sentence about the calendar file reads "The attached file adds the gathering to your calendar. That does not answer the invitation yet."
+
+### Requirement: Mails with another sentence about the calendar file
+The mail about a single gathering SHALL keep `invitation-mail-calendar`. A mail "Notify line-up" that names only begun gatherings SHALL hold the sentence of "Preheader and calendar sentence of the mail "Notify line-up" that names only begun gatherings" instead of the one in "Sentence about the calendar file in the mail of a project".
+
+#### Scenario: Invitation to a single gathering
+- **WHEN** Adunata sends the invitation to a gathering that takes responses and lies in no project in English
 - **THEN** the sentence about the calendar file reads "The attached file adds the gathering to your calendar. That does not answer the invitation yet."
 
 ### Requirement: A mail of the project notifies
@@ -2713,15 +2720,18 @@ A recipient SHALL count whether or not the invitation at an open gathering is no
 - **THEN** the button reads "Remind line-up (2)", the dialog names Ben and Clara, the outbox holds two new mails, to Ben and Clara, and the notice reads "2 reminders sent."
 
 ### Requirement: Route that reminds the line-up of a project
-`POST /api/projects/{id}/reminders` with the body `{}` SHALL queue one mail for every recipient of the reminder of the project in one transaction and answer 201 with `{"count": n}`, the number of queued mails. The mail SHALL be the reminder of the project, or the mail "Notify line-up" where "Reminder of a project while an earlier mail has not arrived" puts it in place of the reminder. The body MAY hold `memberIds`, and then the route SHALL remind only the recipients among those members. With nobody to remind it SHALL queue nothing and answer 201 with `{"count": 0}`. It SHALL answer 401 without an organizer session and 404 for an unknown project.
-
-#### Scenario: Nobody to remind
-- **WHEN** an organizer sends `POST /api/projects/{id}/reminders` with `{}` for a project whose line-up has answered every gathering that takes responses
-- **THEN** Adunata answers with status 201 and `{"count":0}` and the outbox of mails holds no new mail
+`POST /api/projects/{id}/reminders` with the body `{}` SHALL queue one mail for every recipient of the reminder of the project in one transaction and answer 201 with `{"count": n}`, the number of queued mails. The mail SHALL be the reminder of the project, or the mail "Notify line-up" where "Reminder of a project while an earlier mail has not arrived" puts it in place of the reminder. The body MAY hold `memberIds`, and then the route SHALL remind only the recipients among those members.
 
 #### Scenario: One member
 - **WHEN** an organizer sends `POST /api/projects/{id}/reminders` with `{"memberIds":[<Ben>]}` and both Ben and Clara are recipients
 - **THEN** Adunata answers with status 201 and `{"count":1}` and the outbox holds one new mail, to Ben
+
+### Requirement: Reminder route with nobody to remind or without access
+With nobody to remind `POST /api/projects/{id}/reminders` SHALL queue nothing and answer 201 with `{"count": 0}`. It SHALL answer 401 without an organizer session and 404 for an unknown project.
+
+#### Scenario: Nobody to remind
+- **WHEN** an organizer sends `POST /api/projects/{id}/reminders` with `{}` for a project whose line-up has answered every gathering that takes responses
+- **THEN** Adunata answers with status 201 and `{"count":0}` and the outbox of mails holds no new mail
 
 #### Scenario: Without a session
 - **WHEN** the request comes without a valid organizer session
@@ -2746,11 +2756,14 @@ The reminder SHALL never make a member asked. It SHALL be no mail of the project
 - **THEN** Ben has a working link to the project, stays in the line-up and is not listed in the section "Asked"
 
 ### Requirement: Gatherings the reminder of a project names
-The reminder SHALL name the open gatherings of its member and no other gathering, ordered by first day. "Reminder of a project while an earlier mail has not arrived" says when the member gets another mail in its place. Its calendar file SHALL hold one `VEVENT` per named gathering, as "Calendar file of the mail of a project" and "Time zones in the calendar file of the mail of a project" describe. After the reminder is queued each invitation of the member at a named gathering SHALL be notified, as a mail of the project notifies, so "not notified yet" disappears there.
+The reminder SHALL name the open gatherings of its member and no other gathering, ordered by first day. "Reminder of a project while an earlier mail has not arrived" says when the member gets another mail in its place. Its calendar file SHALL hold one `VEVENT` per named gathering, as "Calendar file of the mail of a project" and "Time zones in the calendar file of the mail of a project" describe.
 
 #### Scenario: Only open gatherings
 - **WHEN** Ben stands at "Probe", without a response, at "Konzert", with the response Yes, and at "Stimmprobe", without a response but cancelled, and an organizer reminds the line-up
 - **THEN** Ben's reminder names only "Probe" and its calendar file holds one `VEVENT` with the `UID` of "Probe"
+
+### Requirement: Invitations notified by the reminder of a project
+After the reminder of a project is queued each invitation of the member at a named gathering SHALL be notified, as a mail of the project notifies, so "not notified yet" disappears there.
 
 #### Scenario: Notified afterwards
 - **WHEN** Ben is notified at "Konzert", his invitation at "Probe" is not notified yet and an organizer reminds the line-up
@@ -3515,7 +3528,7 @@ The notification of a project SHALL go to each active member of its line-up who 
 - **THEN** Ben is a recipient of the notification
 
 ### Requirement: Notification or reminder of a project
-No member SHALL be a recipient of the notification and of the reminder of the same project at the same time. The button "Notify line-up", its dialog, its notice, "Send invitation" on the page of a member and the route that notifies the line-up SHALL all follow "Recipients of the notification of a project". The mail "Notify line-up" SHALL go to these recipients and to the recipients of the reminder for whom "Reminder of a project while an earlier mail has not arrived" puts it in place of the reminder.
+No member SHALL be a recipient of both the notification and the reminder of a project at the same time. The button "Notify line-up", its dialog, its notice, "Send invitation" on the page of a member and the route that notifies the line-up SHALL all follow "Recipients of the notification of a project". The mail "Notify line-up" SHALL go to these recipients and to the recipients of the reminder for whom "Reminder of a project while an earlier mail has not arrived" puts it in place of the reminder.
 
 #### Scenario: Line-up with both kinds
 - **WHEN** a project has one upcoming gathering that takes responses, 3 members of the line-up who are not notified yet and 2 notified members without a response
@@ -3567,7 +3580,7 @@ The mail "Notify line-up" SHALL be a mail of the project, so it replaces the lin
 - **THEN** Ben stands at "Generalprobe", not notified yet, is no recipient of the notification of the project and the page of "Generalprobe" offers "Notify line-up (1)"
 
 ### Requirement: Gatherings the mail "Notify line-up" names
-The mail "Notify line-up" SHALL name the gatherings that "Gatherings a mail of the project names" gives, so each gathering of the project that has neither ended nor been cancelled and where the member is not taken out, by first day. When "Reminder of a project while an earlier mail has not arrived" puts it in place of a reminder, it SHALL name only the gatherings that this requirement gives. Its calendar file SHALL hold one `VEVENT` per named gathering, as "Calendar file of the mail of a project" describes.
+The mail "Notify line-up" SHALL name the gatherings that "Gatherings a mail of the project names" gives, each gathering of the project that has neither ended nor been cancelled and where the member is not taken out, by first day. When it takes the place of a reminder, it SHALL name only the gatherings that "Reminder of a project while an earlier mail has not arrived" gives. Its calendar file SHALL hold one `VEVENT` per gathering, as "Calendar file of the mail of a project" describes.
 
 #### Scenario: Gatherings of the mail
 - **WHEN** a project has an ended, a cancelled, a begun and two upcoming gatherings, Ben is taken out at one of the upcoming ones, and an organizer notifies the line-up
@@ -3817,11 +3830,22 @@ A project SHALL have a shortlist of members, "Shortlisted", in German "Vorgemerk
 - **THEN** Mia has no invitation at the gathering and stays on the shortlist
 
 ### Requirement: Routes of the shortlist
-`GET /api/projects/{id}/shortlist` SHALL list the members on the shortlist by last name, then first name, each with `memberId`, `firstName`, `lastName`, `sectionId`, `active` and `takenOffEverywhere`. `POST /api/projects/{id}/shortlist` SHALL take the added members as `memberIds` and the removed ones as `removedMemberIds` and answer with status 204. Both SHALL need an organizer session. `takenOffEverywhere` SHALL be true when the project has a gathering that is neither cancelled nor ended and an organizer took the member off each of these by hand.
+`GET /api/projects/{id}/shortlist` SHALL list the members on the shortlist by last name, then first name, each with `memberId`, `firstName`, `lastName`, `sectionId`, `active` and `takenOffEverywhere`. `POST /api/projects/{id}/shortlist` SHALL take the added members as `memberIds` and the removed ones as `removedMemberIds` and answer with status 204. Both SHALL need an organizer session.
 
 #### Scenario: Read the shortlist
 - **WHEN** an organizer reads the shortlist of a project that holds the active Mia Zander and the inactive Ben Adler
 - **THEN** the answer lists Ben with `"active": false` and then Mia with `"active": true`
+
+#### Scenario: No organizer session
+- **WHEN** a request without a valid organizer session reads or changes the shortlist, also one that carries the secret of a personal link
+- **THEN** Adunata answers with status 401 and changes nothing
+
+#### Scenario: Unknown project
+- **WHEN** an organizer reads or changes the shortlist of a project id that no project has
+- **THEN** Adunata answers with status 404 and changes nothing
+
+### Requirement: Shortlisted member taken off every gathering
+In the answer of `GET /api/projects/{id}/shortlist` `takenOffEverywhere` SHALL be true when the project has a gathering that is neither cancelled nor ended and an organizer took the member off each of these by hand.
 
 #### Scenario: Member taken off every gathering
 - **WHEN** a project has two upcoming gatherings and a past one, and an organizer took Mia off both upcoming ones and Ben off one of them by hand
@@ -3834,14 +3858,6 @@ A project SHALL have a shortlist of members, "Shortlisted", in German "Vorgemerk
 #### Scenario: No gathering that a mail would name
 - **WHEN** an organizer reads the shortlist of a project without a gathering, and another time of a project whose only gathering, which Mia was taken off, is cancelled
 - **THEN** the answer holds `"takenOffEverywhere": false` for every member
-
-#### Scenario: No organizer session
-- **WHEN** a request without a valid organizer session reads or changes the shortlist, also one that carries the secret of a personal link
-- **THEN** Adunata answers with status 401 and changes nothing
-
-#### Scenario: Unknown project
-- **WHEN** an organizer reads or changes the shortlist of a project id that no project has
-- **THEN** Adunata answers with status 404 and changes nothing
 
 ### Requirement: Changing the shortlist
 A change of the shortlist SHALL add the members in `memberIds` and take out those in `removedMemberIds` in one step and SHALL leave every other member as it is. It SHALL do neither with a member in both lists. A member already on the shortlist SHALL stay on it once, and taking out a member who is not on it SHALL change nothing. A change SHALL send no mail.
@@ -3934,7 +3950,7 @@ Between the section "Gatherings" and the section "Line-up" the page of a project
 - **THEN** the page `/projects/<id>/shortlist` opens
 
 ### Requirement: Members in the section "Shortlisted"
-With shortlisted members the section SHALL show a box with the text "Not invited yet", in German "Noch nicht eingeladen", and below it the names in the groups, the headings and the order that "Members in the section "Line-up"" describes. A name SHALL be text and no link. An inactive member SHALL show "Inactive", in German "Inaktiv", after the name. A member with `takenOffEverywhere` SHALL show "taken off every gathering", in German "von allen Treffen genommen", muted after the name. A member with both SHALL show both, joined by a comma.
+With shortlisted members the section SHALL show a box with the text "Not invited yet", in German "Noch nicht eingeladen", and below it the names in the groups, the headings and the order that "Members in the section "Line-up"" describes. A name SHALL be text and no link.
 
 #### Scenario: Names by section
 - **WHEN** the shortlist holds 2 members of "Soprano", 1 of "Alto" and 1 without a section
@@ -3943,6 +3959,9 @@ With shortlisted members the section SHALL show a box with the text "Not invited
 #### Scenario: Ensemble without sections
 - **WHEN** the ensemble has no section and the shortlist holds 5 members
 - **THEN** the box shows the 5 names as one list without `h3`
+
+### Requirement: Notes after a name in the section "Shortlisted"
+In the section "Shortlisted" an inactive member SHALL show "Inactive", in German "Inaktiv", after the name. A member with `takenOffEverywhere` SHALL show "taken off every gathering", in German "von allen Treffen genommen", muted after the name. A member with both SHALL show both, joined by a comma.
 
 #### Scenario: Inactive member
 - **WHEN** the shortlist holds the inactive Ben Adler
@@ -4060,7 +4079,7 @@ The row of an active member who is asked or in the line-up SHALL have no checkbo
 - **THEN** Pia is not ticked and "Save" does not send her
 
 ### Requirement: Preselection on the page "Shortlist members"
-"Apply a preselection", in German "Vorauswahl übernehmen", SHALL offer what the choice of members for a gathering offers, without the line-up of the own project. It SHALL tick each member with a checkbox among the active members of the choice and SHALL never remove a tick. Its running load, its failed load and the failed load of the projects SHALL behave as in the step "Choice" of an invitation. While the members of a chosen preselection load, "Save" SHALL be locked too, so that no save leaves them out.
+"Apply a preselection", in German "Vorauswahl übernehmen", SHALL offer what the choice of members for a gathering offers, without the line-up of the own project. It SHALL tick each member with a checkbox among the active members of the choice and never remove a tick. Its running load, its failed load and the failed load of the projects SHALL behave as in the step "Choice" of an invitation. While the members of a chosen preselection load, "Save" SHALL be locked too, so no save leaves them out.
 
 #### Scenario: Line-up of another project
 - **WHEN** an organizer applies the line-up of Passion, which holds Anton, who is shortlisted, Pia, who is not, and Hugo, who is asked for this project

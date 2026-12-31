@@ -491,27 +491,15 @@ Next to the download link the page SHALL show, without hover or click, the notic
 - **THEN** the page shows "The file holds personal data. It is not deleted automatically, so delete it once you no longer need it." next to the download link without hover or click
 
 ### Requirement: Decline after the deadline
-Once the deadline for responses has passed and the first day has not begun, the personal link SHALL report the state `deadlinePassed`. The page SHALL show the heading "The deadline has passed", in German "Die Frist ist abgelaufen", the last day to answer, the stored response in a paragraph of its own, the attendees and a button "I decline", in German "Ich sage ab", with no choice made. The paragraph with the last day to answer SHALL hold no further sentence. The button SHALL reveal the optional comment and "Save decline", in German "Absage speichern".
+Once the deadline for responses has passed and the first day has not begun, the personal link SHALL report the state `deadlinePassed`. The page SHALL show the heading "The deadline has passed", in German "Die Frist ist abgelaufen", the last day to answer, the stored response in a paragraph of its own, the attendees and a button "I decline", in German "Ich sage ab", with no choice made. The paragraph with the last day to answer SHALL hold no further sentence.
 
 #### Scenario: Open the link after the deadline
 - **WHEN** today is 8 March 2027 and a member who accepted opens the link of a gathering with the first day 14 March 2027 and a deadline of 7 days
 - **THEN** the page shows the heading "The deadline has passed", in German "Die Frist ist abgelaufen", "Responses were possible until the end of Mar 7, 2027.", in German "Antworten waren bis einschließlich 07.03.2027 möglich.", as the whole paragraph, the acceptance in a paragraph of its own, the attendees and the button "I decline", in German "Ich sage ab", and no choice group
 
-#### Scenario: Late decline
-- **WHEN** the deadline has passed, the gathering has not begun and a member presses "I decline", in German "Ich sage ab", enters the comment "Krank" and presses "Save decline", in German "Absage speichern"
-- **THEN** Adunata stores the status declined with the comment and the change by the member
-
-#### Scenario: Confirmation of a late decline
-- **WHEN** a member saves a decline after the deadline
-- **THEN** the form gives way to a success alert with the heading "Response saved", in German "Antwort gespeichert", and a list of the saved values, without the sentence on how long the response can change and without the button "Change response", in German "Antwort ändern"
-
 #### Scenario: Already declined
 - **WHEN** the deadline has passed and a member who declined opens the link
 - **THEN** the page shows the heading, the last day to answer and "Your response: No", in German "Deine Antwort: Nein", and offers no button
-
-#### Scenario: Decline without an earlier answer
-- **WHEN** the deadline has passed and a member who never answered declines
-- **THEN** Adunata stores the status declined
 
 #### Scenario: Accept after the deadline
 - **WHEN** the deadline has passed and a request `PUT /api/invitation/response` through the personal link sends the status accepted or tentative
@@ -528,6 +516,21 @@ Once the deadline for responses has passed and the first day has not begun, the 
 #### Scenario: Organizer after the deadline
 - **WHEN** the deadline has passed and an organizer records an acceptance on a member's behalf
 - **THEN** Adunata stores the acceptance
+
+### Requirement: Saving a decline after the deadline
+Once the deadline for responses has passed and the first day has not begun, the button "I decline", in German "Ich sage ab", SHALL reveal the optional comment and "Save decline", in German "Absage speichern".
+
+#### Scenario: Late decline
+- **WHEN** the deadline has passed, the gathering has not begun and a member presses "I decline", in German "Ich sage ab", enters the comment "Krank" and presses "Save decline", in German "Absage speichern"
+- **THEN** Adunata stores the status declined with the comment and the change by the member
+
+#### Scenario: Confirmation of a late decline
+- **WHEN** a member saves a decline after the deadline
+- **THEN** the form gives way to a success alert with the heading "Response saved", in German "Antwort gespeichert", and a list of the saved values, without the sentence on how long the response can change and without the button "Change response", in German "Antwort ändern"
+
+#### Scenario: Decline without an earlier answer
+- **WHEN** the deadline has passed and a member who never answered declines
+- **THEN** Adunata stores the status declined
 
 ### Requirement: Last day to answer on the response page
 While the link is open and the gathering has a deadline, the response page SHALL name the last day to answer in the member's language. The page SHALL take the date from the field `lastDayToAnswer` of the gathering on the page, which is null without a deadline.
@@ -2682,7 +2685,7 @@ A skeleton or a failure in place of the overview SHALL not reset its search, its
 - **THEN** the search field reads "Becker" and "Accepted" is on
 
 ### Requirement: Closed gathering without invitations
-The responses of a cancelled or ended gathering without invitations, or whose invited members are all taken out, SHALL consist of the one muted sentence "Nobody is at this gathering.", in German "Niemand ist an diesem Treffen.", without summary, staffing, search, filters, sorting, count, button that resets and link to download. Once that is known, the section "Invitations" or "At this gathering" SHALL be left out, unless it shows a message after an action or the question before a cancellation is still open.
+The responses of a cancelled or ended gathering without invitations, or with all invited members taken out, SHALL be the one muted sentence "Nobody is at this gathering.", in German "Niemand ist an diesem Treffen.", without summary, staffing, search, filters, sorting, count, button that resets and link to download. Once that is known, the section "Invitations" or "At this gathering" SHALL be left out, unless it shows a message after an action or the question before a cancellation is open.
 
 #### Scenario: Cancelled without invitations
 - **WHEN** an organizer opens the overview of a cancelled gathering without invitations while the ensemble has sections

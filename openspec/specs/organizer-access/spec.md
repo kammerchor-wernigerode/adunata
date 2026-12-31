@@ -59,7 +59,7 @@ An organizer SHALL sign in by entering a mail address and opening the link that 
 - **THEN** Adunata starts no session and offers "Request a new link", in German "Neuen Link anfordern", which shows the request with its heading "Sign in", in German "Anmelden", in keyboard focus
 
 ### Requirement: Sign-in mail
-The sign-in mail SHALL be written in the language of the organizer. Its HTML part SHALL show the heading "Your sign-in link", in German "Dein Anmeldelink", the greeting, the sentence that the link works once within one hour followed by the sentence of the sent state to open it on the device the organizer wants to work on, the button "Sign in now", in German "Jetzt anmelden", with the sign-in link and the sentence to ignore the mail when no sign-in was requested. It SHALL show no place and no day strip.
+The sign-in mail SHALL use the language of the organizer. Its HTML part SHALL show the heading "Your sign-in link", in German "Dein Anmeldelink", the greeting, the sentence that the link works once within one hour followed by the sentence of the sent state to open it on the device the organizer wants to work on, the button "Sign in now", in German "Jetzt anmelden", with the sign-in link and the sentence to ignore the mail when no sign-in was requested. It SHALL show no place and no day strip.
 
 #### Scenario: Content of the sign-in mail
 - **WHEN** an organizer whose language is German requests a sign-in link and the operator set no name of the ensemble

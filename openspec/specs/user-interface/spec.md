@@ -979,7 +979,7 @@ The title of the question SHALL be a question that names the person or the thing
 - **THEN** the dialog shows its title and its two buttons and has no description
 
 ### Requirement: Text of an open question
-The title and the description of an open question SHALL keep the text they opened with, also when the data of the page loads again, changes or is gone, so the organizer confirms what they read. Only the question before cancelling a gathering SHALL change its description once after it opened, as "Number of mails in the question before cancelling a gathering" of `gatherings` describes. A page that replaces its whole content with "Page that does not load", or opens another page, because its data answers with an error, closes the question with it.
+An open question SHALL keep the title and the description it opened with, also when the data of the page loads again, changes or is gone, so the organizer confirms what they read. Only the question before cancelling a gathering SHALL change its description once, as "Number of mails in the question before cancelling a gathering" of `gatherings` describes. A page that gives way to "Page that does not load" or to another page, because its data answers with an error, closes the question with it.
 
 #### Scenario: Data changes behind the question
 - **WHEN** an organizer presses "Delete gathering" on a gathering whose sentence of consequence reads "12 members get the cancellation mail. All responses are lost." and the overview then loads again with 11 such members
@@ -2953,7 +2953,7 @@ An area is a part of a page that has a heading and may fail on its own. It SHALL
 - **THEN** the page stays usable and the section "This gathering", in German "Dieses Treffen", shows the failure with "Try again", which loads only the line-up
 
 ### Requirement: Failure of an area
-A failed area SHALL show in its place the text "The server did not answer. Try again in a moment.", in German "Der Server hat nicht geantwortet. Versuch es in einem Moment noch einmal.", with "Try again", in German "Erneut versuchen", which loads only this area. Data that another area needs too SHALL load for both. The failure SHALL stay while the retry runs, and no skeleton SHALL come back. The focus after the retry follows "Focus after a successful retry of a part" and "Focus after a retry that fails again".
+A failed area SHALL show in its place "The server did not answer. Try again in a moment.", in German "Der Server hat nicht geantwortet. Versuch es in einem Moment noch einmal.", with "Try again", in German "Erneut versuchen", which loads only this area. Data that another area needs too SHALL load for both. The failure SHALL stay while the retry runs, without a skeleton. The focus after the retry follows "Focus after a successful retry of a part" and "Focus after a retry that fails again".
 
 #### Scenario: Retry runs
 - **WHEN** an organizer presses "Try again" in a failed area and the request has no answer after 1 second
@@ -3396,7 +3396,7 @@ A failed area SHALL keep its heading, its links and its buttons that do not need
 - **THEN** the section "Line-up" shows "Set line-up" and the failure with "Try again", and the section "Asked" shows the asked members
 
 ### Requirement: Failures without a message
-Only data without which a page is still complete SHALL fail without a message. These are the links of the footer, the name of the ensemble, the preview below the field "Projects" of the form of a gathering, the number of invitations in the notice after a save of a gathering, the number of mails in the question before cancelling a gathering, the list of gatherings behind the links to the previous and the next gathering and behind the suggestions of the form of a gathering, and the time zone of the instance where a page only shows times.
+Only data that a complete page can lack SHALL fail without a message. These are the links of the footer, the name of the ensemble, the preview below the field "Projects" and the suggestions in the form of a gathering, the number of invitations in the notice after a save of a gathering, the number of mails in the question before cancelling a gathering, the list of gatherings behind the links to the previous and the next gathering, and the time zone of the instance where a page only shows times.
 
 #### Scenario: Preview fails
 - **WHEN** an organizer ticks a project in the form of a gathering and the line-up of that project fails to load
