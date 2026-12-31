@@ -233,14 +233,7 @@ pub async fn ask<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     let standings = store.standings_at(connection, &open_ids).await?;
     let mut letters = Vec::new();
     for member in candidates {
-        let taken_off = |planned: &&PlannedGathering| {
-            own_standing(&standings, planned.id(), member.id).is_some_and(Standing::is_taken_off)
-        };
-        let gatherings: Vec<PlannedGathering> = open
-            .iter()
-            .filter(|planned| !taken_off(planned))
-            .cloned()
-            .collect();
+        let gatherings = gatherings_named_to(member.id, &open, &standings);
         if gatherings.is_empty() {
             continue;
         }
@@ -268,6 +261,20 @@ pub async fn ask<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     )
     .await
     .map(Ok)
+}
+
+fn gatherings_named_to(
+    member: MemberId,
+    open: &[PlannedGathering],
+    standings: &[Standing],
+) -> Vec<PlannedGathering> {
+    let taken_off = |planned: &&PlannedGathering| {
+        own_standing(standings, planned.id(), member).is_some_and(Standing::is_taken_off)
+    };
+    open.iter()
+        .filter(|planned| !taken_off(planned))
+        .cloned()
+        .collect()
 }
 
 pub async fn notify_line_up<T, S, P, I>(
