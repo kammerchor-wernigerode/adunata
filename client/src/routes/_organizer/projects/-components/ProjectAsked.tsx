@@ -23,7 +23,7 @@ type ProjectAskedProps = {
   onFailed: () => void
 }
 
-/** The section "Asked" of the page of a project: the asked members behind a trigger with their count. Folded until the line-up has loaded empty, then open until the organizer folds it, and a choice by hand wins. Open, it says that asked members receive no reminder, offers "Invite again" while an asked member is active and a gathering of the project takes responses and lists the asked members with their declines, an inactive state and a failed mail. Renders nothing without an asked member, the heading with an error and a retry when the asked members cannot load. When the asked members cannot load while the line-up or the sections have no data, because they still load or the section "Line-up" shows their error, renders nothing. */
+/** The section "Asked" of the page of a project: the asked members behind a trigger with their count. Folded until the line-up has loaded empty, then open until the organizer folds it, and a choice by hand wins. Open, it says that asked members receive no reminder, offers "Invite again" while an asked member is active and a gathering of the project takes responses and lists the asked members with their declines, an inactive state and a failed mail. Without an asked member the section is gone, while an open dialog stays. Renders the heading with an error and a retry when the asked members cannot load. When the asked members cannot load while the line-up or the sections have no data, because they still load or the section "Line-up" shows their error, renders nothing. */
 export function ProjectAsked({ project, warnedAbove, onSent, onFailed }: ProjectAskedProps) {
   const projectId = project.id
   const failedToLoad = useFailedToLoad()
