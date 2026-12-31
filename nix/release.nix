@@ -16,17 +16,23 @@ let
     ;
   inherit (pkgs.stdenv.hostPlatform) system;
 
-  release = pkgs.runCommand "adunata-release-${system}" { nativeBuildInputs = [ tools.patchelf ]; } ''
-    mkdir $out
-    cp ${server}/bin/adunata $out/adunata
-    chmod u+w $out/adunata
-    patchelf --set-interpreter /${pkgs.stdenv.hostPlatform.libDir}/${builtins.baseNameOf pkgs.stdenv.cc.bintools.dynamicLinker} --remove-rpath $out/adunata
-    cp ${../deploy/systemd/adunata.service} $out/adunata.service
-    cp ${../deploy/systemd/adunata.env.example} $out/adunata.env.example
-    cp ${../LICENSE} $out/LICENSE
-    cp ${clientWithNotices}/licenses.txt ${clientWithNotices}/licenses-rust.html $out/
-    cp ${archiveSbom} $out/sbom.cdx.json
-  '';
+  release =
+    pkgs.runCommand "adunata-release-${system}"
+      {
+        meta.description = "Files of the release archive, with a binary that runs on every supported distribution";
+        nativeBuildInputs = [ tools.patchelf ];
+      }
+      ''
+        mkdir $out
+        cp ${server}/bin/adunata $out/adunata
+        chmod u+w $out/adunata
+        patchelf --set-interpreter /${pkgs.stdenv.hostPlatform.libDir}/${builtins.baseNameOf pkgs.stdenv.cc.bintools.dynamicLinker} --remove-rpath $out/adunata
+        cp ${../deploy/systemd/adunata.service} $out/adunata.service
+        cp ${../deploy/systemd/adunata.env.example} $out/adunata.env.example
+        cp ${../LICENSE} $out/LICENSE
+        cp ${clientWithNotices}/licenses.txt ${clientWithNotices}/licenses-rust.html $out/
+        cp ${archiveSbom} $out/sbom.cdx.json
+      '';
 
   imageRoots = [
     server
@@ -36,19 +42,26 @@ in
 {
   inherit release;
 
-  releaseArchive = pkgs.runCommand "adunata-release-archive-${system}" { } ''
-    mkdir $out
-    archive=$out/adunata-${system}.tar.gz
-    (cd ${release} && export LC_ALL=C && tar --create --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 --format=gnu -- *) | gzip --no-name --best > $archive
-    cp ${archiveSbom} $out/adunata-${system}.cdx.json
-    cd $out
-    for file in adunata-${system}.tar.gz adunata-${system}.cdx.json; do
-      sha256sum $file > $file.sha256
-    done
-  '';
+  releaseArchive =
+    pkgs.runCommand "adunata-release-archive-${system}"
+      { meta.description = "Release archive with its SBOM and checksums"; }
+      ''
+        mkdir $out
+        archive=$out/adunata-${system}.tar.gz
+        (cd ${release} && export LC_ALL=C && tar --create --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 --format=gnu -- *) | gzip --no-name --best > $archive
+        cp ${archiveSbom} $out/adunata-${system}.cdx.json
+        cd $out
+        for file in adunata-${system}.tar.gz adunata-${system}.cdx.json; do
+          sha256sum $file > $file.sha256
+        done
+      '';
 
   releaseLinkage =
-    pkgs.runCommand "check-release-linkage" { nativeBuildInputs = [ tools.binutils ]; }
+    pkgs.runCommand "check-release-linkage"
+      {
+        meta.description = "Whether the release binary needs only glibc and libgcc_s in versions that every supported distribution ships";
+        nativeBuildInputs = [ tools.binutils ];
+      }
       ''
         binary=${release}/adunata
         readelf --dynamic $binary > dynamic
@@ -79,6 +92,7 @@ in
   imageClosure =
     pkgs.runCommand "check-image-closure"
       {
+        meta.description = "Whether the image contains exactly the packages from nixpkgs whose notices it carries";
         closure = pkgs.closureInfo { rootPaths = imageRoots; };
         expected = lib.concatMapStrings (entry: "${entry.name}-${versionOf entry}\n") imagePackages;
       }
@@ -96,6 +110,7 @@ in
   image = pkgs.dockerTools.buildLayeredImage {
     name = "adunata";
     tag = "latest";
+    meta.description = "OCI image of the server with its license notices";
     extraCommands = ''
       mkdir share
       cp --recursive ${imageNotices}/share/licenses share/licenses

@@ -82,64 +82,86 @@ in
 {
   inherit tools;
 
-  rustToolchain = pkgs.runCommand "check-rust-toolchain" { nativeBuildInputs = [ tools.rustc ]; } ''
-    pinned=$(sed --quiet 's/^channel = "\(.*\)"$/\1/p' ${../server/rust-toolchain.toml})
-    if [ "$(rustc --version | cut --delimiter=' ' --fields=2)" != "$pinned" ]; then
-      echo "server/rust-toolchain.toml pins Rust $pinned, but nixpkgs ships $(rustc --version). Set the channel to the version of nixpkgs."
-      exit 1
-    fi
-    touch $out
-  '';
+  rustToolchain =
+    pkgs.runCommand "check-rust-toolchain"
+      {
+        meta.description = "Whether server/rust-toolchain.toml pins the Rust that builds the server";
+        nativeBuildInputs = [ tools.rustc ];
+      }
+      ''
+        pinned=$(sed --quiet 's/^channel = "\(.*\)"$/\1/p' ${../server/rust-toolchain.toml})
+        if [ "$(rustc --version | cut --delimiter=' ' --fields=2)" != "$pinned" ]; then
+          echo "server/rust-toolchain.toml pins Rust $pinned, but nixpkgs ships $(rustc --version). Set the channel to the version of nixpkgs."
+          exit 1
+        fi
+        touch $out
+      '';
 
-  editorconfigCheckerVersion = pkgs.runCommand "check-editorconfig-checker-version" { } ''
-    pinned=$(sed --quiet 's/.*EC_VERSION=v\([0-9.]*\) .*/\1/p' ${../client/package.json})
-    if [ "$pinned" != "${tools.editorconfig-checker.version}" ]; then
-      echo "pnpm run lint:editorconfig pins editorconfig-checker $pinned, but nixpkgs ships ${tools.editorconfig-checker.version}. Set EC_VERSION in client/package.json to the version of nixpkgs."
-      exit 1
-    fi
-    touch $out
-  '';
+  editorconfigCheckerVersion =
+    pkgs.runCommand "check-editorconfig-checker-version"
+      { meta.description = "Whether client/package.json pins the editorconfig-checker of the flake"; }
+      ''
+        pinned=$(sed --quiet 's/.*EC_VERSION=v\([0-9.]*\) .*/\1/p' ${../client/package.json})
+        if [ "$pinned" != "${tools.editorconfig-checker.version}" ]; then
+          echo "pnpm run lint:editorconfig pins editorconfig-checker $pinned, but nixpkgs ships ${tools.editorconfig-checker.version}. Set EC_VERSION in client/package.json to the version of nixpkgs."
+          exit 1
+        fi
+        touch $out
+      '';
 
   pnpmVersion =
     let
       pinned =
         (builtins.fromJSON (builtins.readFile ../client/package.json)).packageManager or "no version";
     in
-    pkgs.runCommand "check-pnpm-version" { } (
-      if nixpkgsShipsFixedPnpm then
-        ''
-          echo "nixpkgs ships the fixed pnpm ${pkgs.pnpm.version}. Remove nixpkgsShipsFixedPnpm with its branch in this check, fixedPnpmBinaries, fixedPnpm and pnpm from nix/toolchain.nix and use the pnpm of nixpkgs. Set packageManager in client/package.json to pnpm@${pkgs.pnpm.version}, run pnpm install --lockfile-only in client/ and write the hash that the build names to client/pnpm-deps.hash."
-          exit 1
-        ''
-      else if pinned == "pnpm@${tools.pnpm.version}" then
-        "touch $out"
-      else
-        ''
-          echo "packageManager in client/package.json pins ${pinned}, but the flake uses pnpm ${tools.pnpm.version}. Set packageManager to pnpm@${tools.pnpm.version}."
-          exit 1
-        ''
-    );
+    pkgs.runCommand "check-pnpm-version"
+      {
+        meta.description = "Whether client/package.json pins the pnpm of the flake and whether the flake still needs its own pnpm";
+      }
+      (
+        if nixpkgsShipsFixedPnpm then
+          ''
+            echo "nixpkgs ships the fixed pnpm ${pkgs.pnpm.version}. Remove nixpkgsShipsFixedPnpm with its branch in this check, fixedPnpmBinaries, fixedPnpm, the binding pnpm and the second half of the description of this check from nix/toolchain.nix and use the pnpm of nixpkgs. Set packageManager in client/package.json to pnpm@${pkgs.pnpm.version}, run pnpm install --lockfile-only in client/ and write the hash that the build names to client/pnpm-deps.hash."
+            exit 1
+          ''
+        else if pinned == "pnpm@${tools.pnpm.version}" then
+          "touch $out"
+        else
+          ''
+            echo "packageManager in client/package.json pins ${pinned}, but the flake uses pnpm ${tools.pnpm.version}. Set packageManager to pnpm@${tools.pnpm.version}."
+            exit 1
+          ''
+      );
 
-  cargoDenyVersion = pkgs.runCommand "check-cargo-deny-version" { } ''
-    pinned=$(sed --quiet 's/.*cargo-deny@\([0-9.]*\).*/\1/p' ${../CONTRIBUTING.md})
-    if [ "$pinned" != "${tools.cargo-deny.version}" ]; then
-      echo "CONTRIBUTING.md pins cargo-deny $pinned, but nixpkgs ships ${tools.cargo-deny.version}. Set the version in CONTRIBUTING.md to the version of nixpkgs."
-      exit 1
-    fi
-    touch $out
-  '';
+  cargoDenyVersion =
+    pkgs.runCommand "check-cargo-deny-version"
+      { meta.description = "Whether CONTRIBUTING.md names the cargo-deny of the flake"; }
+      ''
+        pinned=$(sed --quiet 's/.*cargo-deny@\([0-9.]*\).*/\1/p' ${../CONTRIBUTING.md})
+        if [ "$pinned" != "${tools.cargo-deny.version}" ]; then
+          echo "CONTRIBUTING.md pins cargo-deny $pinned, but nixpkgs ships ${tools.cargo-deny.version}. Set the version in CONTRIBUTING.md to the version of nixpkgs."
+          exit 1
+        fi
+        touch $out
+      '';
 
-  cargoAboutVersion = pkgs.runCommand "check-cargo-about-version" { } ''
-    pinned=$(sed --quiet 's/.*cargo-about@\([0-9.]*\).*/\1/p' ${../CONTRIBUTING.md})
-    if [ "$pinned" != "${tools.cargo-about.version}" ]; then
-      echo "CONTRIBUTING.md pins cargo-about $pinned, but nixpkgs ships ${tools.cargo-about.version}. Set the version in CONTRIBUTING.md to the version of nixpkgs."
-      exit 1
-    fi
-    touch $out
-  '';
+  cargoAboutVersion =
+    pkgs.runCommand "check-cargo-about-version"
+      { meta.description = "Whether CONTRIBUTING.md names the cargo-about of the flake"; }
+      ''
+        pinned=$(sed --quiet 's/.*cargo-about@\([0-9.]*\).*/\1/p' ${../CONTRIBUTING.md})
+        if [ "$pinned" != "${tools.cargo-about.version}" ]; then
+          echo "CONTRIBUTING.md pins cargo-about $pinned, but nixpkgs ships ${tools.cargo-about.version}. Set the version in CONTRIBUTING.md to the version of nixpkgs."
+          exit 1
+        fi
+        touch $out
+      '';
 
   rustStandardLibraryNoticesVersion =
-    pkgs.runCommand "check-rust-standard-library-notices-version" { }
+    pkgs.runCommand "check-rust-standard-library-notices-version"
+      {
+        meta.description = "Whether the notices of the Rust standard library belong to the Rust that builds the server";
+      }
       (
         if tools.rustc-prebuilt.version == tools.rustc.version then
           "touch $out"

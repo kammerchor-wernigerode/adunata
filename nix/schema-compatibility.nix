@@ -55,10 +55,19 @@ in
 {
   inherit testsOnSchema;
 
-  nextReleaseSchema = testsOnSchema { schema = nextSchema "--end-support"; };
+  nextReleaseSchema =
+    lib.addMetaAttrs
+      { description = "Integration tests of the server on its schema after every waiting migration"; }
+      (testsOnSchema {
+        schema = nextSchema "--end-support";
+      });
 
   waitingMigrations =
-    pkgs.runCommand "check-waiting-migrations" { nativeBuildInputs = [ tools.python3 ]; }
+    pkgs.runCommand "check-waiting-migrations"
+      {
+        meta.description = "Whether every migration has a valid name and a number of its own and every waiting one names a known oldest version and a release that is still to come and within reach";
+        nativeBuildInputs = [ tools.python3 ];
+      }
       ''
         cd ${source}
         python3 dev/next_schema.py
@@ -66,12 +75,15 @@ in
       '';
 }
 // lib.optionalAttrs (previousRelease != null) {
-  previousReleaseTests =
-    (builtins.getFlake "github:kammerchor-wernigerode/adunata/${previousRelease.commit}")
-    .lib.testsOnSchema
-      {
-        inherit (pkgs.stdenv.hostPlatform) system;
-        schema = nextSchema "--previous ${previousRelease.tag}";
-        skip = previousRelease.skippedTests or [ ];
-      };
+  previousReleaseTests = lib.lazyDerivation {
+    meta.description = "Integration tests of the previous minor release on the schema of this commit and the migrations that wait for the release after it";
+    derivation =
+      (builtins.getFlake "github:kammerchor-wernigerode/adunata/${previousRelease.commit}")
+      .lib.testsOnSchema
+        {
+          inherit (pkgs.stdenv.hostPlatform) system;
+          schema = nextSchema "--previous ${previousRelease.tag}";
+          skip = previousRelease.skippedTests or [ ];
+        };
+  };
 }

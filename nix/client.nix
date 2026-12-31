@@ -87,24 +87,28 @@ in
 
   contract = clientPackage {
     pname = "adunata-contract";
+    meta.description = "Whether the generated API code of the client matches client/openapi.json";
     buildPhase = "sh scripts/check-generated.sh";
     installPhase = "touch $out";
   };
 
   clientUnitTests = clientPackage {
     pname = "adunata-client-unit-tests";
+    meta.description = "Unit tests of the client";
     buildPhase = "pnpm test";
     installPhase = "touch $out";
   };
 
   clientIntegrationTests = clientPackage {
     pname = "adunata-client-integration-tests";
+    meta.description = "Integration tests of the client, including builds that have to fail on a warning";
     buildPhase = "pnpm run test:integration";
     installPhase = "touch $out";
   };
 
   clientLicenses = clientPackage {
     pname = "adunata-client-licenses";
+    meta.description = "Whether server/deny.toml allows the license of every installed client package or, for a package that only build and test use, client/license-exceptions.json";
     src = clientSourceOf (lib.fileset.union clientFiles ../server/deny.toml);
     buildPhase = "pnpm run lint:licenses";
     installPhase = "touch $out";
@@ -112,18 +116,21 @@ in
 
   clientPeers = clientPackage {
     pname = "adunata-client-peers";
+    meta.description = "Whether every installed client package accepts the installed versions of its peer dependencies";
     buildPhase = "pnpm run lint:peers";
     installPhase = "touch $out";
   };
 
   clientTypes = clientPackage {
     pname = "adunata-client-types";
+    meta.description = "Types of the client and of its tests";
     buildPhase = "pnpm exec tsc -b";
     installPhase = "touch $out";
   };
 
   clientLint = clientPackage {
     pname = "adunata-client-lint";
+    meta.description = "Lints of the client with oxlint, including the structure of its folders";
     buildPhase = ''
       ${lib.optionalString pkgs.stdenv.hostPlatform.isLinux setTsgolintInterpreter}
       pnpm run lint

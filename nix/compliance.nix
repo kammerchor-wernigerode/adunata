@@ -62,9 +62,14 @@ let
 
   sbomWith =
     arguments:
-    pkgs.runCommand "adunata-sbom" { nativeBuildInputs = [ tools.python3 ]; } ''
-      python3 ${../dev/sbom.py} --version ${project.version} --license ${project.license} --crates ${crateList}/crates.json --client ${clientPackageList} --bundled ${client.bundledPackages} ${arguments} > $out
-    '';
+    pkgs.runCommand "adunata-sbom"
+      {
+        meta.description = "SBOM in CycloneDX of the crates, the client packages and, for the image, its packages from nixpkgs";
+        nativeBuildInputs = [ tools.python3 ];
+      }
+      ''
+        python3 ${../dev/sbom.py} --version ${project.version} --license ${project.license} --crates ${crateList}/crates.json --client ${clientPackageList} --bundled ${client.bundledPackages} ${arguments} > $out
+      '';
   archiveSbom = sbomWith "";
   imageSbom = sbomWith "--image-packages ${
     pkgs.writeText "adunata-image-packages.json" (
@@ -200,6 +205,7 @@ in
   sbom =
     pkgs.runCommand "check-sbom"
       {
+        meta.description = "Whether the SBOMs of the archive and of the image match the CycloneDX schema";
         nativeBuildInputs = [
           (tools.python3.withPackages (
             _:
@@ -220,20 +226,24 @@ in
       allowed =
         file: key: lib.sort lib.lessThan (lib.attrByPath key [ ] (fromTOML (builtins.readFile file)));
     in
-    pkgs.runCommand "check-crate-notice-licenses" { } (
-      if
-        allowed ../server/about.toml [ "accepted" ] == allowed ../server/deny.toml [
-          "licenses"
-          "allow"
-        ]
-      then
-        "touch $out"
-      else
-        ''
-          echo "accepted in server/about.toml differs from licenses.allow in server/deny.toml. Keep both lists equal."
-          exit 1
-        ''
-    );
+    pkgs.runCommand "check-crate-notice-licenses"
+      {
+        meta.description = "Whether server/about.toml accepts the same licenses for the notices as server/deny.toml allows";
+      }
+      (
+        if
+          allowed ../server/about.toml [ "accepted" ] == allowed ../server/deny.toml [
+            "licenses"
+            "allow"
+          ]
+        then
+          "touch $out"
+        else
+          ''
+            echo "accepted in server/about.toml differs from licenses.allow in server/deny.toml. Keep both lists equal."
+            exit 1
+          ''
+      );
 
   toolLicenses =
     let
@@ -257,14 +267,18 @@ in
           ) licenses;
       problems = lib.concatMap problemsOf packages;
     in
-    pkgs.runCommand "check-tool-licenses" { } (
-      if problems == [ ] then
-        "touch $out"
-      else
-        ''
-          printf '%s\n' ${lib.escapeShellArgs problems}
-          echo "Every tool from nixpkgs needs a license from server/deny.toml or from nixpkgsOnlyLicenses in nix/compliance.nix."
-          exit 1
-        ''
-    );
+    pkgs.runCommand "check-tool-licenses"
+      {
+        meta.description = "Whether an allowed license covers every tool from nixpkgs and every package in the image";
+      }
+      (
+        if problems == [ ] then
+          "touch $out"
+        else
+          ''
+            printf '%s\n' ${lib.escapeShellArgs problems}
+            echo "Every tool from nixpkgs needs a license from server/deny.toml or from nixpkgsOnlyLicenses in nix/compliance.nix."
+            exit 1
+          ''
+      );
 }

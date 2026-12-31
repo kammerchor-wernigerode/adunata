@@ -33,6 +33,7 @@
       partsOf =
         pkgs:
         let
+          inherit (pkgs.stdenv.hostPlatform) system;
           craneLib = crane.mkLib pkgs;
           toolchain = import ./nix/toolchain.nix { inherit pkgs; };
           inherit (toolchain) tools;
@@ -69,6 +70,7 @@
           repository = import ./nix/repository.nix {
             inherit pkgs tools;
             source = self;
+            targets = self.packages.${system} // self.checks.${system};
           };
         in
         {
@@ -83,13 +85,20 @@
             ;
         };
 
+      group =
+        pkgs: name: description: members:
+        pkgs.lib.addMetaAttrs { inherit description; } (pkgs.linkFarm name members);
+      nixosGroup = pkgs: group pkgs "nixos" "The checks of integration and the NixOS VM test";
+
       vmTest =
         pkgs: parts:
-        import ./nix/test.nix {
-          inherit pkgs toolsOf;
-          inherit (parts.release) release releaseArchive image;
-          module = self.nixosModules.default;
-        };
+        pkgs.lib.addMetaAttrs { description = "Every supported installation in a virtual machine"; } (
+          import ./nix/test.nix {
+            inherit pkgs toolsOf;
+            inherit (parts.release) release releaseArchive image;
+            module = self.nixosModules.default;
+          }
+        );
     in
     {
       formatter = forAllSystems (pkgs: (toolsOf pkgs).nixfmt);
@@ -160,6 +169,7 @@
               nixFormatting
               scriptTests
               structure
+              targetDescriptions
               workflows
               workflowScripts
               ;
@@ -184,7 +194,7 @@
             inherit (schemaCompatibility) previousReleaseTests;
           };
 
-          quick = pkgs.linkFarm "quick" {
+          quick = group pkgs "quick" "Checks of lint that read files without a build" {
             inherit (lintChecks)
               cargoAboutVersion
               cargoDenyVersion
@@ -198,10 +208,17 @@
               workflows
               ;
           };
-          lint = pkgs.linkFarm "lint" lintChecks;
-          build = pkgs.linkFarm "build" ({ inherit lint; } // buildChecks);
-          test = pkgs.linkFarm "test" ({ inherit build; } // testChecks);
-          integration = pkgs.linkFarm "integration" ({ inherit test; } // integrationChecks);
+          lint = group pkgs "lint" "Formatting, lints, licenses, versions and scripts" lintChecks;
+          build =
+            group pkgs "build"
+              "The checks of lint, the server and, on Linux, the content of release archive and image"
+              ({ inherit lint; } // buildChecks);
+          test = group pkgs "test" "The checks of build and the unit tests" (
+            { inherit build; } // testChecks
+          );
+          integration = group pkgs "integration" "The checks of test and the integration tests" (
+            { inherit test; } // integrationChecks
+          );
         in
         lintChecks
         // buildChecks
@@ -219,7 +236,7 @@
         }
         // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux rec {
           nixosVmTest = vmTest pkgs { inherit release; };
-          nixos = pkgs.linkFarm "nixos" {
+          nixos = nixosGroup pkgs {
             inherit integration;
             vm = nixosVmTest;
           };
@@ -234,7 +251,7 @@
         in
         pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
           vmChecks = {
-            nixos = pkgs.linkFarm "nixos" {
+            nixos = nixosGroup pkgs {
               inherit integration;
               vm = vmTest pkgs (partsOf (linuxPkgsOf pkgs));
             };
