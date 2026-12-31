@@ -147,7 +147,7 @@ for (const locale of ['en-US', 'de-DE']) {
   test.describe(`choice of members in ${locale}`, () => {
     test.use({ locale })
 
-    test('tick after a preselection moves neither the head nor a row', async ({ page }) => {
+    test('tick after a preselection and press on the head move neither the head nor a row', async ({ page }) => {
       await serve(page)
       await page.setViewportSize({ width: 390, height: 844 })
       await open(page, '/gatherings/5/invite')
@@ -163,7 +163,11 @@ for (const locale of ['en-US', 'de-DE']) {
 
       await boxes.nth(1).click()
       await expect(line).toHaveText(new RegExp(`^${members.length - 1} `))
-      expect(await tops()).toEqual(before)
+      expect(await tops(), 'tick after a preselection').toEqual(before)
+
+      await boxes.first().click()
+      await expect(line).toHaveText(new RegExp(`^${members.length} `))
+      expect(await tops(), 'press on the head').toEqual(before)
     })
   })
 }
