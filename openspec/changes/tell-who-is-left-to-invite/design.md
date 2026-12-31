@@ -1,0 +1,66 @@
+# Design
+
+## Context
+
+See `proposal.md` for the motivation. The overview is a query of Participation, `overview` in `server/participation/application/src/lists.rs`. It reads the standings at the gathering and turns those that stand into rows with `entries_of`. `mail_all` in `server/participation/application/src/invitations.rs` decides who gets a reminder or a notification. It combines `Gathering::check_open` and `check_reminder`, the rule about inactive members and `awaits_reminder` or `awaits_notification` of `Invitation`. The line-up of a project carries `remindable` and `notifiable` from the function that also picks the recipients of its mails.
+
+On the client, `useInvitationQueries` loads the invitations and the members, or the line-up and the sections for a gathering in a project. `InvitationActions` uses them, and `OverviewSummary` filters the rows for both counts. The page counts its areas that are out of date with `queriesAbovePage` to find the place of the warning about the last state.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- One place in the domain holds the rule for the recipients of each mail, for the send and for the read.
+- The page looks and behaves as before once its data are there.
+
+**Non-Goals:**
+
+- The pages that show members or invitations, such as the page to invite and its preselection. They keep their requests.
+- The requests for the line-up at the gathering and for the sections, which the loader starts before it knows whether the gathering lies in a project. A gathering outside of a project does not wait for them, as today.
+- The CSV file of the overview.
+
+## Decisions
+
+### The overview counts the active members without a row
+
+The use case reads `active_members` of the port `Suppliers` in the transaction that reads the rows and counts those whose id has no row. The field is a number, as the issue asks, and it follows one rule for every gathering. A member who is taken out has no row and counts, because an invitation takes such a member back.
+
+A count that is 0 for a closed gathering or one in a project was rejected. It would say that everyone is invited where nobody can be invited, and the page asks for the number only where it offers to invite. The ids of the members left were rejected, because no page needs them.
+
+### Each row says who is a recipient
+
+This settles the open point of the issue with yes. The rows carry `remindable` and `notifiable`, with the names and the meaning that the line-up of a project uses. A flag is false while the server refuses the mail, so it is true exactly for a recipient.
+
+The rule moves to a place that both use cases call. `Standing` and `Invitation` describe the same invitation for reading and for changing, so `Standing` gets `awaits_reminder` and `awaits_notification` too. The rule that a reminder reaches an inactive member only outside of projects moves from `mail_all` to `Gathering`. A test compares the flags with what the reminder and the notification queue, so the two cannot drift apart. Two counts in the overview were rejected, because the question before "Notify line-up" names the members.
+
+### The page keeps the state of the gathering as a second condition
+
+`OverviewSummary` counts the flags and still shows the actions only while the gathering is open for them. The flags already cover this in one answer. The gathering and its overview are two requests, though. After a cancellation the gathering loads first, and without the condition the buttons would stand next to "Cancelled" until the overview has loaded, or for longer if it fails. The rules about a single member go from the client.
+
+### The section needs the overview, and its warning counts once
+
+`useInvitationQueries` puts the overview in the place of the invitations and drops the members. An open gathering in no project then needs only the overview for its section, and one in a project needs the overview, the line-up and the sections. "Nobody invited yet" and "Nobody at this gathering yet" follow from an overview without rows.
+
+When the overview fails for the first time, both areas show their failure. That is what the page shows today when both requests fail. A section that hides only the link to invite was rejected, because nothing there would say that something is missing.
+
+For the warning about the last state the section counts only the line-up and the sections. If the overview counted for both areas, one failed reload would look like two old areas and move the warning above the page.
+
+### A send of invitations changes the overview that the page holds
+
+The page to invite already adds the new members to the list of invitations it holds, which the page of the gathering read until now. It now also lowers `leftToInvite` in the cached overview by the number of invited members with `changeCached`. An overview without rows cannot get rows this way, because the client does not know the new invitations. The section therefore counts a gathering as one without invitations only if no notice about at least one invited member stands. Dropping the cached overview was rejected, because the old responses would give way to a skeleton and, after a failed reload, to a failure.
+
+An answer that an organizer saves on the page of an invitation changes the row in the cache when the reload fails. That change sets `remindable` to false, because a member with an answer gets no reminder.
+
+### arc42
+
+- `docs/arc42/08-cross-cutting-concepts.md`, "State of a source of data": a sentence about data that two areas need. Each area shows the failure and loads the data again for both, and a failed reload counts for the first area only.
+- The other decisions concern the fields of one answer and need no section. "Structure of a context" already says that a query returns a read model.
+
+No decision needs a record. The section above holds the subject of the one about areas, the others are no architecture, and no existing record changes.
+
+## Risks / Trade-offs
+
+- [A failed overview now also hides the actions of the section, where the invitations alone could show them before.] → Accepted. One retry brings both back, and "Cancel gathering" and "Delete gathering" stay.
+- [After "Send invitation" in a row whose link was revoked, the count of the reminder grows only once the overview has loaded again, because the client no longer knows the rule.] → Accepted. The overview loads right after the send.
+- [Each read of the overview and of its CSV file reads the active members as well.] → Accepted. It is one query over the members of one ensemble, and the page saves two requests.
+- [An older client that still runs in a tab ignores the new fields.] → No action. It keeps its own requests, which stay in the API.
