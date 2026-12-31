@@ -43,7 +43,7 @@ for (const [place, path, signedIn] of [
           await page.getByLabel('Language').click()
           await loadUntilGivenUp(page, 'de', () => page.getByRole('option', { name: 'Deutsch' }).click())
         }
-        const failure = page.getByRole('alert').filter({ hasText: 'Adunata did not answer. Try again in a moment.' })
+        const failure = page.getByRole('alert').filter({ hasText: 'The server did not answer. Try again in a moment.' })
         await expect(failure).toBeInViewport({ ratio: 1 })
         await expect(page.locator('html')).toHaveAttribute('lang', 'en')
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'page scrolls only vertically').toBe(true)

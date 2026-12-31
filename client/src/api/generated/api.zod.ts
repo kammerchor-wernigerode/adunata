@@ -718,7 +718,7 @@ export const LegalLinksResponse = zod.object({
   "privacyUrl": zod.string().nullish(),
   "imprintUrl": zod.string().nullish(),
   "contactMail": zod.string().nullish().describe('Mail address the page of an invalid personal link names as contact.'),
-  "ensembleName": zod.string().nullish().describe('Name of the ensemble that header, browser tab and mails show in place of the product name.')
+  "ensembleName": zod.string().nullish().describe('Name of the ensemble. Header and browser tab show it in place of the product name, and mails show it above their content and in the subject of the sign-in mail.')
 }).describe('Addresses of the privacy notice and the imprint that every page links, the contact mail address and the name of the ensemble of the instance. A missing value means that no source sets one.')
 
 

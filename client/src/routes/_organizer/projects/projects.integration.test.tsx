@@ -418,7 +418,7 @@ describe('form of a project', () => {
     await userEvent.type(await screen.findByLabelText('Name'), 'Passion')
     await userEvent.type(screen.getByLabelText('Description (optional)'), 'Johannes')
     await save()
-    const alert = await screen.findByText('Adunata did not answer. Try again in a moment.')
+    const alert = await screen.findByText('The server did not answer. Try again in a moment.')
     expect(alert.closest('[role="alert"]')).toBeTruthy()
     expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Passion')
     expect(screen.getByLabelText<HTMLTextAreaElement>('Description (optional)').value).toBe('Johannes')
@@ -441,7 +441,7 @@ describe('form of a project', () => {
     await userEvent.type(await screen.findByLabelText('Name'), 'Sommer')
     const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
     await pressWithFocusOnBody(button)
-    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(await screen.findByText('The server did not answer. Try again in a moment.')).toBeTruthy()
     await waitFor(() => expect(isLocked(button)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(button))
   })
@@ -453,7 +453,7 @@ describe('form of a project', () => {
     await userEvent.type(await screen.findByLabelText('Name'), 'Sommer')
     const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
     await pressWithFocusOnBody(button)
-    expect(await screen.findByText('Adunata did not accept this. Note your entries and reload the page, because it then loses them.')).toBeTruthy()
+    expect(await screen.findByText('This was not accepted. Note your entries and reload the page, because it then loses them.')).toBeTruthy()
     await waitFor(() => expect(isLocked(button)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(button))
   })
@@ -608,7 +608,7 @@ describe('deletion of a project', () => {
     expect(router.state.location.pathname).toBe('/gatherings')
     expect(await screen.findByRole('heading', { level: 1, name: 'Gatherings' })).toBeTruthy()
     expect(requested).toEqual([])
-    expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
+    expect(screen.queryByText('The server did not answer. Try again in a moment.')).toBeNull()
   })
 
   it('shows the page for a missing record when "Back" reaches the page of the deleted project', async () => {
@@ -629,7 +629,7 @@ describe('deletion of a project', () => {
     expect(screen.getByText('Perhaps the project was deleted.')).toBeTruthy()
     expect(router.state.location.pathname).toBe('/projects/7')
     expect(screen.queryByRole('heading', { level: 1, name: 'Edit Weihnachtsoratorium' })).toBeNull()
-    expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
+    expect(screen.queryByText('The server did not answer. Try again in a moment.')).toBeNull()
   })
 })
 
@@ -1029,7 +1029,7 @@ describe('line-up of a project', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
     await userEvent.click(trigger)
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
-    expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
+    expect(screen.queryByText('The server did not answer. Try again in a moment.')).toBeNull()
     await act(() => router.navigate({ to: '/projects/$projectId', params: { projectId: '8' } }))
     const other = (await screen.findByRole('heading', { level: 1, name: 'Passion' })).closest('main')!
     await waitFor(() => expect(groupTriggers(other)).toEqual(['Soprano, 24 in the line-up false', 'Alto, 6 in the line-up true']))
@@ -1603,7 +1603,7 @@ describe('action "Remind line-up" of a project', () => {
     const dialog = await openReminder('Remind line-up (2)')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Send reminders' }))
     const alert = await within(dialog).findByRole('alert')
-    await waitFor(() => expect(alert.textContent).toBe('Adunata did not answer. Try again in a moment.'))
+    await waitFor(() => expect(alert.textContent).toBe('The server did not answer. Try again in a moment.'))
     expect(screen.getByRole('dialog')).toBeTruthy()
   })
 
@@ -1614,7 +1614,7 @@ describe('action "Remind line-up" of a project', () => {
     const dialog = await openReminder('Remind line-up (2)')
     const send = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Send reminders' })
     await pressWithFocusOnBody(send)
-    expect(await within(dialog).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(await within(dialog).findByText('The server did not answer. Try again in a moment.')).toBeTruthy()
     expect(screen.getByRole('dialog')).toBe(dialog)
     await waitFor(() => expect(isLocked(send)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(send))
@@ -1645,7 +1645,7 @@ describe('action "Remind line-up" of a project', () => {
     const dialog = await openReminder('Remind line-up (2)')
     const send = within(dialog).getByRole('button', { name: 'Send reminders' })
     await userEvent.click(send)
-    expect(await within(dialog).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(await within(dialog).findByText('The server did not answer. Try again in a moment.')).toBeTruthy()
     expect(await within(dialog).findByText('First0 Last00, First1 Last01, and First2 Last02')).toBeTruthy()
     await waitFor(() => expect(document.activeElement).toBe(send))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
@@ -1744,7 +1744,7 @@ describe('action "Remind line-up" of a project', () => {
     await userEvent.keyboard('{Escape}')
     answer[0]!(new HttpResponse(null, { status: 500 }))
     const alert = await within(dialog).findByRole('alert')
-    await waitFor(() => expect(alert.textContent).toBe('Adunata did not answer. Try again in a moment.'))
+    await waitFor(() => expect(alert.textContent).toBe('The server did not answer. Try again in a moment.'))
     expect(screen.getByRole('dialog')).toBe(dialog)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -1921,10 +1921,10 @@ describe('action "Notify line-up" of a project', () => {
     renderApp('/projects/7')
     const dialog = await openNotification(11)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Notify' }))
-    expect(await within(dialog).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(await within(dialog).findByText('The server did not answer. Try again in a moment.')).toBeTruthy()
     const back = within(dialog).getByRole('button', { name: 'Back' })
     await waitFor(() => expect(within(dialog).getAllByRole('button')).toEqual([back]))
-    expect(dialog.textContent).toBe('Notify the line-up?Adunata did not answer. Try again in a moment.Back')
+    expect(dialog.textContent).toBe('Notify the line-up?The server did not answer. Try again in a moment.Back')
     await waitFor(() => expect(document.activeElement).toBe(back))
     expect(screen.queryByRole('button', { name: /^Notify line-up/, hidden: true })).toBeNull()
     await userEvent.click(back)
@@ -2056,11 +2056,11 @@ function askedTrigger(count: number) {
 
 async function oneAlertInLineUp(queryClient: QueryClient, keys: string[]) {
   await waitFor(() => expect(keys.filter((key) => hasFailed(queryClient.getQueryState([key]) ?? { status: 'pending', data: undefined }))).toEqual(keys))
-  await waitFor(() => expect(screen.getAllByText('Adunata did not answer. Try again in a moment.')).toHaveLength(1))
-  expect(screen.getByText('Adunata did not answer. Try again in a moment.').closest('section')?.getAttribute('aria-labelledby')).toBe('line-up-heading')
+  await waitFor(() => expect(screen.getAllByText('The server did not answer. Try again in a moment.')).toHaveLength(1))
+  expect(screen.getByText('The server did not answer. Try again in a moment.').closest('section')?.getAttribute('aria-labelledby')).toBe('line-up-heading')
   expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1)
   expect(screen.queryByRole('heading', { name: /^Asked/ })).toBeNull()
-  return screen.getByText('Adunata did not answer. Try again in a moment.')
+  return screen.getByText('The server did not answer. Try again in a moment.')
 }
 
 describe('section "Asked" of a project', () => {
@@ -2169,7 +2169,7 @@ describe('section "Asked" of a project', () => {
     renderApp('/projects/7')
     const heading = await screen.findByRole('heading', { level: 2, name: 'Asked' })
     const section = heading.closest('section')!
-    expect(heading.compareDocumentPosition(within(section).getByText('Adunata did not answer. Try again in a moment.')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(heading.compareDocumentPosition(within(section).getByText('The server did not answer. Try again in a moment.')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     failing = false
     await userEvent.click(within(section).getByRole('button', { name: 'Try again' }))
     expect(await askedTrigger(1)).toBeTruthy()
@@ -2217,7 +2217,7 @@ describe('section "Asked" of a project', () => {
     await waitFor(() => expect(queryClient.getQueryState(['/api/projects/7/line-up'])?.status).toBe('success'))
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
     expect(screen.queryByRole('heading', { name: /^Asked/ })).toBeNull()
-    expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
+    expect(screen.queryByText('The server did not answer. Try again in a moment.')).toBeNull()
     release()
     expect(await oneAlertInLineUp(queryClient, ['/api/projects/7/asked', '/api/sections'])).toBeTruthy()
   })
@@ -2235,8 +2235,8 @@ describe('section "Asked" of a project', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(async () => expect((await askedTrigger(1)).getAttribute('aria-expanded')).toBe('true'))
     const section = screen.getByRole('heading', { level: 2, name: 'Line-up (0)' }).closest('section')
-    expect(section && within(section).queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
-    expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
+    expect(section && within(section).queryByText('The server did not answer. Try again in a moment.')).toBeNull()
+    expect(screen.queryByText('The server did not answer. Try again in a moment.')).toBeNull()
   })
 
   it('keeps the asked members folded while a cached empty line-up loads again with a member', async () => {
@@ -2456,7 +2456,7 @@ describe('section "Shortlisted" of a project', () => {
     server.use(http.get('*/api/projects/7/shortlist', () => (failing ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(shortlisted(1)))))
     renderApp('/projects/7')
     const section = (await screen.findByRole('heading', { level: 2, name: 'Shortlisted' })).closest('section')!
-    expect(await within(section).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(await within(section).findByText('The server did not answer. Try again in a moment.')).toBeTruthy()
     expect(within(section).getByRole('link', { name: 'Shortlist members' })).toBeTruthy()
     expect(await screen.findByText('First0 Last00')).toBeTruthy()
     failing = false
@@ -2530,7 +2530,7 @@ function goneShortlist() {
   return reads
 }
 
-const noAnswerText = 'Adunata did not answer. Try again in a moment.'
+const noAnswerText = 'The server did not answer. Try again in a moment.'
 
 describe('action "Send invitations" of the section "Shortlisted"', () => {
   it('counts neither inactive members nor members taken off every gathering', async () => {

@@ -270,6 +270,17 @@ mod tests {
     }
 
     #[test]
+    fn only_the_product_name_names_the_product() {
+        for (locale, catalog) in CATALOGS {
+            let naming: Vec<&str> = catalog
+                .lines()
+                .filter(|line| line.contains("Adunata"))
+                .collect();
+            assert_eq!(naming, ["product-name = Adunata"], "{locale}");
+        }
+    }
+
+    #[test]
     fn no_german_preposition_or_article_before_a_name() {
         const NAMES: [&str; 7] = [
             "title", "titles", "names", "project", "section", "location", "places",

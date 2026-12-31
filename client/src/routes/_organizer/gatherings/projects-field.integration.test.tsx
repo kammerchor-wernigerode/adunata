@@ -425,7 +425,7 @@ describe('field of the projects', () => {
     renderApp('/gatherings/1/edit')
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Passion' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(await screen.findByText('The server did not answer. Try again in a moment.')).toBeTruthy()
     expect(sent.map((body) => body.projectIds)).toEqual([[1]])
   })
 })
