@@ -1441,13 +1441,13 @@ describe('remind pending members', () => {
 
   async function sendHeldReminder() {
     const answer = heldSend('reminders')
-    organizerPage(weekend, remindOverview)
+    const { router } = organizerPage(weekend, remindOverview)
     const trigger = await screen.findByRole('button', { name: 'Remind 2 members' })
     await userEvent.click(trigger)
     const dialog = await screen.findByRole('dialog', { name: 'Remind members?' })
     await userEvent.click(within(dialog).getByRole('button', { name: 'Send reminders' }))
     await waitFor(() => expect(answer).toHaveLength(1))
-    return { answer, dialog, trigger }
+    return { answer, dialog, trigger, router }
   }
 
   it('stays open on Escape during the send and closes once the server accepts', async () => {
@@ -1488,6 +1488,29 @@ describe('remind pending members', () => {
     expect(screen.getByRole('dialog')).toBe(dialog)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it.each([
+    ['succeeds', () => HttpResponse.json({ count: 2 }, { status: 201 })],
+    ['fails', () => new HttpResponse(null, { status: 500 })],
+  ])('reminds nobody a second time when the organizer leaves the page and comes back before the send %s', async (_, respond) => {
+    const { answer, router } = await sendHeldReminder()
+    server.use(http.get('*/api/gatherings/6', () => HttpResponse.json({ ...weekend, id: 6, title: 'Concert' })))
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '6' } }))
+    await screen.findByRole('heading', { level: 1, name: 'Concert' })
+    expect(isLocked(await screen.findByRole('button', { name: 'Remind 2 members' }))).toBe(false)
+    act(() => router.history.back())
+    await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })
+    const button = await screen.findByRole('button', { name: 'Remind 2 members' })
+    expect(isLocked(button)).toBe(true)
+    await userEvent.click(button)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    answer[0]!(respond())
+    await waitFor(() => expect(isLocked(screen.getByRole('button', { name: 'Remind 2 members' }))).toBe(false))
+    expect(answer).toHaveLength(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Remind 2 members' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Remind members?' })
+    expect(within(dialog).getByRole('alert').textContent).toBe('')
   })
 
   it('offers no reminder when nobody is pending with an active link', async () => {

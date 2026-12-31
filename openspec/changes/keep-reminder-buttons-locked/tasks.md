@@ -7,5 +7,5 @@
 
 ## 2. Reminder on the page of a gathering
 
-- [ ] 2.1 Let `RemindPending` pass `gatherings/${gathering.id}/remind` to `useDialogSubmission`. Verify that the existing tests in `client/src/routes/_organizer/gatherings/$gatheringId/overview.integration.test.tsx` pass.
-- [ ] 2.2 Add a test to `describe('remind pending members')` in that file that leaves the page during a held send, comes back, presses the locked button without a dialog or a second request, and finds it enabled after the answer. Verify that it fails on an assertion without 2.1 and passes with it.
+- [x] 2.1 Let `RemindPending` pass `gatherings/${gathering.id}/remind` to `useDialogSubmission`. Verify that the existing tests in `client/src/routes/_organizer/gatherings/$gatheringId/overview.integration.test.tsx` pass.
+- [x] 2.2 Add a test to `describe('remind pending members')` in that file that leaves the page during a held send, comes back, presses the locked button without a dialog or a second request, and finds it enabled after the answer. Verify that it fails on an assertion without 2.1 and passes with it.
