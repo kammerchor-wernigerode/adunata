@@ -21,11 +21,13 @@ ALLOWED_LIBRARIES = {
     "domain": {"time"},
     "application": {"time"},
 }
+TEST_SUPPORT = "support-testing"
 CALLERS_WITHOUT_SESSION = {"adunata", "access-adapters", "access-application"}
 STRUCTURE = "docs/arc42/08-cross-cutting-concepts.md#structure-of-a-context"
 CONNECTIONS = "docs/arc42/08-cross-cutting-concepts.md#how-contexts-connect"
 TABLES = "docs/arc42/08-cross-cutting-concepts.md#ownership-of-tables"
 PLACES = "docs/arc42/05-building-block-view.md#place-in-the-source-code"
+SUPPORT = "docs/arc42/05-building-block-view.md#test-support"
 AUTHORIZATION = "docs/arc42/08-cross-cutting-concepts.md#authentication-and-authorization"
 PROOF = re.compile(r"\b(?:(\w+)_application::)?OrganizerProof::issued_by_access")
 IMPORTED_PROOF = re.compile(r"\buse\s+(\w+)_application::(?:\{[^}]*\b)?OrganizerProof\b")
@@ -42,14 +44,9 @@ class Crate:
         self.folder = folder
         manifest = tomllib.loads((server / folder / "Cargo.toml").read_text(encoding="utf-8"))
         self.name = manifest["package"]["name"]
-        sections = ("dependencies", "dev-dependencies", "build-dependencies")
         tables = [manifest, *manifest.get("target", {}).values()]
-        self.dependencies = {
-            package_of(name, spec, shared)
-            for table in tables
-            for section in sections
-            for name, spec in table.get(section, {}).items()
-        }
+        self.shipped_dependencies = packages_in(tables, ("dependencies", "build-dependencies"), shared)
+        self.dependencies = self.shipped_dependencies | packages_in(tables, ("dev-dependencies",), shared)
         self.source = server / folder / "src" if folder != "." else server / "src"
         parts = Path(folder).parts
         self.context = parts[0] if len(parts) == 2 and parts[0] in CONTEXTS else None
@@ -59,13 +56,22 @@ class Crate:
     def kind(self):
         if self.name == "adunata":
             return "binary"
-        if self.name in ("kernel", "use-case", "web"):
+        if self.name in ("kernel", "use-case", "web", TEST_SUPPORT):
             return self.name
         return self.ring
 
     @property
     def path(self):
         return "server" if self.folder == "." else f"server/{self.folder}"
+
+
+def packages_in(tables, sections, shared):
+    return {
+        package_of(name, spec, shared)
+        for table in tables
+        for section in sections
+        for name, spec in table.get(section, {}).items()
+    }
 
 
 def package_of(name, spec, shared):
@@ -86,7 +92,7 @@ def crates(root):
 def allowed_crates(crate, names):
     if crate.kind == "binary":
         return names
-    if crate.kind in ("kernel", "use-case", "web"):
+    if crate.kind in ("kernel", "use-case", "web", TEST_SUPPORT):
         return set()
     own = {f"{crate.context}-{ring}" for ring in RINGS}
     if crate.ring == "domain":
@@ -95,19 +101,23 @@ def allowed_crates(crate, names):
         return {"kernel", "use-case", f"{crate.context}-domain"}
     connected = CONTEXT_MAP.get(crate.context, set()) | NOTIFICATIONS.get(crate.context, set())
     connected_applications = {f"{context}-application" for context in connected}
-    return {"kernel", "use-case", "web"} | (own - {crate.name}) | connected_applications
+    return {"kernel", "use-case", "web", TEST_SUPPORT} | (own - {crate.name}) | connected_applications
 
 
 def way_for(crate, dependency, names):
     if dependency == "use-case":
         return f"Move the code that needs a transaction or a technical error into {crate.context}-application." if crate.context else "Move the code that needs a transaction or a technical error into the application crate of a context."
+    if dependency == TEST_SUPPORT:
+        return "Move the test that needs PostgreSQL into the adapter crate of a context or into the binary."
     if dependency in names and dependency.endswith("-adapters"):
         return f"Let the binary wire {dependency} instead."
     if dependency in names and crate.ring in ("domain", "application"):
         return f"Define a port in {crate.context}-application and let {crate.context}-adapters call {dependency}."
+    if crate.context is None:
+        return f"Move the code that needs {dependency} into an adapter crate or into the binary."
     if dependency in names:
         return f"Define a port in {crate.context}-application in its own words and implement it in {crate.context}-adapters with a call of a use case of the supplier, in the direction of the context map."
-    return f"Define a port in {crate.context}-application and implement it with {dependency} in {crate.context}-adapters." if crate.context else f"Move the code that needs {dependency} into an adapter crate or into the binary."
+    return f"Define a port in {crate.context}-application and implement it with {dependency} in {crate.context}-adapters."
 
 
 def check_dependencies(all_crates):
@@ -115,6 +125,10 @@ def check_dependencies(all_crates):
     problems = []
     for crate in all_crates:
         allowed = allowed_crates(crate, names)
+        if TEST_SUPPORT in crate.shipped_dependencies and TEST_SUPPORT in allowed:
+            problems.append(
+                f"{crate.name} depends on {TEST_SUPPORT} outside its tests, see {SUPPORT}. List {TEST_SUPPORT} under dev-dependencies."
+            )
         for dependency in sorted(crate.dependencies):
             if dependency in names and dependency not in allowed:
                 problems.append(

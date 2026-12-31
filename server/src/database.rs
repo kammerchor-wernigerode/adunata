@@ -600,89 +600,12 @@ mod tests {
 
 #[cfg(test)]
 pub mod testing {
-    use std::sync::atomic::{AtomicU32, Ordering};
-    use std::thread;
-
+    use sqlx::PgPool;
     use sqlx::migrate::{Migration, MigrationType, Migrator};
-    use sqlx::postgres::PgConnectOptions;
-    use sqlx::{AssertSqlSafe, Connection, PgConnection, PgPool};
 
-    use crate::configuration::test_setting;
-
-    static NEXT: AtomicU32 = AtomicU32::new(0);
-
-    /// A database that exists for one test. Dropping it drops the database on the server.
-    pub struct TestDatabase {
-        server: PgConnectOptions,
-        name: String,
-    }
-
-    impl TestDatabase {
-        pub fn options(&self) -> PgConnectOptions {
-            self.server.clone().database(&self.name)
-        }
-    }
-
-    impl Drop for TestDatabase {
-        fn drop(&mut self) {
-            let server = self.server.clone();
-            let statement = format!(r#"DROP DATABASE "{}" WITH (FORCE)"#, self.name);
-            let outcome = thread::spawn(move || {
-                tokio::runtime::Builder::new_current_thread()
-                    .enable_all()
-                    .build()?
-                    .block_on(execute_on_server(&server, statement))
-                    .map_err(std::io::Error::other)
-            })
-            .join();
-            if !matches!(outcome, Ok(Ok(()))) {
-                eprintln!("test database {} was not dropped", self.name);
-            }
-        }
-    }
-
-    pub struct FreshDatabase {
-        pool: PgPool,
-        _database: TestDatabase,
-    }
-
-    impl FreshDatabase {
-        pub fn pool(&self) -> PgPool {
-            self.pool.clone()
-        }
-    }
-
-    async fn execute_on_server(
-        server: &PgConnectOptions,
-        statement: String,
-    ) -> Result<(), sqlx::Error> {
-        let mut admin = PgConnection::connect_with(server).await?;
-        sqlx::raw_sql(AssertSqlSafe(statement))
-            .execute(&mut admin)
-            .await?;
-        Ok(())
-    }
-
-    /// Creates a database as a copy of `template1` on the server of `ADNT_DATABASE_URL`. It is empty unless a check has loaded a schema into `template1`.
-    pub async fn empty_database() -> TestDatabase {
-        let server: PgConnectOptions = test_setting("ADNT_DATABASE_URL")
-            .expect("ADNT_DATABASE_URL must name the test database server")
-            .parse()
-            .expect("ADNT_DATABASE_URL must be a PostgreSQL URL");
-        let name = format!(
-            "adunata_test_{}_{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        );
-        let mut admin = PgConnection::connect_with(&server)
-            .await
-            .expect("test database server must be reachable through ADNT_DATABASE_URL");
-        sqlx::raw_sql(AssertSqlSafe(format!(r#"CREATE DATABASE "{name}""#)))
-            .execute(&mut admin)
-            .await
-            .expect("test user must be allowed to create databases");
-        TestDatabase { server, name }
-    }
+    pub use support_testing::{
+        FreshDatabase, TestDatabase, empty_database, fresh_database, until_requests_wait,
+    };
 
     pub async fn database_one_migration_behind() -> TestDatabase {
         let database = empty_database().await;
@@ -728,31 +651,6 @@ pub mod testing {
         let oldest = super::latest_supported_version() + 1;
         update_to_next_release(pool, &["SELECT 1", end_support_below(oldest)]).await;
         oldest
-    }
-
-    pub async fn fresh_database() -> FreshDatabase {
-        let database = empty_database().await;
-        let pool = super::connect_and_migrate(database.options())
-            .await
-            .expect("migrations must apply to an empty database");
-        FreshDatabase {
-            pool,
-            _database: database,
-        }
-    }
-
-    pub async fn until_requests_wait(pool: &PgPool, count: i64) {
-        for _ in 0..1000 {
-            let waiting: i64 = sqlx::query_scalar("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
-                .fetch_one(pool)
-                .await
-                .unwrap();
-            if waiting >= count {
-                return;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-        }
-        panic!("fewer than {count} requests wait for a lock");
     }
 }
 

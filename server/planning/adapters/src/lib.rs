@@ -1,6 +1,8 @@
 mod day_or_time;
 mod gathering_store;
 mod gatherings;
+#[cfg(test)]
+mod integration;
 mod organizer;
 mod project_store;
 mod projects;

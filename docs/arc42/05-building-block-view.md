@@ -32,9 +32,9 @@ The API is the only interface between client and server. The server describes it
 
 ### White box server
 
-The server is cut into five bounded contexts, a shared kernel, two technical building blocks and a binary. All contexts run in one process, share one database and complete an action in one transaction, as [ADR 0028](../decisions/0028-one-process-and-one-database-for-all-contexts.md) records. The inner structure that every context shares is described once in [Structure of a context](08-cross-cutting-concepts.md#structure-of-a-context).
+The server is cut into five bounded contexts, a shared kernel, three technical building blocks and a binary. All contexts run in one process, share one database and complete an action in one transaction, as [ADR 0028](../decisions/0028-one-process-and-one-database-for-all-contexts.md) records. The inner structure that every context shares is described once in [Structure of a context](08-cross-cutting-concepts.md#structure-of-a-context).
 
-The diagram shows the contexts as the context map. A solid arrow points from the context that uses to the context that offers. A dashed arrow points from the context that is notified to the context that raises the domain event. Every context also uses the shared kernel and the technical building blocks, and the binary wires every context. The diagram leaves out these arrows.
+The diagram shows the contexts as the context map. A solid arrow points from the context that uses to the context that offers. A dashed arrow points from the context that is notified to the context that raises the domain event. Every context also uses the shared kernel and the technical building blocks use case and web, and the binary wires every context. The diagram leaves out these arrows.
 
 ```mermaid
 flowchart TB
@@ -47,6 +47,7 @@ flowchart TB
     kernel[Shared kernel]
     useCase[Use case]
     web[Web]
+    testSupport[Test support]
     binary[Binary]
   end
   participation --> planning
@@ -65,9 +66,9 @@ flowchart TB
 |Solid|The context at the tail uses the use cases of the context at the head.|
 |Dashed|The context at the tail is notified by the context at the head through a domain event.|
 
-The elements are the five contexts Roster, Planning, Participation, Access and Delivery, the shared kernel, the technical building blocks use case and web and the binary. The solid arrows follow the table of relations below. The dashed arrows are the domain events. Participation is notified by Planning and by Roster. Access is notified by Roster. Delivery is notified by Roster about a member about to be deleted, so that it deletes every mail of that member, and about a member whose name or address changed, so that it corrects the mails that wait. Access and Participation are notified by Roster about a member with a new address, so that they stop the links that went to the old one. The solid arrows hold no cycle.
+The elements are the five contexts Roster, Planning, Participation, Access and Delivery, the shared kernel, the technical building blocks use case, web and test support and the binary. The solid arrows follow the table of relations below. The dashed arrows are the domain events. Participation is notified by Planning and by Roster. Access is notified by Roster. Delivery is notified by Roster about a member about to be deleted, so that it deletes every mail of that member, and about a member whose name or address changed, so that it corrects the mails that wait. Access and Participation are notified by Roster about a member with a new address, so that they stop the links that went to the old one. The solid arrows hold no cycle.
 
-The technical building block [web](#web) holds what the HTTP adapters of all contexts share. It belongs to no context and knows none, so only adapter crates and the binary use it. The technical building block [use case](#use-case) holds what the application rings of all contexts share. It knows no context either. Application crates, adapter crates and the binary use it.
+The technical building block [web](#web) holds what the HTTP adapters of all contexts share. It belongs to no context and knows none, so only adapter crates and the binary use it. The technical building block [use case](#use-case) holds what the application rings of all contexts share. It knows no context either. Application crates, adapter crates and the binary use it. The technical building block [test support](#test-support) holds what the tests of several crates share. Only the tests of adapter crates and of the binary use it.
 
 #### Reason for the cut
 
@@ -112,7 +113,9 @@ A list that shows data of Planning together with data of Participation, such as 
 
 #### Place in the source code
 
-Each context has one folder under `server/` with one crate per ring. For a context `<context>` the crates are `<context>-domain`, `<context>-application` and `<context>-adapters` in the folders `server/<context>/domain`, `server/<context>/application` and `server/<context>/adapters`. The shared kernel is `server/kernel`. The technical building blocks are `server/use-case` and `server/web`. The binary is the crate `adunata` in `server/`. `dev/structure.py` compares the crates with the places that the black boxes name.
+Each context has one folder under `server/` with one crate per ring. For a context `<context>` the crates are `<context>-domain`, `<context>-application` and `<context>-adapters` in the folders `server/<context>/domain`, `server/<context>/application` and `server/<context>/adapters`. The shared kernel is `server/kernel`. The technical building blocks are `server/use-case`, `server/web` and the crates in `server/support/`. The binary is the crate `adunata` in `server/`. `dev/structure.py` compares the crates with the places that the black boxes name.
+
+The folder `server/support/` holds technical help that says nothing about a ring or a context. Each kind of help is a crate and a building block of its own, named after its content, such as `support-testing` in `server/support/testing`. So a rule can hold for one kind of help, for example that only tests use it. One crate for all help was rejected, because the helpers of the tests, which create and drop databases, could then reach the server. What the rings of several contexts share does not belong there. It lives in the shared kernel, in use case or in web.
 
 #### Roster
 
@@ -184,6 +187,15 @@ Each context has one folder under `server/` with one crate per ring. For a conte
 |Responsibility|Holds what the HTTP adapters of every context share, which is the field error, its answer with status 422, the codes of errors, the name of a use case in an answer and the secret that a request carries in its header.|
 |Interface|Types and functions of the web framework that an adapter returns.|
 |Place in the source code|`server/web`|
+|Open points|None.|
+
+#### Test support
+
+|Part|Content|
+|-|-|
+|Responsibility|Holds what the tests of several crates share, which is a database of its own for each test with the migrations of all contexts, the wait for a request that waits for a lock and the settings that lead a test to the services of its checkout.|
+|Interface|Functions that create an empty or a migrated database, wait for a lock or read a setting.|
+|Place in the source code|`server/support/testing`|
 |Open points|None.|
 
 #### Binary

@@ -20,7 +20,7 @@ flowchart TD
 |Adapters|Inbound adapters call use cases. Outbound adapters implement secondary ports.|application and domain|
 |Frameworks|The web framework, the database library and the mail library|not applicable|
 
-The ring of frameworks is not part of the diagram. Libraries sit outside the code of Adunata, and only adapters, the building block web and the binary use them. The domain and the application know no database, no HTTP and no mail. The one library they may use is the one for calendar days. It does no I/O, and the rules about days need its arithmetic. An own type for a day was rejected, because it repeats that arithmetic.
+The ring of frameworks is not part of the diagram. Libraries sit outside the code of Adunata, and only adapters, the building blocks web and test support and the binary use them. The domain and the application know no database, no HTTP and no mail. The one library they may use is the one for calendar days. It does no I/O, and the rules about days need its arithmetic. An own type for a day was rejected, because it repeats that arithmetic.
 
 The technical building block [web](05-building-block-view.md#web) holds what the inbound adapters of every context share, such as the field error and its answer. It knows no context, and only adapter crates and the binary use it. A type near HTTP in the shared kernel was rejected, because every domain would then see it. A copy per context was rejected too, because the OpenAPI document would then describe the same field error once per context.
 
