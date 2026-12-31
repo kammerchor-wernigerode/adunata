@@ -2169,6 +2169,7 @@ describe('focus when a button that mails the line-up of a project leaves the pag
     const findNobodyLeft = holdReadAfterFailedSend('notifications', notifiableMembers(2))
     renderApp('/projects/7')
     const trigger = await screen.findByRole('button', { name: 'Notify line-up (2)' })
+    const focus = vi.spyOn(screen.getByRole('heading', { level: 1 }), 'focus')
     const dialog = await openNotification(2)
     await failSend(dialog, 'Notify')
     const style = document.head.appendChild(document.createElement('style'))
@@ -2181,6 +2182,7 @@ describe('focus when a button that mails the line-up of a project leaves the pag
     await waitFor(() => expect(dialog.isConnected).toBe(false))
     expect(trigger.isConnected).toBe(false)
     await waitFor(() => expect(focusedHeading()).toBe('H1 Weihnachtsoratorium'))
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]])
   })
 })
 

@@ -34,13 +34,13 @@ type MailLineUpProps = {
   onFailed: () => Promise<void>
 }
 
-function focusMainHeading(options?: FocusOptions) {
-  document.querySelector<HTMLElement>('main h1')?.focus(options)
+function focusMainHeading() {
+  document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true })
 }
 
 function handFocusOnWhenRemoved(button: HTMLButtonElement) {
   return () => {
-    if (document.activeElement === button) focusMainHeading({ preventScroll: true })
+    if (document.activeElement === button) focusMainHeading()
   }
 }
 
