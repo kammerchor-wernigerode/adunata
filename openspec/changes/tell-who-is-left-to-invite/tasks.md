@@ -61,7 +61,7 @@
 - [x] 11.2 In `GatheringForm.tsx`, set `remindable` in the cached rows after a save. Verify the scenario "Deadline extended".
 - [x] 11.3 In `MemberForm.tsx`, raise `leftToInvite` in the cached overviews when a saved member is active and was not before. Verify the scenario "Member added", also with a member who was inactive and has a row.
 - [x] 11.4 In `invite/index.tsx`, take the gathering from the loader and do not load it again when the page opens. Verify with a list that takes longer than 10 seconds that the title shows together with the choice and that no second request for the gathering goes out.
-- [ ] 11.5 In `MemberForm.tsx`, count a member who became active only once per form. Verify with a role that fails to save and a second save.
+- [x] 11.5 In `MemberForm.tsx`, count a member who became active only once per form. Verify with a role that fails to save and a second save.
 
 ## Workflow follow-up
 

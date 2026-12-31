@@ -24,7 +24,7 @@ import type { Gathering, GatheringLineUpMember, Member, OverviewRow } from '@/ap
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
-import { gone } from '@/testing/answers'
+import { failedText, failure, gone } from '@/testing/answers'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressWithFocusOnBody, recordAlerts, renderApp, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
 import { pendingInvitations } from '@/testing/pendingInvitations'
@@ -700,5 +700,22 @@ describe('counts after a change on another page while the overview fails', () =>
     await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
     await screen.findByRole('region', { name: 'Responses' })
     expect(screen.queryAllByRole('link', { name: 'Invite more members' })).toHaveLength(offered ? 1 : 0)
+  })
+
+  it('counts a member who became active only once when the role fails and the organizer saves again', async () => {
+    const inactive: Member = { ...ada, id: 3, firstName: 'Emilie', lastName: 'Mayer', active: false }
+    const { router, queryClient } = await openMemberForm('/members/3', [ada, inactive])
+    server.use(
+      http.put('*/api/members/3', () => HttpResponse.json({ ...inactive, active: true })),
+      http.put('*/api/organizers/3', failure, { once: true }),
+      http.put('*/api/organizers/3', () => new HttpResponse(null, { status: 204 })),
+    )
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Active' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Organizer' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText(failedText)
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
+    expect(queryClient.getQueryData(getOverviewQueryKey(5))).toMatchObject({ data: { leftToInvite: 1 } })
   })
 })

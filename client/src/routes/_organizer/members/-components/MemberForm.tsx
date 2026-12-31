@@ -56,6 +56,7 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
   const [question, setQuestion] = useState<{ count: number; values: MemberValues }>()
   const [asking, setAsking] = useState(false)
   const focusAfterQuestion = useRef<string>(undefined)
+  const countedAsActive = useRef(member?.active ?? false)
   const failedToLoad = useFailedToLoad()
   const sectionsQuery = useListSections()
   const loadedSections = availableData(sectionsQuery)
@@ -128,7 +129,10 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
     else if (result.status === 422 && namesField(result.data.errors)) report(result.data.errors)
     else if (result.status !== 200 && result.status !== 201) return messageOfAnswer(result, memberTexts)
     else {
-      if (result.data.active && !member?.active) countNewlyActive(queryClient, member)
+      if (result.data.active && !countedAsActive.current) {
+        countNewlyActive(queryClient, member)
+        countedAsActive.current = true
+      }
       if (!(await finished(() => (member && chosen !== shownRole ? saveRole(member.id, chosen) : done())))) await refuse(noAnswer)
     }
     return true
