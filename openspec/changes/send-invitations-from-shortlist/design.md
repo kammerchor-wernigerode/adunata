@@ -6,7 +6,7 @@ See `proposal.md` for the motivation and the specs for the behavior. These facts
 
 - `ask` in `server/participation/application/src/projects.rs` holds the named members and then the project, reads the line-up under that lock, skips members who are inactive, in the line-up or taken off every gathering by hand, and queues the mails in the same transaction. `LineUp::ask` takes a member off the shortlist.
 - `shortlisted_members` in the same file reads only the members. It knows neither gatherings nor standings.
-- `MailLineUp.tsx` renders the button and the dialog of "Notify line-up" and "Remind line-up" as one component. When the button goes, the dialog goes with it.
+- `MailLineUp.tsx` renders the button and the dialog of "Notify line-up" and "Remind line-up" as one component. The dialog outlives its button. After a failed send its names follow the new read of the line-up, and without a recipient it offers only "Back".
 - `ProjectShortlist.tsx` shows its box only while a member is shortlisted.
 - `showSent` in the page of a project marks the queries stale, waits for the line-up and then shows the notice with the focus.
 - `MailQuestion.tsx` and `ProjectLinkSection.tsx` already keep a question open while the page behind it reads its data again.
@@ -20,7 +20,7 @@ See `proposal.md` for the motivation and the specs for the behavior. These facts
 
 **Non-Goals:**
 
-- The behavior of "Notify line-up" and "Remind line-up" after a lost answer. Issue #796 covers it.
+- The behavior of "Notify line-up" and "Remind line-up". The change `correct-edge-cases-of-line-up-mails` describes it, also after a lost answer.
 - A key that makes requests idempotent. The state "Shortlisted" already ends with the first send.
 
 ## Decisions
@@ -57,7 +57,7 @@ The dialog counts the upcoming gatherings of the project, as the step "Check" of
 
 The dialog of `MailLineUp.tsx` serves the new send too, instead of a copy. The part with title, text, names, error and buttons is separated from the button, so that `ProjectShortlist.tsx` can render it outside the box. The two existing sends keep their behavior.
 
-The dialog of the shortlist keeps the recipients and the text from the moment it opened. So the request names whom the organizer read, and a new read of the page neither changes the names under the eyes of the organizer nor closes the dialog. Dropping recipients who are asked meanwhile was rejected, because after a lost answer the dialog would be empty beside its error. A second press is safe, because the server skips everybody who is no longer shortlisted.
+The dialog of the shortlist keeps the recipients and the text from the moment it opened. So the request names whom the organizer read, and a new read of the page neither changes the names under the eyes of the organizer nor closes the dialog. Following the new read, as the dialogs of the line-up do, was rejected. After a lost answer nobody would be left, and the organizer could not press again to learn that everybody was invited. A second press is safe, because the server skips everybody who is no longer shortlisted.
 
 When the dialog closes and the button is gone, the focus goes to the main heading, as `user-interface` asks for a question before a mail to one member.
 
@@ -91,4 +91,4 @@ No decision of this change needs a record. The route has its section, and the ot
 - [An organizer reads the error after a lost answer and presses again] → The server mails nobody twice, and the notice says "Nobody new to invite." beside the asked members.
 - [The server is still working when the page reads again after a lost answer] → The page can show the old shortlist for a while. A second press waits for the lock of the project and then finds nobody left.
 - [Separating the dialog from its button can break "Notify line-up" and "Remind line-up"] → Do it in a commit of its own without a change of behavior. Their existing tests stay as they are.
-- [Issue #796 changes `MailLineUp.tsx` too] → This change leaves the behavior of both sends alone, so the later of the two only has to follow the new shape of the component.
+- [The dialogs of the line-up follow a new read and the dialog of the shortlist does not] → The shared dialog gets its recipients from outside. `MailLineUp.tsx` hands over the newest ones and says when nobody is left, and `ProjectShortlist.tsx` hands over those from the moment it opened.

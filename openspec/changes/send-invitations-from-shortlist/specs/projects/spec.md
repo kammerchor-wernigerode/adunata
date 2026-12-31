@@ -56,7 +56,7 @@ A send from the shortlist SHALL skip without a refusal each named member who is 
 - **THEN** Adunata answers with status 422 and the code `noOpenGathering`, Mia stays on the shortlist and no mail is queued
 
 ### Requirement: Button "Send invitations" in the section "Shortlisted"
-The box of the section "Shortlisted" SHALL offer "Send invitations ({count})", in German "Einladungen senden ({count})", with the variant `outline`. It SHALL stand to the right of "Not invited yet". On a page so narrow that its sections run edge to edge, and where both do not fit side by side, it SHALL stand below that text. `{count}` SHALL be part of the accessible name.
+The box of the section "Shortlisted" SHALL offer "Send invitations ({count})", in German "Einladungen senden ({count})", with the variant `outline`. It SHALL stand to the right of "Not invited yet". On a page so narrow that its sections run edge to edge it SHALL always stand below that text. On a wider page it SHALL stand below it only when both do not fit side by side. `{count}` SHALL be part of the accessible name.
 
 #### Scenario: Wide and narrow
 - **WHEN** a project with an upcoming gathering that takes responses shortlists 21 active members and its page is shown at 1280 px and at 390 px
