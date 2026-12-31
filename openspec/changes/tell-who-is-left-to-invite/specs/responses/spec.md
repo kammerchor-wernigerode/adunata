@@ -64,7 +64,7 @@ The page of a gathering SHALL request neither `GET /api/members` nor `GET /api/g
 - **THEN** the summary shows "Remind 2 members", in German "2 Mitglieder erinnern", and "Notify line-up (1)", in German "Mitwirkende benachrichtigen (1)"
 
 ### Requirement: Page of a gathering after a send of invitations
-After a successful send of invitations the page of the gathering SHALL treat the members of the send as invited, also while the overview still loads again. It SHALL count each of them only once, also when the overview loaded after the send.
+After a successful send of invitations the page of the gathering SHALL treat the members of the send as invited, also while the overview still loads again. It SHALL count each of them only once, also when the overview loaded during or after the send.
 
 #### Scenario: First invitations
 - **WHEN** an organizer invites one of three active members to a gathering without invitations and the overview has not loaded again yet
@@ -77,6 +77,10 @@ After a successful send of invitations the page of the gathering SHALL treat the
 #### Scenario: Overview from after the send
 - **WHEN** an organizer invites two of three active members to a gathering without invitations, the overview loads while the page of the gathering opens and the reload after it has no answer yet
 - **THEN** the page shows "Invite more members", in German "Weitere Mitglieder einladen", and not "Every active member is invited.", in German "Alle aktiven Mitglieder sind eingeladen."
+
+#### Scenario: Overview read during the send
+- **WHEN** an organizer invites every member who was left, the server reads the overview for a link that the pointer rests on before it saves the invitations, and the reload after the send has no answer yet
+- **THEN** the page shows "Every active member is invited.", in German "Alle aktiven Mitglieder sind eingeladen.", and no link to invite
 
 ### Requirement: Reminder after a resend that renews a link
 After an organizer has sent an invitation again to a pending member whose link was revoked, the page of the gathering SHALL count the member for the reminder if the reminder reaches the member, also when the overview fails to load again.

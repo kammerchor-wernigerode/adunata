@@ -26,6 +26,10 @@
 
 ## 5. Close the gaps after a send and a resend
 
-- [x] 5.1 In `invite/index.tsx`, lower `leftToInvite` before the page of the gathering opens and only in the overview from before the send. Verify the scenario "Overview from after the send" with an overview that is out of date and with one that has never loaded.
+- [x] 5.1 In `invite/index.tsx`, lower `leftToInvite` before the page of the gathering opens, without counting a member twice. Verify the scenario "Overview from after the send" with an overview that is out of date and with one that has never loaded.
 - [x] 5.2 In `MailNotice.tsx`, set `remindable` in the row that a resend changes. Verify both scenarios of "Reminder after a resend that renews a link" with an overview that fails to load again.
 - [x] 5.3 Let the loader of `invite/index.tsx` wait for the lists of the choice. Verify with a held list that the title does not show without the choice.
+
+## 6. Count right while the overview loads during a send
+
+- [ ] 6.1 In `invite/index.tsx`, cancel a running load of the overview after a successful send and set `leftToInvite` to what the choice still offers, unless the overview holds a lower number. Verify the scenario "Overview read during the send" with an overview that answers before the send ends and with one that answers after it.
