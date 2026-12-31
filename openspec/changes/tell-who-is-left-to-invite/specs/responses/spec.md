@@ -113,6 +113,14 @@ After a successful send of invitations the page of the gathering SHALL treat the
 - **WHEN** an organizer invites every member who was left, one of them has the same name as a member invited before, and the reload after the send has no answer yet
 - **THEN** the page shows "Every active member is invited." and no link to invite
 
+#### Scenario: Second send to a namesake
+- **WHEN** two active members with the same name are left, an organizer invites one of them, the overview loads with the row of that member, the organizer invites the other one before the invitations have loaded again, and the reload of the overview after the second send has no answer yet
+- **THEN** the page shows "Every active member is invited." and no link to invite
+
+#### Scenario: Send that invites nobody
+- **WHEN** an organizer sends invitations to one member for a gathering without invitations, the server answers that it invited nobody because the member is inactive or invited already, and the overview has not loaded again yet
+- **THEN** the page of the gathering shows the section "Invitations" while it loads and says neither "Nobody invited yet" nor "Every active member is invited." nor offers to invite
+
 ### Requirement: Reminder after a resend that renews a link
 After an organizer has sent an invitation again to a pending member whose link was revoked, the page of the gathering SHALL count the member for the reminder if the reminder reaches the member, also when the overview fails to load again.
 
