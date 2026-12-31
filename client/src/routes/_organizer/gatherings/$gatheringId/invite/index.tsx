@@ -48,6 +48,8 @@ import { type GatheringLoad, loadGathering } from '../../-components/loadGatheri
 
 type InviteSearch = { step?: 'check' }
 
+const unknownInvitationId = 0
+
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invite/')({
   staticData: { steps: [destinationSteps.gatherings, gatheringStep, { to: '/gatherings/$gatheringId/invite', text: 'invite-title' }] },
   validateSearch: (search: Record<string, unknown>): InviteSearch => (search.step === 'check' ? { step: 'check' } : {}),
@@ -167,16 +169,21 @@ function InvitePage() {
       gone: 'error-gathering-gone',
       request: () => invite(id, { memberIds: chosen.map((member) => member.id) }),
       openNextPage: async (count) => {
-        await countInvitedInOverview()
+        await countInvitedInOverview(count)
         return navigate({ to: '/gatherings/$gatheringId', params: { gatheringId }, state: { invited: count } })
       },
       refreshLists,
     })
   }
 
-  async function countInvitedInOverview() {
+  async function countInvitedInOverview(count: number) {
     const queryKey = getOverviewQueryKey(id)
     await queryClient.cancelQueries({ queryKey })
+    const held = queryClient.getQueryData<overviewResponse>(queryKey)
+    if (count === 0 && held?.status === 200 && held.data.rows.length === 0) {
+      queryClient.removeQueries({ queryKey })
+      return
+    }
     changeCached<overviewResponse>(queryClient, queryKey, (cached) => (cached.status === 200 ? { ...cached, data: withInvited(cached.data) } : cached))
     await queryClient.invalidateQueries({ queryKey, refetchType: 'none' })
   }
@@ -195,15 +202,16 @@ function InvitePage() {
   function withoutNewRow(rows: OverviewRow[]) {
     const known = new Set(invitationList?.map((invitation) => invitation.id))
     const newRows = rows.filter((row) => !known.has(row.invitationId))
-    return chosen.filter((member) => {
-      const own = newRows.findIndex((row) => row.firstName === member.firstName && row.lastName === member.lastName)
-      if (own >= 0) newRows.splice(own, 1)
-      return own < 0
-    })
+    const takeRow = ({ firstName, lastName }: { firstName: string; lastName: string }) => {
+      const own = newRows.findIndex((row) => row.firstName === firstName && row.lastName === lastName)
+      return own >= 0 && newRows.splice(own, 1).length > 0
+    }
+    invitationList?.filter((invitation) => invitation.id === unknownInvitationId).forEach(takeRow)
+    return chosen.filter((member) => !takeRow(member))
   }
 
   function addInvitedToList() {
-    const added = chosen.map(({ id: memberId, firstName, lastName }) => ({ id: 0, memberId, firstName, lastName, linkActive: true, notified: true }))
+    const added = chosen.map(({ id: memberId, firstName, lastName }) => ({ id: unknownInvitationId, memberId, firstName, lastName, linkActive: true, notified: true }))
     changeCached<listInvitationsResponse>(queryClient, getListInvitationsQueryKey(id), (cached) => (cached.status === 200 ? { ...cached, data: [...cached.data, ...added] } : cached))
   }
 

@@ -52,5 +52,5 @@
 
 ## 10. Count right after a second send and after a send that invites nobody
 
-- [ ] 10.1 In `invite/index.tsx`, let each member of an earlier send whose invitation has no id yet take a new row before the members of the send do. Verify the scenario "Second send to a namesake" with the invitations held back.
-- [ ] 10.2 Drop a cached overview without rows when the server answers that the send invited nobody. Verify the scenario "Send that invites nobody" with a held overview.
+- [x] 10.1 In `invite/index.tsx`, let each member of an earlier send whose invitation has no id yet take a new row before the members of the send do. Verify the scenario "Second send to a namesake" with the invitations held back.
+- [x] 10.2 Drop a cached overview without rows when the server answers that the send invited nobody. Verify the scenario "Send that invites nobody" with a held overview.
