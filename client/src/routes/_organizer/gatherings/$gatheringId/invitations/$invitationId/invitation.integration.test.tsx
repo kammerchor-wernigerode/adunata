@@ -11,6 +11,7 @@ import {
   getGetGatheringMockHandler,
   getLegalLinksMockHandler,
   getListInvitationsMockHandler,
+  getListLineUpAtMockHandler,
   getListMembersMockHandler,
   getListSectionsMockHandler,
   getOverviewMockHandler,
@@ -285,6 +286,55 @@ describe('invitation page for organizers', () => {
     await userEvent.click(screen.getAllByRole('link', { name: 'Rehearsal weekend' })[0]!)
     expect(await screen.findByRole('region', { name: 'Responses' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Remind/ })).toBeNull()
+  })
+
+  const revoked: OverviewRow = { ...sophie, linkActive: false, remindable: false, mail: 'sent' }
+
+  it.each([
+    ['a pending member', revoked, {}, ['Remind one member']],
+    ['a member not notified before', { ...revoked, notified: false, notifiable: true }, {}, ['Remind one member']],
+    ['an inactive member in a project', { ...revoked, active: false }, { projectIds: [7], projects: [{ id: 7, name: 'Oratorio' }] }, []],
+    ['a member with an answer', { ...revoked, status: 'accepted' as const }, {}, []],
+  ])('counts for the reminder only who gets it after a resend to %s while the overview fails', async (_, row, gathering, buttons) => {
+    server.use(getListLineUpAtMockHandler([]))
+    invitationPage({ row, gathering })
+    await screen.findByRole('button', { name: 'Send invitation' })
+    server.use(
+      http.post('*/api/invitations/40/resend', () => new HttpResponse(null, { status: 204 })),
+      http.get('*/api/gatherings/5/overview', () => new HttpResponse(null, { status: 500 })),
+    )
+    await confirmQuestion('Send invitation')
+    await screen.findByText('New link resent to Sophie.')
+    await userEvent.click(screen.getAllByRole('link', { name: 'Rehearsal weekend' })[0]!)
+    await screen.findByRole('region', { name: 'Responses' })
+    expect(screen.queryAllByRole('button', { name: /^(Remind|Notify)/ }).map(labelOf)).toEqual(buttons)
+  })
+
+  it('no longer counts the member for the reminder after the link was revoked while the overview fails', async () => {
+    invitationPage()
+    const revoke = await screen.findByRole('button', { name: 'Revoke link' })
+    server.use(
+      http.post('*/api/invitations/40/revocation', () => new HttpResponse(null, { status: 204 })),
+      http.get('*/api/gatherings/5/overview', () => new HttpResponse(null, { status: 500 })),
+    )
+    await userEvent.click(revoke)
+    await screen.findByText('Link of Sophie revoked.')
+    expect(screen.queryByRole('button', { name: 'Revoke link' })).toBeNull()
+    await userEvent.click(screen.getAllByRole('link', { name: 'Rehearsal weekend' })[0]!)
+    await screen.findByRole('region', { name: 'Responses' })
+    expect(screen.queryByRole('button', { name: /^Remind/ })).toBeNull()
+  })
+
+  it('says that the link is revoked while the overview has no answer yet', async () => {
+    invitationPage()
+    const revoke = await screen.findByRole('button', { name: 'Revoke link' })
+    const overview = heldRequest('*/api/gatherings/5/overview')
+    server.use(http.post('*/api/invitations/40/revocation', () => new HttpResponse(null, { status: 204 })), overview.handler)
+    await userEvent.click(revoke)
+    await overview.asked()
+    await act(resultRendered)
+    expect(screen.queryByText('Link of Sophie revoked.')).toBeTruthy()
+    overview.answer(new HttpResponse(null, { status: 500 }))
   })
 
   it('returns the focus to "Save response" after a failed save', async () => {

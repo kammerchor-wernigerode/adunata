@@ -5,7 +5,7 @@ import { DestructiveQuestion } from '@/components/DestructiveQuestion'
 import { useTranslate } from '@/l10n/translate'
 import { messageOfAnswer } from '@/lib/refusal'
 import { orFallback } from '@/lib/succeeded'
-import { showQueuedMail } from './queuedMail'
+import { changeOverviewRows } from '../../-components/overviewRows'
 
 type CancelGatheringProps = {
   gathering: Gathering
@@ -31,7 +31,7 @@ export function CancelGathering({ gathering, onCancelled, onQuestionChange }: Ca
     const cancelledOrEndedMeanwhile = status === 422
     if (status !== 204 && !cancelledOrEndedMeanwhile) return messageOfAnswer(response, { gone: 'error-gathering-gone' })
     const endedMeanwhile = response.status === 422 && response.data.errors.some(({ code }) => code === 'ended')
-    if (!endedMeanwhile) await showQueuedMail(queryClient, gathering.id, (row) => (row.notified ? { ...row, mail: 'waiting' } : row))
+    if (!endedMeanwhile) await changeOverviewRows(queryClient, gathering.id, (row) => (row.notified ? { ...row, mail: 'waiting' } : row))
     await onCancelled()
     return true
   }
