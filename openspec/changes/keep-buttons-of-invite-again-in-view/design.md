@@ -12,7 +12,7 @@ A static copy of this layout, measured in Chromium at 320 × 568 px with two las
 
 **Goals:**
 
-- One rule for the height of the list that holds for any number of members.
+- The list scrolls for any number of members. One or two members keep whole rows where the tallest does not fit, and from three members on the list is at least 8 rem high.
 
 **Non-Goals:**
 
@@ -21,18 +21,26 @@ A static copy of this layout, measured in Chromium at 320 × 568 px with two las
 
 ## Decisions
 
-### A short list scrolls only where at least 8 rem are left for it
+### A short list scrolls only where its tallest row fits
 
 The list may shrink for any number of members. From three members on its least height is 8 rem, as today, so that a long list never pushes the buttons far away.
 
-A list of one or two members has no least height in CSS. A ref callback on the list measures the room that the greatest height of the dialog leaves beside text and buttons. Below 8 rem the list gets `flex-shrink: 0`, keeps the full height of its rows and the whole dialog scrolls, as today. With 8 rem or more it shrinks and scrolls. A `ResizeObserver` on the dialog and its children repeats the measurement when the window, the size of the text, the question or the alert changes, as `ActionBar` and `TwoGroups` do. The room does not depend on the current height of the list, so the result cannot flip back and forth.
+The requirement lets the whole dialog scroll only where text and buttons leave no room for the list, and it does not allow a cut name. For one or two members both hold together when room that is lower than the tallest row counts as no room. A list that scrolls there would never show that name as a whole. The rule of the issue stays as it is, and a list with enough room for each row scrolls as the issue asks.
+
+A ref callback on the list measures the room that the greatest height of the dialog leaves beside text and buttons. Where the tallest row does not fit, the list gets `flex-shrink: 0`, keeps the full height of its rows and the whole dialog scrolls, as today. Otherwise it shrinks and scrolls. A `ResizeObserver` on the dialog and its children repeats the measurement when the window, the size of the text, the question or the alert changes, as `ActionBar` and `TwoGroups` do. The browser rounds the measured heights to whole pixels, so a list at its full height shrinks again only with 2 px to spare. That keeps it from flipping back and forth at the limit.
 
 At 390 × 844 px with text at 200 %, title, question and buttons alone are higher than the dialog. A list that shrinks there shows 88 px of a row of 608 px, or one of two short names.
+
+### The dialog stays at its end when the list gets its full height
+
+The message of a failed sending takes room from the list. When the tallest row no longer fits, the list grows to its full height and would push the message and the buttons out of view. The dialog then scrolls to its end, where message and buttons stand. It does not scroll while the focus is in the list, so that the focused checkbox stays where it is.
 
 Alternatives considered:
 
 - A least height of 2.75 rem per member needs no measurement, but a row with a long name or enlarged text is much higher, so the list shows only a part of a row.
 - `min-h-32` for every number of members leaves empty room below one or two short names and still cuts a high row.
+- A limit of 8 rem for one or two members still cuts a row that is higher than that.
+- Full height whenever the rows do not all fit never cuts a row, but then a short list never scrolls and the fault of the issue stays.
 - A media query for the height of the window cannot tell how much room text and buttons take, because that depends on how their lines wrap.
 
 ### The test proves that the dialog itself does not scroll
@@ -45,4 +53,5 @@ The change affects no section of `docs/arc42/`. The height of one list is a deta
 
 ## Risks / Trade-offs
 
+- [Names that make a row higher than the room, such as 100 wide letters on a small screen, let the whole dialog scroll] → The name stays readable as a whole, and "Back" has the focus and is in view.
 - [Two long names with enlarged text make a dialog that scrolls far] → The names stay readable as a whole, and the dialog did the same before this change.
