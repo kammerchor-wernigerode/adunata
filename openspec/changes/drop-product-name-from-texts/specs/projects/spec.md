@@ -333,6 +333,40 @@ When the read after a failed send finds no recipient, the dialog SHALL stay open
 - **WHEN** an organizer confirms "Notify line-up (11)", the server notifies the 11 members, who all have an open gathering, and its answer never arrives
 - **THEN** the dialog "Notify the line-up?" shows "The server did not answer. Try again in a moment." and offers only "Back", and once the organizer pressed "Back" the section offers "Remind line-up (11)" and no "Notify line-up" and the main heading has the focus
 
+### Requirement: Failed send from the shortlist
+When a send fails, the dialog SHALL stay open and show the text that "Text of a failed action" of `user-interface` gives in a region with `role="alert"`. An unknown project SHALL give "This project no longer exists.". A send that Adunata refuses or that fails before it is stored SHALL change nothing.
+
+#### Scenario: Server fails
+- **WHEN** the server answers the send with status 500 and an identifier
+- **THEN** the dialog stays open with its names and "This did not work. If it happens again, tell the operator the error {id}."
+
+#### Scenario: Database fails in the middle
+- **WHEN** the database fails after the first of two mails is queued
+- **THEN** both members stay on the shortlist, nobody is asked and the outbox holds no new mail
+
+#### Scenario: Project deleted meanwhile
+- **WHEN** the server answers the send with status 404
+- **THEN** the dialog stays open and shows "This project no longer exists."
+
+### Requirement: Reading the page again after a failed send from the shortlist
+After a failed send, unless the project is gone or the session ended, the page SHALL read its data again. The dialog SHALL stay open with its error, also when the page then no longer offers the button or shows no box.
+
+#### Scenario: Lost answer of a send that took effect
+- **WHEN** a project shortlists Mia and Ben, the server invites both, the answer is lost and the page has read its data again
+- **THEN** the dialog still shows "The server did not answer. Try again in a moment.", and behind it the section reads "Shortlisted (0)" and the trigger "Asked (2)"
+
+#### Scenario: Closing after the lost answer
+- **WHEN** the organizer then presses "Back"
+- **THEN** the dialog closes, the page offers no button "Send invitations" and the main heading has the focus
+
+#### Scenario: Second press after the lost answer
+- **WHEN** the organizer presses "Send invitations" in that dialog once more instead
+- **THEN** no further mail is queued, the links of the first mails still work and "Nobody new to invite." holds the focus
+
+#### Scenario: Lost request
+- **WHEN** the request never reached the server
+- **THEN** the dialog shows the same error, both members are still under "Shortlisted (2)" and a second press invites them
+
 ## REMOVED Requirements
 
 ### Requirement: Reply sentence of the mail "Invite again" with the name of the ensemble

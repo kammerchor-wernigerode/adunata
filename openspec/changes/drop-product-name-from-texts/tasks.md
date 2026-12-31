@@ -16,4 +16,4 @@
 
 ## Workflow follow-up
 
-- Archive `keep-project-shortlist` and `correct-edge-cases-of-line-up-mails` before this change, as design.md says.
+- Archive `keep-project-shortlist`, `correct-edge-cases-of-line-up-mails` and `send-invitations-from-shortlist` before this change, as design.md says.
