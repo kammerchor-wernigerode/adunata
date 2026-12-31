@@ -2245,7 +2245,7 @@ describe('notify members', () => {
     expect(within(await rowOf('Clara Schmidt')).queryByText('Inactive')).toBeNull()
   })
 
-  it('counts only notified active members with an active link for the reminder in a project', async () => {
+  it('counts only the rows marked as remindable for the reminder in a project', async () => {
     const pending = { ...base, ...silent, status: 'pending' as const, changedBy: null, changedAt: null, remindable: true }
     projectPage(
       inProject,

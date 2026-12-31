@@ -748,6 +748,12 @@ describe('area of the page of a gathering that fails', () => {
     expect(alerts()).toEqual([])
   })
 
+  it.each(['line-up', 'sections'])('shows no failure of the %s outside of a project, which it does not need there', async (data) => {
+    await pressedGathering(http.get(data === 'line-up' ? '*/api/gatherings/5/line-up' : '*/api/sections', failure))
+    expect(await within(invitations()).findByText('Every active member is invited.')).toBeTruthy()
+    expect(alerts()).toEqual([])
+  })
+
   it('announces no end of the loading when one area fails and the other one arrives', async () => {
     const [overview, lineUp] = [ofResponses(), ofLineUp()]
     const { clock } = await pressedGathering(getGetGatheringMockHandler(inProject), overview.handler, lineUp.handler)
