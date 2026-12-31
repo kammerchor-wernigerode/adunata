@@ -85,7 +85,7 @@ A list that does not fit SHALL scroll inside the dialog, so that text and button
 - **THEN** both names are visible as a whole, every control can be reached and nothing scrolls sideways
 
 ### Requirement: Focus and closing of the dialog "Invite asked members again?"
-The dialog SHALL place the focus and close as "Focus and closing of the dialog "Send invitations?"" describes, with "Invite again" in the section "Asked" as the button that opened it. While the send runs the checkboxes SHALL be disabled too.
+The dialog SHALL place the focus and close as "Focus and closing of the dialog "Send invitations?"" describes, with "Invite again" in the section "Asked" as the button that opened it. While the send runs the checkboxes SHALL be disabled too, and "Invite again" in the section SHALL stay locked when the organizer leaves the page and comes back.
 
 #### Scenario: Closing without a send
 - **WHEN** an organizer opens the dialog and presses Enter, another time Escape and another time clicks outside it
@@ -94,6 +94,10 @@ The dialog SHALL place the focus and close as "Focus and closing of the dialog "
 #### Scenario: During the send
 - **WHEN** an organizer presses "Invite again" in the dialog and then Escape before the server answers
 - **THEN** the dialog stays open, and "Back", "Invite again" and every checkbox are disabled
+
+#### Scenario: Page left during the send
+- **WHEN** an organizer presses "Invite again" in the dialog, goes back and then forward in the browser before the server answers and presses "Invite again" in the section
+- **THEN** no dialog opens and no second request goes out, and after the answer "Invite again" in the section is enabled
 
 #### Scenario: Button gone
 - **WHEN** the page no longer offers "Invite again" in the section, because it read its data again after a failed send, and the organizer presses "Back"

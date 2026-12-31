@@ -53,6 +53,10 @@ The server can skip every ticked member, for example when the only one joined th
 
 The checkboxes are disabled while the send runs, so that the ticks beside an error are those of the failed request.
 
+### One send per project at a time
+
+The state of the send belongs to the project and not to the open page, as the removed page kept it. So "Invite again" in the section stays locked when an organizer leaves the page during the send and comes back. A second send would mail the same members again and end the links of the first mail.
+
 ### Room for the list
 
 Only the list scrolls. It gives way first, and title, text and buttons keep their height. It keeps a small least height. When text and buttons then leave too little room, for example at 390 px with text at 200 %, the whole dialog scrolls as `DialogContent` does today. The list needs room at its edges, because a scrolling box cuts the focus mark and the enlarged press area of a checkbox.
@@ -76,6 +80,7 @@ The building block view already describes both routes, and both stay. No decisio
 ## Risks / Trade-offs
 
 - [After a lost answer a second press sends a second mail, and the link of the first one stops working] → Accepted. The route invites asked members again by design, and the error stays in view. The newest mail always holds the link that works.
+- [An organizer who left the page during the send sees neither the notice nor the error after coming back] → Accepted, as for the other mails of the project. The page reads its data again.
 - [Another organizer stops asking a member while the dialog is open, and the send asks the member anew] → Accepted, as on the removed page. The route cannot tell the two cases apart, and the issue keeps the route.
 - [A tab that is open during the update can still hold markers of sent invitations in its session storage] → They hold no name and go with the tab.
 - [Shared code loses switches that the page of a gathering might need] → Its tests stay, and those that ran for projects and gatherings go on for gatherings.
