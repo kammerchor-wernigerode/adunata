@@ -17,6 +17,10 @@ No text of an interface and no mail SHALL name the product "Adunata". Exceptions
 - **WHEN** the operator set neither the name of the ensemble nor a contact mail address and Adunata sends a sign-in mail and a reminder in each language
 - **THEN** neither the subject nor the HTML part nor the plain text part of any of them names "Adunata"
 
+#### Scenario: Third-party notices and icon
+- **WHEN** someone opens `/licenses.txt` or the file of the icon
+- **THEN** its first line or its title still names "Adunata", because both belong to the product and are no texts of an interface
+
 ## MODIFIED Requirements
 
 ### Requirement: Switch to a language whose texts do not load

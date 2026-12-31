@@ -19,6 +19,7 @@ A search of both catalogs, the client and the mail code found the texts of the i
 
 - The sender that the operator configures, logs and configuration errors, the calendar `PRODID`, the product site and generated API descriptions stay.
 - `product-name` and the title in `client/index.html` stay. The requirement in `localization` names this title and the `PRODID` as exceptions.
+- The first line of `/licenses.txt` and the title in `client/public/favicon.svg` stay. The notices name the software they belong to, and the icon belongs to the product. A scenario of the requirement says that neither is a text of an interface.
 - No new wording beyond the table of the issue, and no renamed keys.
 
 ## Decisions
