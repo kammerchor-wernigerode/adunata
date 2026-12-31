@@ -23,121 +23,71 @@
       project = (fromTOML (builtins.readFile ./server/Cargo.toml)).workspace.package;
       inherit (project) version;
 
+      toolsOf = pkgs: (import ./nix/toolchain.nix { inherit pkgs; }).tools;
       linuxPkgsOf =
         pkgs:
         nixpkgs.legacyPackages.${
           builtins.replaceStrings [ "darwin" ] [ "linux" ] pkgs.stdenv.hostPlatform.system
         };
 
-      toolchainOf = pkgs: import ./nix/toolchain.nix { inherit pkgs; };
-      toolsOf = pkgs: (toolchainOf pkgs).tools;
-
-      build =
+      partsOf =
         pkgs:
         let
           craneLib = crane.mkLib pkgs;
-          tools = toolsOf pkgs;
-          clientParts = import ./nix/client.nix { inherit pkgs tools version; };
-          inherit (clientParts) client;
-
+          toolchain = import ./nix/toolchain.nix { inherit pkgs; };
+          inherit (toolchain) tools;
+          client = import ./nix/client.nix { inherit pkgs tools version; };
           compliance = import ./nix/compliance.nix {
             inherit
               pkgs
               craneLib
               tools
               project
-              client
               ;
-            linuxImagePackages = (build (linuxPkgsOf pkgs)).imagePackages;
+            inherit (client) client;
+            linuxImagePackages = (partsOf (linuxPkgsOf pkgs)).compliance.imagePackages;
             nixpkgsRevision = nixpkgs.rev;
           };
-          inherit (compliance)
-            archiveSbom
-            clientWithNotices
-            imageNotices
-            imagePackages
-            versionOf
-            ;
-
-          serverParts = import ./nix/server.nix {
+          server = import ./nix/server.nix {
             inherit
               pkgs
               craneLib
               tools
               version
-              clientWithNotices
               ;
+            inherit (compliance) clientWithNotices;
           };
-          inherit (serverParts) server serverTests integrationTestArgsWith;
-
           schemaCompatibility = import ./nix/schema-compatibility.nix {
-            inherit
-              pkgs
-              tools
-              version
-              serverTests
-              integrationTestArgsWith
-              ;
+            inherit pkgs tools version;
+            inherit (server) serverTests integrationTestArgsWith;
             source = self;
           };
-
-          releaseParts = import ./nix/release.nix {
-            inherit
-              pkgs
-              tools
-              server
-              compliance
-              ;
+          release = import ./nix/release.nix {
+            inherit pkgs tools compliance;
+            inherit (server) server;
+          };
+          repository = import ./nix/repository.nix {
+            inherit pkgs tools;
+            source = self;
           };
         in
         {
           inherit
+            toolchain
             client
+            compliance
             server
-            imagePackages
-            ;
-          inherit (compliance)
-            crateNoticeLicenses
-            imageSbom
-            sbom
-            toolLicenses
-            ;
-          inherit schemaCompatibility;
-          inherit (releaseParts)
-            image
-            imageClosure
+            schemaCompatibility
             release
-            releaseArchive
-            releaseLinkage
-            ;
-
-          inherit (serverParts)
-            clippy
-            oldestPostgresqlTests
-            planning
-            projectVersion
-            rustDependencies
-            rustFormatting
-            serverIntegrationTests
-            serverUnitTests
-            ;
-
-          inherit (clientParts)
-            contract
-            clientUnitTests
-            clientIntegrationTests
-            clientLicenses
-            clientPeers
-            clientTypes
-            clientLint
+            repository
             ;
         };
 
       vmTest =
-        pkgs: built:
+        pkgs: parts:
         import ./nix/test.nix {
           inherit pkgs toolsOf;
-          inherit (built) release releaseArchive image;
+          inherit (parts.release) release releaseArchive image;
           module = self.nixosModules.default;
         };
     in
@@ -147,46 +97,41 @@
       packages = forAllSystems (
         pkgs:
         let
-          built = build pkgs;
+          parts = partsOf pkgs;
         in
         {
-          default = built.server;
+          default = parts.server.server;
         }
         // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-          inherit (built)
-            release
-            releaseArchive
-            image
-            imageSbom
-            ;
+          inherit (parts.release) release releaseArchive image;
+          inherit (parts.compliance) imageSbom;
         }
       );
 
       lib.testsOnSchema =
         { system, ... }@args:
-        (build nixpkgs.legacyPackages.${system}).schemaCompatibility.testsOnSchema (
+        (partsOf nixpkgs.legacyPackages.${system}).schemaCompatibility.testsOnSchema (
           removeAttrs args [ "system" ]
         );
 
-      nixosModules.default = import ./nix/module.nix (pkgs: (build pkgs).server);
+      nixosModules.default = import ./nix/module.nix (pkgs: (partsOf pkgs).server.server);
 
       checks = forAllSystems (
         pkgs:
         let
-          built = build pkgs;
-          tools = toolsOf pkgs;
-        in
-        let
-          lintChecks = {
-            inherit (built)
-              clippy
-              rustFormatting
-              rustDependencies
-              clientLint
-              clientTypes
-              ;
+          inherit (partsOf pkgs)
+            toolchain
+            client
+            compliance
+            server
+            schemaCompatibility
+            release
+            repository
+            ;
+          inherit (pkgs.stdenv.hostPlatform) isLinux;
 
-            inherit (toolchainOf pkgs)
+          lintChecks = {
+            inherit (toolchain)
               cargoAboutVersion
               cargoDenyVersion
               editorconfigCheckerVersion
@@ -194,105 +139,49 @@
               rustStandardLibraryNoticesVersion
               rustToolchain
               ;
-
-            inherit (built) crateNoticeLicenses toolLicenses;
-            inherit (built) clientLicenses clientPeers;
-
-            inherit (built) projectVersion;
-
-            workflows =
-              let
-                source = pkgs.lib.fileset.toSource {
-                  root = ./.;
-                  fileset = ./.github;
-                };
-              in
-              pkgs.runCommand "check-workflows" { nativeBuildInputs = [ tools.zizmor ]; } ''
-                zizmor --offline --no-progress ${source}/.github
-                touch $out
-              '';
-
-            workflowScripts =
-              pkgs.runCommand "check-workflow-scripts"
-                {
-                  nativeBuildInputs = [
-                    tools.nodejs_26
-                    tools.git
-                  ];
-                }
-                ''
-                  node --test ${./.github}/scripts/*.test.mjs
-                  touch $out
-                '';
-
-            nixFormatting = pkgs.runCommand "check-nix-formatting" { nativeBuildInputs = [ tools.nixfmt ]; } ''
-              find ${self} -name '*.nix' -exec nixfmt --check {} +
-              touch $out
-            '';
-
-            markdownLinks = pkgs.runCommand "check-markdown-links" { nativeBuildInputs = [ tools.python3 ]; } ''
-              cd ${self}
-              find . -name '*.md' -exec python3 dev/markdown_links.py {} +
-              touch $out
-            '';
-
-            comments = pkgs.runCommand "check-comments" { nativeBuildInputs = [ tools.python3 ]; } ''
-              cd ${self}
-              python3 dev/comments.py
-              touch $out
-            '';
-
-            structure = pkgs.runCommand "check-structure" { nativeBuildInputs = [ tools.python3 ]; } ''
-              cd ${self}
-              python3 dev/structure.py
-              touch $out
-            '';
-
-            inherit (built.schemaCompatibility) waitingMigrations;
-
-            scriptTests =
-              pkgs.runCommand "check-script-tests"
-                {
-                  nativeBuildInputs = [
-                    tools.python3
-                    tools.git
-                  ];
-                }
-                ''
-                  cp --recursive ${self} source
-                  chmod --recursive u+w source
-                  cd source
-                  export HOME=$TMPDIR
-                  python3 -B -m unittest discover --start-directory dev --pattern 'test_*.py'
-                  touch $out
-                '';
-
-            editorconfig =
-              pkgs.runCommand "check-editorconfig" { nativeBuildInputs = [ tools.editorconfig-checker ]; }
-                ''
-                  cd ${self}
-                  editorconfig-checker
-                  touch $out
-                '';
+            inherit (client)
+              clientLicenses
+              clientLint
+              clientPeers
+              clientTypes
+              ;
+            inherit (compliance) crateNoticeLicenses toolLicenses;
+            inherit (server)
+              clippy
+              projectVersion
+              rustDependencies
+              rustFormatting
+              ;
+            inherit (schemaCompatibility) waitingMigrations;
+            inherit (repository)
+              comments
+              editorconfig
+              markdownLinks
+              nixFormatting
+              scriptTests
+              structure
+              workflows
+              workflowScripts
+              ;
           };
           buildChecks = {
-            inherit (built) server;
+            inherit (server) server;
           }
-          // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-            inherit (built) releaseLinkage imageClosure sbom;
+          // pkgs.lib.optionalAttrs isLinux {
+            inherit (release) releaseLinkage imageClosure;
+            inherit (compliance) sbom;
           };
-          testChecks = { inherit (built) serverUnitTests clientUnitTests; };
+          testChecks = {
+            inherit (server) serverUnitTests;
+            inherit (client) clientUnitTests;
+          };
           integrationChecks = {
-            inherit (built)
-              serverIntegrationTests
-              oldestPostgresqlTests
-              clientIntegrationTests
-              contract
-              ;
-            inherit (built.schemaCompatibility) nextReleaseSchema;
+            inherit (server) serverIntegrationTests oldestPostgresqlTests;
+            inherit (client) clientIntegrationTests contract;
+            inherit (schemaCompatibility) nextReleaseSchema;
           }
-          // pkgs.lib.optionalAttrs (built.schemaCompatibility ? previousReleaseTests) {
-            inherit (built.schemaCompatibility) previousReleaseTests;
+          // pkgs.lib.optionalAttrs (schemaCompatibility ? previousReleaseTests) {
+            inherit (schemaCompatibility) previousReleaseTests;
           };
 
           quick = pkgs.linkFarm "quick" {
@@ -319,7 +208,7 @@
         // testChecks
         // integrationChecks
         // {
-          inherit (built) planning;
+          inherit (server) planning;
           inherit
             quick
             lint
@@ -329,7 +218,7 @@
             ;
         }
         // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux rec {
-          nixosVmTest = vmTest pkgs built;
+          nixosVmTest = vmTest pkgs { inherit release; };
           nixos = pkgs.linkFarm "nixos" {
             inherit integration;
             vm = nixosVmTest;
@@ -340,15 +229,14 @@
       legacyPackages = forAllSystems (
         pkgs:
         let
-          system = pkgs.stdenv.hostPlatform.system;
-          builtForLinux = build (linuxPkgsOf pkgs);
+          inherit (pkgs.stdenv.hostPlatform) system;
           inherit (self.checks.${system}) integration;
         in
         pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
           vmChecks = {
             nixos = pkgs.linkFarm "nixos" {
               inherit integration;
-              vm = vmTest pkgs builtForLinux;
+              vm = vmTest pkgs (partsOf (linuxPkgsOf pkgs));
             };
           };
         }
