@@ -20,13 +20,6 @@
       ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
 
-      previousReleaseFile = ./nix/previous-release.json;
-      previousRelease =
-        if builtins.pathExists previousReleaseFile then
-          builtins.fromJSON (builtins.readFile previousReleaseFile)
-        else
-          null;
-
       project = (fromTOML (builtins.readFile ./server/Cargo.toml)).workspace.package;
       inherit (project) version;
 
@@ -77,41 +70,16 @@
           };
           inherit (serverParts) server serverTests integrationTestArgsWith;
 
-          testsOnSchema =
-            {
-              schema,
-              skip ? [ ],
-            }:
-            let
-              integrationTestArgs = integrationTestArgsWith tools.postgresql_17;
-            in
-            serverTests
-              (
-                integrationTestArgs
-                // {
-                  preCheck = integrationTestArgs.preCheck + ''
-                    psql --dbname=template1 --no-psqlrc --quiet --single-transaction --set=ON_ERROR_STOP=1 --file=${schema}
-                  '';
-                }
-              )
-              "-tests-on-schema"
-              "cargoWithProfile test --locked --workspace --lib --bins -- integration:: ${
-                pkgs.lib.escapeShellArgs (
-                  pkgs.lib.concatMap (name: [
-                    "--skip"
-                    name
-                  ]) ([ "own_schema::" ] ++ skip)
-                )
-              }";
-
-          nextSchema =
-            arguments:
-            pkgs.runCommand "adunata-next-schema.sql" { nativeBuildInputs = [ tools.python3 ]; } ''
-              mkdir --parents root/server
-              ln --symbolic ${./server/migrations} root/server/migrations
-              printf '[workspace.package]\nversion = "%s"\n' ${version} > root/server/Cargo.toml
-              python3 ${./dev/next_schema.py} --root root --write $out ${arguments}
-            '';
+          schemaCompatibility = import ./nix/schema-compatibility.nix {
+            inherit
+              pkgs
+              tools
+              version
+              serverTests
+              integrationTestArgsWith
+              ;
+            source = self;
+          };
 
           system = pkgs.stdenv.hostPlatform.system;
 
@@ -222,8 +190,6 @@
             image
             imageClosure
             imagePackages
-            testsOnSchema
-            nextSchema
             ;
           inherit (compliance)
             crateNoticeLicenses
@@ -231,6 +197,7 @@
             sbom
             toolLicenses
             ;
+          inherit schemaCompatibility;
 
           inherit (serverParts)
             clippy
@@ -242,7 +209,6 @@
             serverIntegrationTests
             serverUnitTests
             ;
-          nextReleaseSchema = testsOnSchema { schema = nextSchema "--end-support"; };
 
           inherit (clientParts)
             contract
@@ -286,7 +252,9 @@
 
       lib.testsOnSchema =
         { system, ... }@args:
-        (build nixpkgs.legacyPackages.${system}).testsOnSchema (removeAttrs args [ "system" ]);
+        (build nixpkgs.legacyPackages.${system}).schemaCompatibility.testsOnSchema (
+          removeAttrs args [ "system" ]
+        );
 
       nixosModules.default = import ./nix/module.nix (pkgs: (build pkgs).server);
 
@@ -368,13 +336,7 @@
               touch $out
             '';
 
-            waitingMigrations =
-              pkgs.runCommand "check-waiting-migrations" { nativeBuildInputs = [ tools.python3 ]; }
-                ''
-                  cd ${self}
-                  python3 dev/next_schema.py
-                  touch $out
-                '';
+            inherit (built.schemaCompatibility) waitingMigrations;
 
             scriptTests =
               pkgs.runCommand "check-script-tests"
@@ -412,20 +374,13 @@
             inherit (built)
               serverIntegrationTests
               oldestPostgresqlTests
-              nextReleaseSchema
               clientIntegrationTests
               contract
               ;
+            inherit (built.schemaCompatibility) nextReleaseSchema;
           }
-          // pkgs.lib.optionalAttrs (previousRelease != null) {
-            previousReleaseTests =
-              (builtins.getFlake "github:kammerchor-wernigerode/adunata/${previousRelease.commit}")
-              .lib.testsOnSchema
-                {
-                  inherit (pkgs.stdenv.hostPlatform) system;
-                  schema = built.nextSchema "--previous ${previousRelease.tag}";
-                  skip = previousRelease.skippedTests or [ ];
-                };
+          // pkgs.lib.optionalAttrs (built.schemaCompatibility ? previousReleaseTests) {
+            inherit (built.schemaCompatibility) previousReleaseTests;
           };
 
           quick = pkgs.linkFarm "quick" {
