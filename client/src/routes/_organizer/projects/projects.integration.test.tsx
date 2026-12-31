@@ -2759,6 +2759,21 @@ describe('result of "Send invitations"', () => {
     expect(deutsch('invitations-sent', { count: 4 })).toBe('4 Mitglieder eingeladen.')
   })
 
+  it('shows the members it asked although the first read of the asked members started before the send', async () => {
+    withOpenGathering()
+    const state = shortlistServer(shortlisted(2))
+    const firstRead: ((response: Response) => void)[] = []
+    server.use(http.get('*/api/projects/7/asked', () => (state.sent.length > 0 ? HttpResponse.json(state.asked) : new Promise<Response>((resolve) => firstRead.push(resolve)))))
+    renderApp('/projects/7')
+    const dialog = await openShortlistDialog(2)
+    await waitFor(() => expect(firstRead).toHaveLength(1))
+    await pressSend(dialog)
+    await headingBehind('Shortlisted (0)')
+    firstRead[0]!(HttpResponse.json([]))
+    await expectNoticeInFocus('2 members invited.')
+    expect(screen.getByRole('button', { name: 'Asked (2)' })).toBeTruthy()
+  })
+
   it('says that nobody was left when another organizer sent first', async () => {
     withOpenGathering()
     const state = shortlistServer(shortlisted(2))
