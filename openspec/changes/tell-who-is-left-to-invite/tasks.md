@@ -32,4 +32,8 @@
 
 ## 6. Count right while the overview loads during a send
 
-- [x] 6.1 In `invite/index.tsx`, cancel a running load of the overview after a successful send and set `leftToInvite` to what the choice still offers, unless the overview holds a lower number. Verify the scenario "Overview read during the send" with an overview that answers before the send ends and with one that answers after it.
+- [x] 6.1 In `invite/index.tsx`, cancel a running load of the overview after a successful send and lower `leftToInvite` without depending on when the overview was read. Verify the scenario "Overview read during the send" with an overview that answers before the send ends and with one that answers after it.
+
+## 7. Count a member who joins during the choice
+
+- [ ] 7.1 In `invite/index.tsx`, subtract from `leftToInvite` only the members of the send who have no new row in the cached overview. Verify the scenarios "Member added during the choice" and "Namesake invited before", and that the tests of 5.1 and 6.1 pass.
