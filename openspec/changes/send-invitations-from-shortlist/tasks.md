@@ -2,12 +2,12 @@
 
 ## 1. Send and mark on the server
 
-- [ ] 1.1 Move the rule that finds the gatherings a mail would name to a member out of `ask` in `server/participation/application/src/projects.rs` into one function, without a change of behavior. The existing tests of the invitation pass unchanged.
-- [ ] 1.2 Add `takenOffEverywhere` to the read of the shortlist with that function, in the use case and in `server/participation/adapters/src/shortlists.rs`. Test in `server/src/shortlists.rs` a member taken off all, off some, a new gathering afterwards, no gathering and only a cancelled one.
-- [ ] 1.3 Add the use case that asks only members who are still shortlisted under the lock of the project, and `POST /api/projects/{id}/shortlist/invitations` with its description. Test the send, a member added, taken out, asked and put into the line-up meanwhile, an inactive member and one taken off every gathering, each refusal, and that a failure in the middle changes nothing.
-- [ ] 1.4 Test two sends at the same moment and a send against a removal at the same moment with the helper `at_the_same_moment`, and that one mail at most goes to the member.
-- [ ] 1.5 Generate `client/openapi.json` and the API client anew and verify that the client has the new function and the new key.
-- [ ] 1.6 Update level 3 of Participation in `docs/arc42/05-building-block-view.md` and "Shortlist" in `docs/arc42/12-glossary.md` as `design.md` says. `python3 dev/markdown_links.py` prints nothing.
+- [x] 1.1 Move the rule that finds the gatherings a mail would name to a member out of `ask` in `server/participation/application/src/projects.rs` into one function, without a change of behavior. The existing tests of the invitation pass unchanged.
+- [x] 1.2 Add `takenOffEverywhere` to the read of the shortlist with that function, in the use case and in `server/participation/adapters/src/shortlists.rs`. Test in `server/src/shortlists.rs` a member taken off all, off some, a new gathering afterwards, no gathering and only a cancelled one.
+- [x] 1.3 Add the use case that asks only members who are still shortlisted under the lock of the project, and `POST /api/projects/{id}/shortlist/invitations` with its description. Test the send, a member added, taken out, asked and put into the line-up meanwhile, an inactive member and one taken off every gathering, each refusal, and that a failure in the middle changes nothing.
+- [x] 1.4 Test two sends at the same moment and a send against a removal at the same moment with the helper `at_the_same_moment`, and that one mail at most goes to the member.
+- [x] 1.5 Generate `client/openapi.json` and the API client anew and verify that the client has the new function and the new key.
+- [x] 1.6 Update level 3 of Participation in `docs/arc42/05-building-block-view.md` and "Shortlist" in `docs/arc42/12-glossary.md` as `design.md` says. `python3 dev/markdown_links.py` prints nothing.
 
 ## 2. Button, mark and dialog on the page of a project
 
