@@ -65,8 +65,10 @@ test('buttons of the question stay in view and the focused checkbox shows whole 
 test('organizer invites two of three asked members again', async ({ page }) => {
   const members = (await namedMembers(page, ['Adler', 'Grün', 'Zander'])) as [Member, Member, Member]
   const [mia, left, ben] = members
-  const dialog = await openQuestion(page, `Vorhaben ${randomBytes(6).toString('hex')}`, members)
-  for (const member of members) await linkInNewMail('project', member.mail, new Set())
+  const projectName = `Vorhaben ${randomBytes(6).toString('hex')}`
+  const dialog = await openQuestion(page, projectName, members)
+  for (const member of [mia, ben]) await linkInNewMail('project', member.mail, new Set())
+  const linkOfLeft = await linkInNewMail('project', left.mail, new Set())
   const before = new Map(await Promise.all(members.map(async (member) => [member.id, await mailsTo(member.mail)] as const)))
 
   await dialog.getByRole('checkbox', { name: new RegExp(left.firstName) }).click()
@@ -78,4 +80,6 @@ test('organizer invites two of three asked members again', async ({ page }) => {
     expect((await mailsTo(member.mail)).size, `mails to ${member.lastName}`).toBe(2)
   }
   expect((await mailsTo(left.mail)).size, 'mails to the member without a tick').toBe(1)
+  await page.goto(linkOfLeft)
+  await expect(page.getByRole('heading', { level: 1, name: projectName })).toBeVisible()
 })
