@@ -18,7 +18,7 @@ pub struct LegalLinks {
     /// Mail address the page of an invalid personal link names as contact.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub contact_mail: Option<String>,
-    /// Name of the ensemble that header, browser tab and mails show in place of the product name.
+    /// Name of the ensemble. Header and browser tab show it in place of the product name, and mails show it above their content and in the subject of the sign-in mail.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ensemble_name: Option<String>,
 }
