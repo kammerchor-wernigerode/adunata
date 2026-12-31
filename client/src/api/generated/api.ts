@@ -62,6 +62,8 @@ import type {
   Section,
   SectionChange,
   SettingChanges,
+  ShortlistChange,
+  ShortlistedMember,
   SignInRequest,
   SignedInOrganizer,
   ValidationErrors
@@ -5851,6 +5853,230 @@ id: number;data: LineUpMailRequest}
         TContext
       > => {
       return useMutation(getRemindLineUpMutationOptions(options), queryClient);
+    }
+
+export type listShortlistResponse200 = {
+  data: ShortlistedMember[]
+  status: 200
+}
+
+export type listShortlistResponse401 = {
+  data: void
+  status: 401
+}
+
+export type listShortlistResponse404 = {
+  data: void
+  status: 404
+}
+
+export type listShortlistResponseSuccess = (listShortlistResponse200) & {
+  headers: Headers;
+};
+export type listShortlistResponseError = (listShortlistResponse401 | listShortlistResponse404) & {
+  headers: Headers;
+};
+
+export type listShortlistResponse = (listShortlistResponseSuccess | listShortlistResponseError)
+
+export const getListShortlistUrl = (id: number,) => {
+
+
+
+
+  return `/api/projects/${id}/shortlist`
+}
+
+/**
+ * @param id Id of the project
+ */
+export const listShortlist = async (id: number, options?: Parameters<typeof organizerRequest>[1]): Promise<listShortlistResponse> => {
+
+  return organizerRequest<listShortlistResponse>(getListShortlistUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListShortlistQueryKey = (id: number,) => {
+    const queryKey = [
+    `/api/projects/${id}/shortlist`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listShortlist>>, void>;
+    }
+
+
+export const getListShortlistQueryOptions = <TData = Awaited<ReturnType<typeof listShortlist>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listShortlist>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListShortlistQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listShortlist>>> = ({ signal }) => listShortlist(id, { signal, ...requestOptions });
+
+
+
+      const customOptions = withCheckedAnswer({ queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions});
+
+   return  customOptions as UseQueryOptions<Awaited<ReturnType<typeof listShortlist>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listShortlist>>, TError> }
+}
+
+export type ListShortlistQueryResult = NonNullable<Awaited<ReturnType<typeof listShortlist>>>
+export type ListShortlistQueryError = void
+
+
+/** @param id Id of the project */
+export function useListShortlist<TData = Awaited<ReturnType<typeof listShortlist>>, TError = void>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listShortlist>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listShortlist>>,
+          TError,
+          Awaited<ReturnType<typeof listShortlist>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof organizerRequest>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listShortlist>>, TError> }
+/** @param id Id of the project */
+export function useListShortlist<TData = Awaited<ReturnType<typeof listShortlist>>, TError = void>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listShortlist>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listShortlist>>,
+          TError,
+          Awaited<ReturnType<typeof listShortlist>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof organizerRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listShortlist>>, TError> }
+/** @param id Id of the project */
+export function useListShortlist<TData = Awaited<ReturnType<typeof listShortlist>>, TError = void>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listShortlist>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listShortlist>>, TError> }
+/** @param id Id of the project */
+export function useListShortlist<TData = Awaited<ReturnType<typeof listShortlist>>, TError = void>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listShortlist>>, TError, TData>>, request?: SecondParameter<typeof organizerRequest>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listShortlist>>, TError> } {
+
+  const queryOptions = getListShortlistQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listShortlist>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type changeShortlistResponse204 = {
+  data: void
+  status: 204
+}
+
+export type changeShortlistResponse401 = {
+  data: void
+  status: 401
+}
+
+export type changeShortlistResponse404 = {
+  data: void
+  status: 404
+}
+
+export type changeShortlistResponseSuccess = (changeShortlistResponse204) & {
+  headers: Headers;
+};
+export type changeShortlistResponseError = (changeShortlistResponse401 | changeShortlistResponse404) & {
+  headers: Headers;
+};
+
+export type changeShortlistResponse = (changeShortlistResponseSuccess | changeShortlistResponseError)
+
+export const getChangeShortlistUrl = (id: number,) => {
+
+
+
+
+  return `/api/projects/${id}/shortlist`
+}
+
+/**
+ * @param id Id of the project
+ */
+export const changeShortlist = async (id: number,
+    shortlistChange: ShortlistChange, options?: Parameters<typeof organizerRequest>[1]): Promise<changeShortlistResponse> => {
+
+  return organizerRequest<changeShortlistResponse>(getChangeShortlistUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(shortlistChange)
+  }
+);}
+
+
+
+
+
+export const getChangeShortlistMutationKey = () => ['changeShortlist'] as const;
+
+export const getChangeShortlistMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeShortlist>>, TError,ChangeShortlistMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeShortlist>>, TError,ChangeShortlistMutationVariables, TContext> => {
+
+const mutationKey = getChangeShortlistMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeShortlist>>, ChangeShortlistMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  changeShortlist(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeShortlistMutationResult = NonNullable<Awaited<ReturnType<typeof changeShortlist>>>
+    export type ChangeShortlistMutationBody = ShortlistChange
+    export type ChangeShortlistMutationError = void
+    export type ChangeShortlistMutationVariables = {
+/** Id of the project */
+id: number;data: ShortlistChange}
+
+    export const useChangeShortlist = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeShortlist>>, TError,ChangeShortlistMutationVariables, TContext>, request?: SecondParameter<typeof organizerRequest>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeShortlist>>,
+        TError,
+        ChangeShortlistMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangeShortlistMutationOptions(options), queryClient);
     }
 
 export type listSectionsResponse200 = {

@@ -700,6 +700,7 @@ overview-empty-filters = Niemand passt auf die Filter.
 overview-empty-both = Niemand passt auf die Suche „{ $term }“ und die Filter.
 overview-nobody-title = Noch niemand eingeladen
 overview-nobody-text = Lade Mitglieder ein. Jedes bekommt eine Mail mit seinem persönlichen Link.
+overview-closed-nobody = Niemand ist an diesem Treffen.
 staffing-title = Besetzung
 staffing-explanation = Ein Kästchen für jedes eingeladene Mitglied, in Fünfergruppen.
 staffing-key-accepted = Zugesagt
@@ -959,7 +960,7 @@ settings-smtp-password = Passwort
 settings-password-set = Ein Passwort ist gesetzt.
 settings-question-title = Daten früher löschen?
 settings-question-comments = Adunata löscht Kommentare zu vergangenen Treffen dann früher. Gelöschte Daten kommen nicht zurück.
-settings-question-responses = Adunata löscht Einladungen, Rückmeldungen und Kommentare vergangener Treffen dann früher, ebenso Listen der Mitwirkenden, Links und Mails vergangener Projekte. Gelöschte Daten kommen nicht zurück.
+settings-question-responses = Adunata löscht Einladungen, Rückmeldungen und Kommentare vergangener Treffen dann früher, ebenso Vorgemerkte, Listen der Mitwirkenden, Links und Mails vergangener Projekte. Gelöschte Daten kommen nicht zurück.
 settings-question-changed = Die Frist hat sich inzwischen geändert.
 error-setting-locked = Der Betreiber hat diesen Wert gesetzt. Er lässt sich hier nicht ändern.
 error-setting-mail = Gib eine Adresse wie orga@example.org ein, ohne Umlaute oder Akzente vor dem At-Zeichen.
@@ -1037,7 +1038,7 @@ project-edit = Projekt bearbeiten
 project-full-description = Ganze Beschreibung
 error-project-taken = Ein Projekt mit dem Namen { $conflict } gibt es schon. Wähle einen anderen Namen.
 error-project-description-too-long = Die Beschreibung hat { $count } Zeichen. Erlaubt sind höchstens 2000.
-project-delete-removes = Das entfernt auch Mitwirkende, Angefragte und die Links zum Projekt.
+project-delete-removes = Das entfernt auch Vorgemerkte, Mitwirkende, Angefragte und die Links zum Projekt.
 project-delete-consequence = { $count ->
         [one] Das Treffen bleibt mit allen, die daran stehen.
        *[other] Die { $count } Treffen bleiben mit allen, die daran stehen.
@@ -1058,6 +1059,28 @@ project-link-joined = Deine Antwort: { $answer }. Damit wirkst du jetzt mit.
 project-link-past = Vorbei ({ $count })
 project-link-no-response = Keine Antwort
 project-link-invalid = Du hast nichts falsch gemacht. Vielleicht wurde der Link durch einen neueren ersetzt. Sieh nach der neuesten Mail zu diesem Projekt. Findest du keine, bitte die Leute, die das Projekt planen, um einen neuen Link.
+shortlist-title = Vorgemerkt ({ $count })
+shortlist-heading = Vorgemerkt
+shortlist-page-title = Mitglieder vormerken
+shortlist-subtitle = für das Projekt { $name }
+shortlist-not-invited = Noch nicht eingeladen
+shortlist-empty = Niemand vorgemerkt.
+shortlist-group-trigger = { $name }, { $count } vorgemerkt
+shortlist-no-section-trigger = Ohne Register, { $count } vorgemerkt
+shortlist-in = vorgemerkt
+shortlist-added = kommt dazu
+shortlist-removed = wird herausgenommen
+shortlist-status = { $shortlisted } von { $total } vorgemerkt
+shortlist-status-added = { $count ->
+        [one] eines kommt dazu
+       *[other] { $count } kommen dazu
+    }
+shortlist-status-removed = { $count ->
+        [one] eines wird herausgenommen
+       *[other] { $count } werden herausgenommen
+    }
+shortlist-view = Vorgemerkte
+shortlist-saved = Vorgemerkte gespeichert.
 line-up-title = Mitwirkende ({ $count })
 line-up-inactive = { $count ->
         [one] davon eines inaktiv
@@ -1196,6 +1219,7 @@ taken-out-taken-back = { $name } steht wieder an diesem Treffen, noch nicht bena
 taken-out-page-title = Mitwirkende am Treffen { $title }
 taken-out-legend = Mitwirkende an diesem Treffen
 taken-out-view = Herausgenommen
+taken-out-nobody = Von den Mitwirkenden ist niemand an diesem Treffen.
 taken-out-status = { $standing } von { $total } stehen an diesem Treffen
 taken-out-status-removing = { $count ->
         [one] einer wird herausgenommen

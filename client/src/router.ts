@@ -84,6 +84,7 @@ declare module '@tanstack/react-router' {
     invited?: number
     /** The number of members just added to a line-up who gained an invitation that is not notified at one gathering or more and the number of members just taken out of it, which the page of the project or the overview of the gathering names in its alert. */
     lineUpSaved?: { joined: number; removed: number }
+    shortlistSaved?: true
     /** The name of a member just taken out of the line-up of a project, which the page of the project names in its alert. */
     lineUpRemoved?: string
     /** The name of a member the project just stopped asking, which the page of the project names in its alert. */

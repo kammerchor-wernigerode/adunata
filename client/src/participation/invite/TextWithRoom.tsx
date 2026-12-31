@@ -1,11 +1,14 @@
 import { cn } from 'cn'
 
-type TextWithRoomProps = { className?: string; room: string; children: string }
+type TextWithRoomProps = { className?: string; rooms: string[]; children: string }
 
-export function TextWithRoom({ className, room, children }: TextWithRoomProps) {
+export function TextWithRoom({ className, rooms, children }: TextWithRoomProps) {
   return (
-    <span data-room={room} className={cn('grid tabular-nums after:invisible after:col-start-1 after:row-start-1 after:content-[attr(data-room)]', className)}>
+    <span className={cn('grid tabular-nums', className)}>
       <span className="col-start-1 row-start-1">{children}</span>
+      {rooms.map((room) => (
+        <span key={room} data-room={room} className="invisible col-start-1 row-start-1 after:content-[attr(data-room)]" />
+      ))}
     </span>
   )
 }

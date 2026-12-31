@@ -53,6 +53,7 @@ pub struct OpenedProject {
 pub struct LineUp {
     project: ProjectId,
     members: BTreeSet<MemberId>,
+    shortlisted: BTreeSet<MemberId>,
     links: BTreeMap<MemberId, ProjectLink>,
     restored_links: BTreeMap<MemberId, ProjectLink>,
     changed: BTreeSet<MemberId>,
@@ -61,18 +62,20 @@ pub struct LineUp {
 impl LineUp {
     #[must_use]
     pub fn empty(project: ProjectId) -> Self {
-        Self::restored(project, BTreeSet::new(), BTreeMap::new())
+        Self::restored(project, BTreeSet::new(), BTreeSet::new(), BTreeMap::new())
     }
 
     #[must_use]
     pub fn restored(
         project: ProjectId,
         members: BTreeSet<MemberId>,
+        shortlisted: BTreeSet<MemberId>,
         links: BTreeMap<MemberId, ProjectLink>,
     ) -> Self {
         Self {
             project,
             members,
+            shortlisted,
             restored_links: links.clone(),
             links,
             changed: BTreeSet::new(),
@@ -87,6 +90,11 @@ impl LineUp {
     #[must_use]
     pub fn members(&self) -> &BTreeSet<MemberId> {
         &self.members
+    }
+
+    #[must_use]
+    pub fn shortlisted(&self) -> &BTreeSet<MemberId> {
+        &self.shortlisted
     }
 
     #[must_use]
@@ -180,6 +188,27 @@ impl LineUp {
         })
     }
 
+    pub fn shortlist(&mut self, adding: &[MemberId], removing: &[MemberId], active: &[MemberId]) {
+        for member in adding {
+            let free = !self.holds(*member) && !self.asks(*member);
+            let may_join = free && active.contains(member) && !removing.contains(member);
+            if may_join && self.shortlisted.insert(*member) {
+                self.changed.insert(*member);
+            }
+        }
+        for member in removing {
+            if !adding.contains(member) {
+                self.end_shortlisting(*member);
+            }
+        }
+    }
+
+    fn end_shortlisting(&mut self, member: MemberId) {
+        if self.shortlisted.remove(&member) {
+            self.changed.insert(member);
+        }
+    }
+
     pub fn ask(
         &mut self,
         member: MemberId,
@@ -194,6 +223,7 @@ impl LineUp {
         } else {
             Asked::First
         };
+        self.end_shortlisting(member);
         self.renew_link(member, secret, named).asked = true;
         Some(asked)
     }
@@ -228,6 +258,7 @@ impl LineUp {
         own_link: SecretHash,
         old_link: Option<(GatheringId, SecretHash)>,
     ) {
+        self.end_shortlisting(member);
         let link = self.link_or_new(member);
         if !link.asked {
             link.asked = true;
@@ -289,6 +320,7 @@ impl LineUp {
         let mut joined = Vec::new();
         for member in members {
             if self.members.insert(*member) {
+                self.end_shortlisting(*member);
                 joined.push((*member, self.end_asking(*member)));
             }
         }
@@ -431,6 +463,66 @@ mod tests {
         assert!(line_up.has_named(GatheringId(2), ANNA));
     }
 
+    fn shortlisted() -> LineUp {
+        let mut line_up = line_up(7, &[]);
+        line_up.shortlist(&[ANNA], &[], &[ANNA]);
+        assert!(line_up.shortlisted().contains(&ANNA));
+        line_up
+    }
+
+    #[test]
+    fn asking_and_joining_end_the_shortlisting_for_good() {
+        let mut asked = shortlisted();
+        asked.ask(ANNA, hash("first"), &[WEEKEND]);
+        assert!(asked.shortlisted().is_empty());
+        asked.stop_asking(ANNA);
+        assert!(asked.shortlisted().is_empty());
+
+        let mut asked_through_join = shortlisted();
+        asked_through_join.ask_through_join(ANNA, hash("own"), None);
+        assert!(asked_through_join.shortlisted().is_empty());
+
+        let mut joined = shortlisted();
+        joined.join(&[ANNA]);
+        assert!(joined.shortlisted().is_empty());
+        joined.remove(&[ANNA]);
+        assert!(joined.shortlisted().is_empty());
+    }
+
+    #[test]
+    fn a_joining_member_without_a_link_loses_the_stored_shortlisting() {
+        let shortlisted = members(&[4]).into_iter().collect();
+        let mut line_up =
+            LineUp::restored(ProjectId(7), BTreeSet::new(), shortlisted, BTreeMap::new());
+        line_up.join(&[ANNA]);
+        assert!(line_up.changed_members().contains(&ANNA));
+    }
+
+    #[test]
+    fn asked_members_and_the_line_up_are_never_shortlisted() {
+        let mut line_up = line_up(7, &[5]);
+        line_up.ask(ANNA, hash("first"), &[WEEKEND]);
+        line_up.shortlist(&members(&[4, 5, 6]), &[], &members(&[4, 5, 6]));
+        assert!(line_up.shortlisted().iter().eq(&[MemberId(6)]));
+    }
+
+    #[test]
+    fn a_member_both_added_and_removed_stays_as_before() {
+        let mut line_up = shortlisted();
+        let both = members(&[4, 5]);
+        line_up.shortlist(&both, &both, &[MemberId(5)]);
+        assert!(line_up.shortlisted().iter().eq(&[ANNA]));
+    }
+
+    #[test]
+    fn an_inactive_member_is_not_added_but_stays_and_can_be_removed() {
+        let mut line_up = shortlisted();
+        line_up.shortlist(&members(&[4, 5]), &[], &[]);
+        assert!(line_up.shortlisted().iter().eq(&[ANNA]));
+        line_up.shortlist(&[], &[ANNA], &[]);
+        assert!(line_up.shortlisted().is_empty());
+    }
+
     #[test]
     fn a_member_of_the_line_up_is_never_asked() {
         let mut line_up = line_up(7, &[4]);
@@ -563,7 +655,12 @@ mod tests {
     fn every_change_names_the_member_whose_rows_it_touches() {
         let stored = || {
             let links = asked().links;
-            LineUp::restored(ProjectId(7), members(&[5]).into_iter().collect(), links)
+            LineUp::restored(
+                ProjectId(7),
+                members(&[5]).into_iter().collect(),
+                BTreeSet::new(),
+                links,
+            )
         };
         let changed = |change: &dyn Fn(&mut LineUp)| {
             let mut line_up = stored();

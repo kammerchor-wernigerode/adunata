@@ -57,6 +57,7 @@ pub struct ProjectLinkRecord {
 pub struct ProjectRecord {
     pub project: PlannedProject,
     pub in_line_up: bool,
+    pub shortlisted: bool,
     pub link: Option<ProjectLinkRecord>,
 }
 
@@ -82,6 +83,7 @@ where
 {
     let invitations = queries.stored_invitations_of(connection, member).await?;
     let line_ups = queries.projects_with(connection, member).await?;
+    let shortlists = queries.projects_shortlisting(connection, member).await?;
     let links = queries.stored_project_links_of(connection, member).await?;
     let mut heard = queries.heard_schedules_of(connection, member).await?;
     let gatherings = schedule
@@ -92,7 +94,11 @@ where
         )
         .await?;
     let projects = schedule
-        .projects_by_name(connection, &projects_in(&line_ups, &links), clock.today())
+        .projects_by_name(
+            connection,
+            &projects_in(&[&line_ups, &shortlists], &links),
+            clock.today(),
+        )
         .await?;
     Ok(ParticipationRecord {
         invitations: invitation_records(&invitations, &gatherings),
@@ -110,6 +116,7 @@ where
             .into_iter()
             .map(|project| ProjectRecord {
                 in_line_up: line_ups.contains(&project.id),
+                shortlisted: shortlists.contains(&project.id),
                 link: links
                     .iter()
                     .find(|link| link.project == project.id)
@@ -135,9 +142,9 @@ fn gatherings_in(
     without_repetition(invited.chain(behind_links).chain(changed).collect())
 }
 
-fn projects_in(line_ups: &[ProjectId], links: &[StoredProjectLink]) -> Vec<ProjectId> {
+fn projects_in(lists: &[&[ProjectId]], links: &[StoredProjectLink]) -> Vec<ProjectId> {
     let linked = links.iter().map(|link| link.project);
-    without_repetition(line_ups.iter().copied().chain(linked).collect())
+    without_repetition(lists.concat().into_iter().chain(linked).collect())
 }
 
 fn without_repetition<T: Ord>(mut ids: Vec<T>) -> Vec<T> {

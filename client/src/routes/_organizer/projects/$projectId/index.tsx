@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import { getListLineUpQueryKey, getListProjectGatheringsQueryOptions, useGetProject, useListAsked, useListLineUp, useListProjectGatherings, useListSections } from '@/api/generated/api'
+import { getListLineUpQueryKey, getListProjectGatheringsQueryOptions, useGetProject, useListAsked, useListLineUp, useListProjectGatherings, useListSections, useListShortlist } from '@/api/generated/api'
 import type { Project } from '@/api/generated/model'
 import { NotFound } from '@/app/NotFound'
 import { destinationSteps, projectStep } from '@/app/steps'
@@ -21,6 +21,7 @@ import { loadProject } from '../-components/loadProject'
 import { ProjectAsked } from '../-components/ProjectAsked'
 import { ProjectGatherings } from '../-components/ProjectGatherings'
 import { ProjectLineUp } from '../-components/ProjectLineUp'
+import { ProjectShortlist } from '../-components/ProjectShortlist'
 
 export const Route = createFileRoute('/_organizer/projects/$projectId/')({
   staticData: { steps: [destinationSteps.gatherings, projectStep] },
@@ -34,7 +35,7 @@ export const Route = createFileRoute('/_organizer/projects/$projectId/')({
   component: ProjectPage,
 })
 
-/** The organizer's view of one project: its name, span, description, gatherings, line-up and asked members. */
+/** The organizer's view of one project: its name, span, description, gatherings, shortlist, line-up and asked members. */
 function ProjectPage() {
   const translate = useTranslate()
   const { locale } = useLocale()
@@ -43,11 +44,13 @@ function ProjectPage() {
   const savedGathering = useArrivalNotice('savedGathering')
   const savedSpan = useGatheringSpan(savedGathering, 'within')
   const lineUpSaved = useArrivalNotice('lineUpSaved')
+  const shortlistSaved = useArrivalNotice('shortlistSaved')
   const lineUpRemoved = useArrivalNotice('lineUpRemoved')
   const askedStopped = useArrivalNotice('askedStopped')
   const invited = useArrivalNotice('invited')
   const query = useGetProject(Number(projectId))
   const gatherings = useListProjectGatherings(Number(projectId))
+  const shortlist = useListShortlist(Number(projectId))
   const lineUp = useListLineUp(Number(projectId))
   const sections = useListSections()
   const asked = useListAsked(Number(projectId))
@@ -60,11 +63,11 @@ function ProjectPage() {
     if (sent || invited !== undefined) noticeRef.current?.focus()
   }, [sent, invited])
 
-  if ([query, gatherings, lineUp, asked].some(isGone)) return <NotFound data="project" />
+  if ([query, gatherings, shortlist, lineUp, asked].some(isGone)) return <NotFound data="project" />
   const project = loadedData(query)
   if (!project) return null
   const askedShows = (availableData(asked)?.length ?? 0) > 0
-  const above = queriesAbovePage(askedShows ? [query] : [query, asked], [[gatherings], [lineUp, sections], ...(askedShows ? [[asked]] : [])], retriedAbove)
+  const above = queriesAbovePage(askedShows ? [query] : [query, asked], [[gatherings], [shortlist], [lineUp, sections], ...(askedShows ? [[asked]] : [])], retriedAbove)
   const warnedAbove = above.length > 0
 
   function summary({ firstDay, lastDay, gatheringCount }: Project) {
@@ -94,16 +97,18 @@ function ProjectPage() {
       ? gatheringNotice(savedGathering)
       : lineUpSaved
         ? lineUpNotice(translate, lineUpSaved)
-        : lineUpRemoved
-          ? translate('line-up-member-removed', { name: lineUpRemoved })
-          : askedStopped
-            ? translate('asked-stopped', { name: askedStopped })
-            : invited !== undefined && translate('invitations-sent', { count: invited })
+        : shortlistSaved
+          ? translate('shortlist-saved')
+          : lineUpRemoved
+            ? translate('line-up-member-removed', { name: lineUpRemoved })
+            : askedStopped
+              ? translate('asked-stopped', { name: askedStopped })
+              : invited !== undefined && translate('invitations-sent', { count: invited })
   const shown = sent ? translate(sent.id, sent.args) : notice
 
   return (
     <>
-      <LastState queries={above} areas={['project-gatherings-heading', 'line-up-heading', 'asked-heading']} onRetryChange={setRetriedAbove} />
+      <LastState queries={above} areas={['project-gatherings-heading', 'shortlist-heading', 'line-up-heading', 'asked-heading']} onRetryChange={setRetriedAbove} />
       <PageTitle
         title={project.name}
         subtitle={summary(project)}
@@ -126,6 +131,7 @@ function ProjectPage() {
         left={<ProjectGatherings projectId={project.id} warnedAbove={warnedAbove} />}
         right={
           <>
+            <ProjectShortlist projectId={project.id} warnedAbove={warnedAbove} />
             <ProjectLineUp project={project} warnedAbove={warnedAbove} onSent={showSent} onFailed={readLineUpAgain} />
             <ProjectAsked projectId={project.id} warnedAbove={warnedAbove} />
           </>

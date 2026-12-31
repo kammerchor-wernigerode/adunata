@@ -422,6 +422,29 @@ mod integration {
     }
 
     #[tokio::test]
+    async fn new_gathering_of_an_inactive_line_up_holds_nobody() {
+        let instance = instance().await;
+        let project = instance.create("Weihnachtsoratorium").await;
+        let dora = instance.member("Dora").await;
+        instance.add(project, &[dora]).await;
+        instance.set_active(dora, false).await;
+        let (status, created) = instance
+            .send("POST", "/api/gatherings", &gathering_with(5, 6, &[project]))
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{created}");
+        let gathering = created["id"].as_i64().unwrap();
+        let at_gathering = instance
+            .send(
+                "GET",
+                &format!("/api/gatherings/{gathering}/line-up"),
+                &Value::Null,
+            )
+            .await;
+        assert_eq!(at_gathering, (StatusCode::OK, json!([])));
+        assert_eq!(instance.line_up(project).await, vec!["Dora"]);
+    }
+
+    #[tokio::test]
     async fn adding_creates_invitations_at_open_gatherings_only() {
         let instance = instance().await;
         let project = instance.create("Weihnachtsoratorium").await;

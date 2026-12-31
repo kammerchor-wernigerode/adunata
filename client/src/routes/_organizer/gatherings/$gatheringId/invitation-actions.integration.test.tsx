@@ -116,7 +116,7 @@ describe('invitation actions', () => {
     const history = createMemoryHistory({ initialEntries: ['/gatherings'] })
     history.push('/gatherings/5', { invited: 1 })
     organizerPage([], history, { ...weekend, cancelled: true })
-    expect(await screen.findByText('Nobody was invited.')).toBeTruthy()
+    expect(await screen.findByText('Nobody is at this gathering.')).toBeTruthy()
     expect(screen.getByRole('heading', { level: 2, name: 'Invitations' })).toBeTruthy()
     expect(screen.getByText('One member invited.')).toBeTruthy()
   })
@@ -130,7 +130,7 @@ describe('invitation actions', () => {
     await userEvent.click(within(question).getByRole('button', { name: 'Cancel gathering' }))
     const statement = await screen.findByText('Cancelled')
     await waitFor(() => expect(document.activeElement).toBe(statement))
-    expect(await screen.findByText('Nobody was invited.')).toBeTruthy()
+    expect(await screen.findByText('Nobody is at this gathering.')).toBeTruthy()
     expect(screen.queryByRole('heading', { level: 2, name: /invited|Invitations/ })).toBeNull()
   })
 
@@ -422,6 +422,20 @@ describe('gathering in a project', () => {
     await screen.findByRole('link', { name: 'Clara Schumann' })
     expect(screen.queryByRole('link', { name: 'Set the line-up at this gathering' })).toBeNull()
     expect(screen.queryByRole('heading', { name: /Taken out/ })).toBeNull()
+  })
+
+  it('makes no claim about invitations after the cancellation of a gathering whose members are all taken out', async () => {
+    server.use(http.post('*/api/gatherings/5/cancellation', () => new HttpResponse(null, { status: 204 })))
+    projectPage(inProject, [])
+    withTakenOut([takenOut(42, 'Ben', 'Adler')])
+    await screen.findByRole('heading', { name: 'Taken out (1)' })
+    const question = await openQuestion('Cancel gathering')
+    server.use(getGetGatheringMockHandler({ ...inProject, cancelled: true }))
+    await userEvent.click(within(question).getByRole('button', { name: 'Cancel gathering' }))
+    await screen.findByText('Cancelled')
+    expect((await screen.findByText(/^Nobody (was invited|is at this gathering)\.$/)).textContent).toBe('Nobody is at this gathering.')
+    expect(screen.queryByRole('heading', { name: /Taken out/ })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'At this gathering' })).toBeNull()
   })
 
   it('lists the members taken out with their section and "Take back"', async () => {

@@ -64,6 +64,7 @@ export function serveRecords(server: SetupServer) {
     http.get('*/api/projects/7/line-up', unlessDeleted('project', [inProject])),
     http.get('*/api/projects/7/line-up/2', unlessDeleted('project', { ...inProject, gatherings: [] })),
     http.get('*/api/projects/7/asked', unlessDeleted('project', [])),
+    http.get('*/api/projects/7/shortlist', unlessDeleted('project', [])),
     http.get('*/api/projects/7/gatherings', unlessDeleted('project', { upcoming: [{ gathering: rehearsal, counts, otherProjects: [] }], pastAndCancelled: [] })),
     ...[concert, rehearsal].flatMap((gathering) => [
       http.get(`*/api/gatherings/${gathering.id}`, unlessDeleted('gathering', gathering)),

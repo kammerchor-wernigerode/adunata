@@ -27,6 +27,7 @@ mod record_store;
 mod representation;
 mod roster_events;
 mod schedule;
+mod shortlists;
 mod snapshot;
 mod texts;
 mod wiring;
@@ -53,6 +54,7 @@ pub fn router<S: Wiring>() -> OpenApiRouter<S> {
         .merge(answers::router())
         .merge(overview::router())
         .merge(line_ups::router())
+        .merge(shortlists::router())
 }
 
 #[derive(Clone, Copy, Default)]

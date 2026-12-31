@@ -25,6 +25,7 @@ import {
   getListProjectGatheringsMockHandler,
   getListProjectsMockHandler,
   getListSectionsMockHandler,
+  getListShortlistMockHandler,
   getOverviewMockHandler,
   getReadSettingsMockHandler,
 } from '@/api/generated/api.msw'
@@ -199,9 +200,10 @@ describe('head of the overview', () => {
   it.each<[string, Partial<Gathering>, string]>([
     ['cancelled', { cancelled: true }, 'Invitations'],
     ['ended', { begun: true, ended: true, projectIds: [7], projects: [{ id: 7, name: 'Weihnachtsoratorium' }] }, 'At this gathering'],
-  ])('says only that nobody was invited when a gathering without invitations is %s', async (_, closed, heading) => {
+  ])('says only that nobody is at a gathering without invitations that is %s', async (_, closed, heading) => {
     const { container } = organizerPage({ ...weekend, ...closed }, { ...overviewOf([]), sections: [{ id: 1, name: 'Alto' }] })
-    expect((await screen.findByText(/^Nobody (was invited|matches the filters)\.$/)).textContent).toBe('Nobody was invited.')
+    expect((await screen.findByText(/^Nobody (was invited|is at this gathering|matches the filters)\.$/)).textContent).toBe('Nobody is at this gathering.')
+    expect(deutsch('overview-closed-nobody')).toBe('Niemand ist an diesem Treffen.')
     expect(screen.queryByRole('heading', { level: 2, name: heading })).toBeNull()
     expect(screen.getByRole('button', { name: 'Delete gathering' })).toBeTruthy()
     expect(screen.queryByRole('searchbox')).toBeNull()
@@ -2234,6 +2236,7 @@ function handlersOfOtherPages() {
     getGetProjectMockHandler(listed),
     getListLineUpMockHandler([]),
     getListAskedMockHandler([]),
+    getListShortlistMockHandler([]),
     getListProjectGatheringsMockHandler({ upcoming: [{ gathering: inProject, counts: pendingInvitations(6), otherProjects: [] }], pastAndCancelled: [] }),
   )
 }

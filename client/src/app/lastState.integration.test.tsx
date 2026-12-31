@@ -96,11 +96,11 @@ describe('place of the warning about the last state', () => {
       http.get('*/api/gatherings/5/overview', () => HttpResponse.json({ rows: [], sections: [], cancellationMails: 0, totals })),
     )
     const { queryClient } = renderApp('/gatherings/5')
-    await screen.findByText('Nobody was invited.')
+    await screen.findByText('Nobody is at this gathering.')
     failing('*/api/gatherings/5/overview')
     await act(() => queryClient.invalidateQueries())
     await warningAbovePage()
-    expect(screen.getByText('Nobody was invited.')).toBeTruthy()
+    expect(screen.getByText('Nobody is at this gathering.')).toBeTruthy()
   })
 })
 
@@ -216,7 +216,7 @@ describe('retry from the warning about the last state of a page that gives way t
       http.get('*/api/invitation', () => HttpResponse.json(byInvitation)),
       http.get('*/api/project', () => HttpResponse.json(byProject)),
       http.get('*/api/projects/8', () => HttpResponse.json({ ...oratorio, id: 8 })),
-      ...['line-up', 'asked'].map((list) => http.get(`*/api/projects/8/${list}`, () => HttpResponse.json([]))),
+      ...['line-up', 'asked', 'shortlist'].map((list) => http.get(`*/api/projects/8/${list}`, () => HttpResponse.json([]))),
       http.get('*/api/projects/8/gatherings', () => HttpResponse.json({ upcoming: [], pastAndCancelled: [] })),
     )
     window.history.replaceState(null, '', first)

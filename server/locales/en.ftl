@@ -620,6 +620,7 @@ overview-empty-filters = Nobody matches the filters.
 overview-empty-both = Nobody matches the search “{ $term }” and the filters.
 overview-nobody-title = Nobody invited yet
 overview-nobody-text = Invite members. Each receives a mail with a personal link.
+overview-closed-nobody = Nobody is at this gathering.
 staffing-title = Staffing
 staffing-explanation = One box for each invited member, in groups of five.
 staffing-key-accepted = Accepted
@@ -876,7 +877,7 @@ settings-smtp-password = Password
 settings-password-set = A password is set.
 settings-question-title = Delete data earlier?
 settings-question-comments = Adunata then deletes comments on past gatherings earlier. Deleted data does not come back.
-settings-question-responses = Adunata then deletes invitations, responses and comments of past gatherings earlier, and also line-ups, links and mails of past projects. Deleted data does not come back.
+settings-question-responses = Adunata then deletes invitations, responses and comments of past gatherings earlier, and also shortlists, line-ups, links and mails of past projects. Deleted data does not come back.
 settings-question-changed = The period has changed in the meantime.
 error-setting-locked = The operator has set this value. It cannot be changed here.
 error-setting-mail = Enter an address such as orga@example.org, without umlauts or accents before the at sign.
@@ -954,7 +955,7 @@ project-edit = Edit project
 project-full-description = Full description
 error-project-taken = A project named { $conflict } already exists. Choose another name.
 error-project-description-too-long = The description has { $count } characters. At most 2,000 are allowed.
-project-delete-removes = This also removes the line-up, the asked members and the links to the project.
+project-delete-removes = This also removes the shortlist, the line-up, the asked members and the links to the project.
 project-delete-consequence = { $count ->
         [one] The gathering stays with everyone who stands at it.
        *[other] The { $count } gatherings stay with everyone who stands at them.
@@ -972,6 +973,28 @@ project-link-joined = Your response: { $answer }. With it you are now in the lin
 project-link-past = Past ({ $count })
 project-link-no-response = No response
 project-link-invalid = You did nothing wrong. The link may have been replaced by a newer one. Look for the newest mail about this project. If you find none, ask the people who plan the project for a new link.
+shortlist-title = Shortlisted ({ $count })
+shortlist-heading = Shortlisted
+shortlist-page-title = Shortlist members
+shortlist-subtitle = for the project { $name }
+shortlist-not-invited = Not invited yet
+shortlist-empty = Nobody shortlisted.
+shortlist-group-trigger = { $name }, { $count } shortlisted
+shortlist-no-section-trigger = No section, { $count } shortlisted
+shortlist-in = shortlisted
+shortlist-added = is added
+shortlist-removed = is removed
+shortlist-status = { $shortlisted } of { $total } shortlisted
+shortlist-status-added = { $count ->
+        [one] one is added
+       *[other] { $count } are added
+    }
+shortlist-status-removed = { $count ->
+        [one] one is removed
+       *[other] { $count } are removed
+    }
+shortlist-view = Shortlisted
+shortlist-saved = Shortlist saved.
 line-up-title = Line-up ({ $count })
 line-up-inactive = { $count ->
         [one] one of them inactive
@@ -1107,6 +1130,7 @@ taken-out-taken-back = { $name } stands at this gathering again, not notified ye
 taken-out-page-title = Line-up at { $title }
 taken-out-legend = Line-up at this gathering
 taken-out-view = Taken out
+taken-out-nobody = Nobody from the line-up is at this gathering.
 taken-out-status = { $standing } of { $total } stand at this gathering
 taken-out-status-removing = { $count ->
         [one] one is taken out

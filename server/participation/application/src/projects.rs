@@ -29,6 +29,12 @@ pub struct LineUpChange {
     pub leaving: Vec<MemberId>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShortlistChange {
+    pub adding: Vec<MemberId>,
+    pub removing: Vec<MemberId>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LineUpSaved {
     pub not_notified: usize,
@@ -606,6 +612,64 @@ where
         not_notified: not_notified.len(),
         removed: removal.members.len(),
     }))
+}
+
+pub async fn change_shortlist<T, S, P>(
+    transactions: &T,
+    store: &S,
+    suppliers: &P,
+    _: &OrganizerProof,
+    project: ProjectId,
+    change: &ShortlistChange,
+) -> Outcome<()>
+where
+    T: Transactions,
+    S: Store<T::Connection>,
+    P: Suppliers<T::Connection>,
+{
+    let mut transaction = transactions.begin().await?;
+    let connection = &mut *transaction;
+    if !suppliers.hold_project(connection, project).await? {
+        return Ok(Err(LineUpRefusal::NotFound));
+    }
+    let named = change.adding.iter().chain(&change.removing).copied();
+    suppliers
+        .hold_members_against_deletion(connection, &distinct(named))
+        .await?;
+    let mut line_up = line_up_of(store, connection, project).await?;
+    let active = active_among(suppliers, connection, &change.adding).await?;
+    line_up.shortlist(&change.adding, &change.removing, &active);
+    store.store_line_up(connection, &line_up).await?;
+    transactions.commit(transaction).await?;
+    Ok(Ok(()))
+}
+
+pub async fn shortlisted_members<T, S, P, I>(
+    transactions: &T,
+    store: &S,
+    suppliers: &P,
+    clock: &I,
+    _: &OrganizerProof,
+    project: ProjectId,
+) -> Result<Option<Vec<Member>>, Failure>
+where
+    T: Transactions,
+    S: Store<T::Connection>,
+    P: Suppliers<T::Connection>,
+    I: Clock,
+{
+    let mut transaction = transactions.begin().await?;
+    let connection = &mut *transaction;
+    let found = suppliers
+        .project(connection, project, clock.today())
+        .await?;
+    if found.is_none() {
+        return Ok(None);
+    }
+    let line_up = line_up_of(store, connection, project).await?;
+    let ids: Vec<MemberId> = line_up.shortlisted().iter().copied().collect();
+    let order = MemberOrder::LastNameFirst;
+    suppliers.members(connection, &ids, order).await.map(Some)
 }
 
 struct ProjectView {
@@ -1285,6 +1349,63 @@ mod tests {
             })
         );
         assert!(ports.journal().holds("store line-up 7 with 5"));
+    }
+
+    fn shortlists(ports: &Ports, adding: &[i64], removing: &[i64]) -> Outcome<()> {
+        let change = ShortlistChange {
+            adding: members(adding),
+            removing: members(removing),
+        };
+        run(change_shortlist(
+            ports,
+            ports,
+            ports,
+            &proof(),
+            PASSION,
+            &change,
+        ))
+    }
+
+    #[test]
+    fn a_shortlist_changes_under_the_lock_of_project_and_members_without_a_mail() {
+        let ports = Ports::with_members(&[4, 5])
+            .with_member(8, false)
+            .with_project(7, &[])
+            .with_shortlisted(7, &[4]);
+        assert_eq!(shortlists(&ports, &[5, 8, 99], &[4]).unwrap(), Ok(()));
+        assert_eq!(
+            ports.journal(),
+            Journal::of(&[
+                "hold project 7",
+                "hold members 4,5,8,99",
+                "store line-up 7 with 4,5",
+                "commit",
+            ])
+        );
+        assert!(ports.line_up(7).shortlisted().iter().eq(&members(&[5])));
+    }
+
+    #[test]
+    fn a_shortlist_is_read_only_after_its_members_are_held() {
+        let ports = Ports::with_members(&[5])
+            .with_project(7, &[])
+            .with_shortlisted(7, &[4])
+            .with_deletion_while_members_are_held(4);
+        assert_eq!(shortlists(&ports, &[5], &[4]).unwrap(), Ok(()));
+        assert!(ports.journal().holds("store line-up 7 with 5"));
+    }
+
+    #[test]
+    fn an_unknown_project_has_no_shortlist_to_change_or_read() {
+        let ports = Ports::with_members(&[4]);
+        assert_eq!(
+            shortlists(&ports, &[4], &[]).unwrap(),
+            Err(LineUpRefusal::NotFound)
+        );
+        assert_eq!(ports.journal(), Journal::of(&["hold project 7"]));
+        let proof = proof();
+        let listed = shortlisted_members(&ports, &ports, &ports, &ports, &proof, PASSION);
+        assert_eq!(run(listed).unwrap(), None);
     }
 
     #[test]

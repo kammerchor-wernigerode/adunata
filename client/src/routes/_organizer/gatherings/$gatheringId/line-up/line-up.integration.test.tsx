@@ -257,13 +257,14 @@ describe('page "Line-up at this gathering"', () => {
     expect(document.activeElement).toBe(search)
   })
 
-  it('says that nobody is in an empty line-up, whatever the view is, and offers no reset', async () => {
+  it('says that nobody from the line-up is at the gathering, whatever the view is, and offers no reset', async () => {
     lineUpPage([])
-    expect(await screen.findByText('Nobody is in the line-up yet.')).toBeTruthy()
+    expect(await screen.findByText('Nobody from the line-up is at this gathering.')).toBeTruthy()
     await userEvent.click(screen.getByRole('radio', { name: 'Taken out' }))
-    expect(screen.getByText('Nobody is in the line-up yet.')).toBeTruthy()
+    expect(screen.getByText('Nobody from the line-up is at this gathering.')).toBeTruthy()
     expect(screen.queryByText(/No member matches/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Reset search and filters' })).toBeNull()
+    expect(deutsch('taken-out-nobody')).toBe('Von den Mitwirkenden ist niemand an diesem Treffen.')
   })
 
   it('returns without a request and without a notice without a change', async () => {

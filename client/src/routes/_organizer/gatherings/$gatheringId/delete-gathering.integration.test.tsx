@@ -18,6 +18,7 @@ import {
   getListMembersMockHandler,
   getListProjectGatheringsMockHandler,
   getListSectionsMockHandler,
+  getListShortlistMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, OverviewRow } from '@/api/generated/model'
@@ -278,6 +279,7 @@ describe('history after deleting a gathering', () => {
       getListProjectGatheringsMockHandler({ upcoming: [], pastAndCancelled: [] }),
       getListLineUpMockHandler([]),
       getListAskedMockHandler([]),
+      getListShortlistMockHandler([]),
     )
     const requested: string[] = []
     await confirmQuestion('Delete gathering')

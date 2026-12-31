@@ -33,6 +33,7 @@ import { shownLongEnough } from '@/hooks/actionStore'
 import { useLast } from '@/hooks/useLast'
 import { usePausedValue } from '@/hooks/usePausedValue'
 import { useSubmission } from '@/hooks/useSubmission'
+import { useWasLeft } from '@/hooks/useWasLeft'
 import { useTranslate } from '@/l10n/translate'
 import { dataUnlessGone, isGone, loadedData } from '@/lib/source'
 import { matchesName } from '@/roster/matchesName'
@@ -94,6 +95,7 @@ function LineUpPage() {
   const fields = useRef<HTMLFieldSetElement>(null)
   const { action, pending, failure, submit, reset } = useSubmission()
   const saveId = useId()
+  const wasLeft = useWasLeft()
   const inLineUp = new Map(lineUp?.map((member) => [member.memberId, member]))
   const listed = (members ?? [])
     .filter((member) => member.active || inLineUp.has(member.id))
@@ -146,7 +148,7 @@ function LineUpPage() {
       await shownLongEnough()
       if (result.status !== 201) return messageOfAnswer(result, { ...formTexts, gone: 'error-project-gone' })
       await queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
-      await navigate({ ...origin, state: { lineUpSaved: { joined: result.data.count, removed: result.data.removed } } })
+      if (!wasLeft()) await navigate({ ...origin, state: { lineUpSaved: { joined: result.data.count, removed: result.data.removed } } })
       return true
     }, saveId)
   }

@@ -278,7 +278,7 @@ pub fn router<S: Wiring>() -> OpenApiRouter<S> {
         .routes(routes!(remind_line_up))
 }
 
-fn refused(refusal: LineUpRefusal) -> Response {
+pub fn refused(refusal: LineUpRefusal) -> Response {
     match refusal {
         LineUpRefusal::NotFound => StatusCode::NOT_FOUND.into_response(),
         LineUpRefusal::NoOpenGathering => {
