@@ -158,24 +158,24 @@ function InvitePage() {
   }
 
   function send() {
-    const overviewBeforeSend = queryClient.getQueryData<overviewResponse>(getOverviewQueryKey(id))
     return start({
       ticked: choice.ticked,
       gone: 'error-gathering-gone',
       request: () => invite(id, { memberIds: chosen.map((member) => member.id) }),
-      openNextPage: (count) => {
-        lowerLeftToInvite(overviewBeforeSend)
+      openNextPage: async (count) => {
+        await lowerLeftToInvite()
         return navigate({ to: '/gatherings/$gatheringId', params: { gatheringId }, state: { invited: count } })
       },
       refreshLists,
     })
   }
 
-  function lowerLeftToInvite(overviewBeforeSend: overviewResponse | undefined) {
-    changeCached<overviewResponse>(queryClient, getOverviewQueryKey(id), (cached) =>
-      cached === overviewBeforeSend && cached.status === 200
-        ? { ...cached, data: { ...cached.data, leftToInvite: Math.max(0, cached.data.leftToInvite - chosen.length) } }
-        : cached,
+  async function lowerLeftToInvite() {
+    const queryKey = getOverviewQueryKey(id)
+    const leftAfterSend = notInvited.length - chosen.length
+    await queryClient.cancelQueries({ queryKey })
+    changeCached<overviewResponse>(queryClient, queryKey, (cached) =>
+      cached.status === 200 ? { ...cached, data: { ...cached.data, leftToInvite: Math.min(cached.data.leftToInvite, leftAfterSend) } } : cached,
     )
   }
 

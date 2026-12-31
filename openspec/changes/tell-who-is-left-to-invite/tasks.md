@@ -32,4 +32,4 @@
 
 ## 6. Count right while the overview loads during a send
 
-- [ ] 6.1 In `invite/index.tsx`, cancel a running load of the overview after a successful send and set `leftToInvite` to what the choice still offers, unless the overview holds a lower number. Verify the scenario "Overview read during the send" with an overview that answers before the send ends and with one that answers after it.
+- [x] 6.1 In `invite/index.tsx`, cancel a running load of the overview after a successful send and set `leftToInvite` to what the choice still offers, unless the overview holds a lower number. Verify the scenario "Overview read during the send" with an overview that answers before the send ends and with one that answers after it.

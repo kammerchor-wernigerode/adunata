@@ -704,6 +704,40 @@ describe('choice of members to invite', () => {
     reload.answer(HttpResponse.json({ ...noResponses, rows: [hannahRow], leftToInvite: 1 }))
   })
 
+  it.each([
+    ['before', true],
+    ['after', false],
+  ])('counts the invited members when an overview read during the send answers %s its end', async (_, answersBefore) => {
+    const { router, queryClient } = openChoice({ invited: [hannah] }, '/gatherings/5')
+    const beforeSend = { ...noResponses, rows: [hannahRow], leftToInvite: 2 }
+    server.use(getOverviewMockHandler(beforeSend))
+    await userEvent.click(await screen.findByRole('link', { name: 'Invite more members' }))
+    for (const name of [/Ada Lovelace/, /Miriam Çelik/]) await userEvent.click(await screen.findByRole('checkbox', { name }))
+    await continueToCheck()
+    await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(5), refetchType: 'none' })
+    const overviewIsFresh = () => waitFor(() => expect(queryClient.getQueryState(getOverviewQueryKey(5))?.isInvalidated).toBe(false))
+    const send = heldRequest('*/api/gatherings/5/invitations', 'post')
+    const [ahead, reload] = [heldRequest('*/api/gatherings/5/overview'), heldRequest('*/api/gatherings/5/overview')]
+    server.use(send.handler, ahead.handler)
+    await userEvent.click(screen.getByRole('button', { name: /^Send/ }))
+    await send.asked()
+    await userEvent.hover(screen.getByRole('link', { name: 'Rehearsal weekend' }))
+    await ahead.asked()
+    server.use(reload.handler)
+    if (answersBefore) {
+      ahead.answer(HttpResponse.json(beforeSend))
+      await overviewIsFresh()
+    }
+    send.answer(HttpResponse.json({ count: 2 }, { status: 201 }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
+    if (!answersBefore) ahead.answer(HttpResponse.json(beforeSend))
+    await screen.findByText('2 members invited.')
+    await reload.asked()
+    expect(screen.queryByRole('link', { name: /^Invite/ })).toBeNull()
+    expect(screen.getByText('Every active member is invited.')).toBeTruthy()
+    reload.answer(HttpResponse.json({ ...beforeSend, leftToInvite: 0 }))
+  })
+
   it('shows the choice together with its title once the lists have answered', async () => {
     handlers({})
     const lists = heldRequest('*/api/gatherings/5/invitations')
