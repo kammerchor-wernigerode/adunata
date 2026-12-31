@@ -28,6 +28,26 @@ async function expectButtonsInView(dialog: Locator, when: string): Promise<void>
   }
 }
 
+async function expectWholeInList(checkbox: Locator, name: string): Promise<void> {
+  const room = await checkbox.evaluate((element) => {
+    const { outlineWidth, outlineOffset } = getComputedStyle(element)
+    const mark = Number.parseFloat(outlineWidth) + Number.parseFloat(outlineOffset)
+    const box = element.getBoundingClientRect()
+    const list = element.closest('ul')!.getBoundingClientRect()
+    return { mark, least: Math.min(box.left - list.left, list.right - box.right, box.top - list.top, list.bottom - box.bottom) }
+  })
+  expect(room.mark, `width of the focus mark of the ${name}`).toBeGreaterThan(0)
+  expect(room.least, `room around the ${name}`).toBeGreaterThanOrEqual(room.mark)
+}
+
+function hiddenHeight(element: Locator): Promise<number> {
+  return element.evaluate(({ scrollHeight, clientHeight }) => scrollHeight - clientHeight)
+}
+
+function roomBelowLastRow(list: Locator): Promise<number> {
+  return list.evaluate((element) => element.getBoundingClientRect().bottom - element.lastElementChild!.getBoundingClientRect().bottom)
+}
+
 test('buttons of the question stay in view and the focused checkbox shows whole with 60 asked members', async ({ page }) => {
   test.slow()
   const members = await namedMembers(page, ['L'.repeat(100), ...Array.from({ length: 59 }, (_, index) => `Zander ${index}`)])
@@ -46,20 +66,49 @@ test('buttons of the question stay in view and the focused checkbox shows whole 
     await expect(last).not.toBeInViewport()
     for (let step = 1; step < members.length; step += 1) await page.keyboard.press('Tab')
     await expect(last).toBeFocused()
-    const room = await last.evaluate((element) => {
-      const { outlineWidth, outlineOffset } = getComputedStyle(element)
-      const mark = Number.parseFloat(outlineWidth) + Number.parseFloat(outlineOffset)
-      const box = element.getBoundingClientRect()
-      const list = element.closest('ul')!.getBoundingClientRect()
-      return { mark, least: Math.min(box.left - list.left, list.right - box.right, box.top - list.top, list.bottom - box.bottom) }
-    })
-    expect(room.mark, `width of the focus mark ${at}`).toBeGreaterThan(0)
-    expect(room.least, `room around the last checkbox ${at}`).toBeGreaterThanOrEqual(room.mark)
+    await expectWholeInList(last, `last checkbox ${at}`)
     await expectButtonsInView(dialog, `after scrolling ${at}`)
   }
 
   await expectToFit(page, 'dialog "Invite asked members again?"', dialog, dialog.getByRole('list'), dialog.getByText('L'.repeat(100)), dialog.getByText('P'.repeat(80)))
   await expectAccessible(page, 'dialog "Invite asked members again?"')
+})
+
+test('list of two asked members with long names scrolls instead of the question on a small screen', async ({ page }) => {
+  const names = ['L'.repeat(100), 'M'.repeat(100)] as const
+  const members = await namedMembers(page, [...names])
+  await page.setViewportSize({ width: 320, height: 568 })
+  const dialog = await openQuestion(page, `Vorhaben ${randomBytes(6).toString('hex')}`, members)
+  const list = dialog.getByRole('list')
+  const title = dialog.getByRole('heading', { name: 'Invite asked members again?' })
+  const last = dialog.getByRole('checkbox').last()
+  await untilSettled(page)
+
+  expect(await hiddenHeight(dialog), 'height that the dialog hides').toBe(0)
+  expect(await hiddenHeight(list), 'height that the list hides').toBeGreaterThan(0)
+  await expect(title).toBeInViewport({ ratio: 1 })
+  await expectButtonsInView(dialog, 'before scrolling')
+
+  await last.focus()
+  await expectWholeInList(last, 'second checkbox')
+  await list.evaluate((element) => element.scrollTo(0, element.scrollHeight))
+  expect(Math.abs(await roomBelowLastRow(list)), 'distance of the last row from the end of the scrolled list').toBeLessThan(1)
+  await expect(title).toBeInViewport({ ratio: 1 })
+  await expectButtonsInView(dialog, 'after scrolling')
+
+  await expectToFit(page, 'dialog "Invite asked members again?"', dialog, list, ...names.map((name) => dialog.getByText(name)))
+})
+
+test('short list of asked members leaves no empty room below its last row', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const names of [['Adler'], ['Adler', 'Zander']]) {
+    const dialog = await openQuestion(page, `Vorhaben ${randomBytes(6).toString('hex')}`, await namedMembers(page, names))
+    const list = dialog.getByRole('list')
+    await untilSettled(page)
+    const members = `with ${names.length} members`
+    expect(Math.abs(await roomBelowLastRow(list)), `room below the last row ${members}`).toBeLessThan(1)
+    expect(await hiddenHeight(list), `height that the list hides ${members}`).toBe(0)
+  }
 })
 
 test('organizer invites two of three asked members again', async ({ page }) => {
