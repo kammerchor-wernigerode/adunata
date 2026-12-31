@@ -66,8 +66,7 @@ const input = () => screen.getByRole<HTMLInputElement>('combobox', { name: 'Plac
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }))
 
 function mark(of: 'places' | 'days') {
-  const [places, days] = screen.getAllByRole<HTMLButtonElement>('checkbox', { name: 'Not fixed yet' })
-  return { places: places!, days: days! }[of]
+  return screen.getByRole<HTMLButtonElement>('checkbox', { name: { places: 'Not fixed yet: places', days: 'Not fixed yet: start and end' }[of] })
 }
 
 function ticks() {
@@ -141,11 +140,15 @@ describe('checkboxes for places and days that are not fixed yet', () => {
     expect(screen.queryByText(/^Probably/)).toBeNull()
   })
 
-  it('have German names', async () => {
+  it.each([
+    ['en', 'Not fixed yet', 'Not fixed yet: places', 'Not fixed yet', 'Not fixed yet: start and end'],
+    ['de', 'Stehen noch nicht fest', 'Stehen noch nicht fest: Orte', 'Steht noch nicht fest', 'Steht noch nicht fest: Beginn und Ende'],
+  ] as const)('have names in %s that differ and start with the visible label', async (language, placesLabel, placesName, daysLabel, daysName) => {
     server.use(getGetGatheringMockHandler(tour))
-    renderApp('/gatherings/1/edit', 'de')
-    expect(await screen.findByRole('checkbox', { name: 'Stehen noch nicht fest' })).toBeTruthy()
-    expect(screen.getByRole('checkbox', { name: 'Steht noch nicht fest' })).toBeTruthy()
+    renderApp('/gatherings/1/edit', language)
+    const places = await screen.findByRole<HTMLButtonElement>('checkbox', { name: placesName })
+    const days = screen.getByRole<HTMLButtonElement>('checkbox', { name: daysName })
+    expect([places, days].map((checkbox) => checkbox.labels[0]?.textContent)).toEqual([placesLabel, daysLabel])
   })
 })
 

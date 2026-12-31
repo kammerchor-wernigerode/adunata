@@ -811,6 +811,7 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
                       <LabelledCheckbox
                         id={`${id}-daysProbable`}
                         label={translate('gathering-days-probable')}
+                        accessibleName={translate('gathering-days-probable-name')}
                         checked={daysProbable}
                         onChange={(probable) => form.setValue('daysProbable', probable)}
                       />

@@ -233,6 +233,7 @@ export function PlacesField({ id, value, used, onChange, probable, onProbableCha
       <LabelledCheckbox
         id={`${id}-probable`}
         label={translate('gathering-places-probable')}
+        accessibleName={translate('gathering-places-probable-name')}
         checked={hasPlace && probable}
         disabled={!hasPlace}
         onChange={onProbableChange}
