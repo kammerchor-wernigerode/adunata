@@ -39,7 +39,7 @@ A minor release removes or renames a setting, an option of the NixOS module, a c
 The oldest supported version of PostgreSQL rises with the first minor release after the PostgreSQL project [ended its support](https://www.postgresql.org/support/versioning/) for that version. A patch release never raises it. The [requirements](../operating/installation.md#requirements) in the installation guide name the oldest version and the date on which its support ends. The release notes name the raise under "Before you update". Change these places in the pull request that raises the version of Adunata:
 
 - the version and the date in these requirements
-- the package of the oldest version in the list of tools in `nix/toolchain.nix` and in the check `oldestPostgresqlTests` in `flake.nix`
+- the package of the oldest version in the list of tools in `nix/toolchain.nix` and in the check `oldestPostgresqlTests` in `nix/server.nix`
 - the requirements on PostgreSQL in the capability [`service-operation`](../../openspec/specs/service-operation/spec.md), as a delta in an OpenSpec change under `openspec/changes/`. The spec itself follows when the change is archived.
 
 No check answers the following questions. Answer them before each patch release. If one answer is yes, raise the minor version.

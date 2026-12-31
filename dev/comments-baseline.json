@@ -173,7 +173,6 @@
   "factory/bin/job": 269,
   "factory/bin/route": 12,
   "factory/checks.sh": 5,
-  "flake.nix": 2,
   "server/src/access.rs": 6,
   "server/src/api.rs": 2,
   "server/src/configuration.rs": 32,
