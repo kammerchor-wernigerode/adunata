@@ -14,6 +14,10 @@ fn prefix_of(kind: ProjectMailKind) -> &'static str {
     }
 }
 
+fn has_begun(planned: &PlannedGathering) -> bool {
+    matches!(planned.gathering.phase, Phase::Begun | Phase::Ended)
+}
+
 impl<T: Texts> Letters<T> {
     pub fn project(
         &self,
@@ -32,7 +36,20 @@ impl<T: Texts> Letters<T> {
             ("titles", TextValue::from(titles.as_str())),
         ];
         let text = |id: &str| self.texts.text(language, id, &values);
-        let prefix = prefix_of(kind);
+        let all_begun = kind == ProjectMailKind::Notification && gatherings.iter().all(has_begun);
+        let (prefix, calendar, button_label) = if all_begun {
+            (
+                "project-mail-begun",
+                "project-mail-begun-calendar",
+                "invitation-mail-button-begun",
+            )
+        } else {
+            (
+                prefix_of(kind),
+                "project-mail-calendar",
+                "invitation-mail-button",
+            )
+        };
         let span = match kind {
             ProjectMailKind::Reminder => text("project-mail-reminder-line"),
             ProjectMailKind::First | ProjectMailKind::Again | ProjectMailKind::Notification => {
@@ -48,35 +65,42 @@ impl<T: Texts> Letters<T> {
             _ => text(&format!("{prefix}-subject")),
         };
         let before_link = |reply: &str| {
+            if all_begun {
+                return None;
+            }
             let reply = self.reply_variant(reply);
-            match kind {
+            Some(match kind {
                 ProjectMailKind::First => text("project-mail-join"),
                 ProjectMailKind::Again => {
                     format!("{} {}", text("project-mail-join"), text(&reply))
                 }
                 ProjectMailKind::Notification | ProjectMailKind::Reminder => text(&reply),
-            }
+            })
         };
+        let line_before_link = before_link("reminder-mail-reply-link")
+            .map(|line| format!("{line}\n\n"))
+            .unwrap_or_default();
+        let paragraph_before_button = before_link("reminder-mail-reply-button")
+            .map(|line| format!("<p style=\"margin: 0 0 20px;\">{}</p>", escape_html(&line)))
+            .unwrap_or_default();
         let greeting = text("invitation-mail-greeting");
         let request = text(&format!("{prefix}-request"));
         let personal = text("invitation-mail-personal");
-        let attached = text("project-mail-calendar");
+        let attached = text(calendar);
         let (entries_text, entries_html) = self.entries(language, gatherings);
         Content {
             subject,
             preheader: text(&format!("{prefix}-preheader")),
             text: format!(
-                "{name}\n{span}\n\n{greeting}\n\n{request}\n\n{}\n\n{link}\n\n{personal}\n\n---\n\n{entries_text}{attached}\n",
-                before_link("reminder-mail-reply-link")
+                "{name}\n{span}\n\n{greeting}\n\n{request}\n\n{line_before_link}{link}\n\n{personal}\n\n---\n\n{entries_text}{attached}\n"
             ),
             html: format!(
-                "{}{}<p style=\"margin: 20px 0 12px;\">{}</p><p style=\"margin: 0 0 20px;\">{}</p><p style=\"margin: 0 0 20px;\">{}</p>{}{}<hr style=\"margin: 24px 0 16px;\"><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\">{entries_html}</table>{}",
+                "{}{}<p style=\"margin: 20px 0 12px;\">{}</p><p style=\"margin: 0 0 20px;\">{}</p>{paragraph_before_button}{}{}<hr style=\"margin: 24px 0 16px;\"><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\">{entries_html}</table>{}",
                 heading(name),
                 muted(&span, "6px 0 0"),
                 escape_html(&greeting),
                 escape_html(&request),
-                escape_html(&before_link("reminder-mail-reply-button")),
-                button(link, &text("invitation-mail-button")),
+                button(link, &text(button_label)),
                 muted(&personal, "16px 0 0"),
                 muted(&attached, "0")
             ),
@@ -149,7 +173,7 @@ impl<T: Texts> Letters<T> {
     }
 
     fn deadline_line(&self, language: &str, planned: &PlannedGathering) -> Option<String> {
-        if matches!(planned.gathering.phase, Phase::Begun | Phase::Ended) {
+        if has_begun(planned) {
             return Some(self.texts.text(language, "project-mail-begun", &[]));
         }
         if planned.deadline_passed {

@@ -10,16 +10,11 @@ import { useDialogSubmission } from '@/hooks/useDialogSubmission'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { type Message, useTranslate } from '@/l10n/translate'
 import { isAreaOutOfDate, loadedData } from '@/lib/source'
+import { focusButtonOrPage } from './focusButtonOrPage'
 import { MailDialog, type MailTexts } from './MailDialog'
 import { MembersBySection } from './MembersBySection'
 import { ShortlistNames } from './ShortlistNames'
 import { takesResponses } from './takesResponses'
-
-const answersWithoutReload = new Set([201, 401, 404])
-
-function focusButtonOrPage(buttonId: string) {
-  ;(document.getElementById(buttonId) ?? document.querySelector<HTMLElement>('main h1'))?.focus()
-}
 
 type ProjectShortlistProps = {
   project: Project
@@ -64,17 +59,6 @@ export function ProjectShortlist({ project, warnedAbove, onSent, onFailed }: Pro
       },
     })
     dialog.onOpenChange(true)
-  }
-
-  async function invite(invited: ShortlistedMember[]) {
-    try {
-      const result = await inviteFromShortlist(projectId, { memberIds: invited.map((member) => member.memberId) })
-      if (!answersWithoutReload.has(result.status)) onFailed()
-      return result
-    } catch (error) {
-      onFailed()
-      throw error
-    }
   }
 
   function sendButton() {
@@ -152,7 +136,16 @@ export function ProjectShortlist({ project, warnedAbove, onSent, onFailed }: Pro
         </Section>
       )}
       {mail && (
-        <MailDialog dialog={dialog} recipients={mail.recipients} texts={mail.texts} send={() => invite(mail.recipients)} onSent={onSent} onClosedUnsent={() => focusButtonOrPage(triggerId)} />
+        <MailDialog
+          dialog={dialog}
+          recipients={mail.recipients}
+          texts={mail.texts}
+          send={() => inviteFromShortlist(projectId, { memberIds: mail.recipients.map((member) => member.memberId) })}
+          onSent={onSent}
+          onFailed={(status) => {
+            if (status !== 401) onFailed()
+          }}
+        />
       )}
     </section>
   )

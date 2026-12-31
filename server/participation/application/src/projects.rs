@@ -104,6 +104,7 @@ struct Letter {
     kind: ProjectMailKind,
     member: Member,
     gatherings: Vec<PlannedGathering>,
+    with_dropped: Option<Vec<PlannedGathering>>,
     secret: String,
 }
 
@@ -128,18 +129,35 @@ async fn held_project<C: Send, P: Suppliers<C>>(
     Ok(Some((planned, gatherings)))
 }
 
-async fn send<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
+pub async fn send_to_line_up<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     store: &S,
     suppliers: &P,
     instance: &I,
     connection: &mut C,
-    (project, line_up): (&PlannedProject, &LineUp),
-    letters: Vec<Letter>,
+    LineUpMail {
+        planned: project,
+        mut line_up,
+        mut letters,
+    }: LineUpMail,
 ) -> Result<usize, Failure> {
     if letters.is_empty() {
         return Ok(0);
     }
-    store.store_line_up(connection, line_up).await?;
+    store.store_line_up(connection, &line_up).await?;
+    let gatherings = distinct(letters.iter().flat_map(|letter| {
+        let nameable = letter.with_dropped.as_ref().unwrap_or(&letter.gatherings);
+        nameable.iter().map(PlannedGathering::id)
+    }));
+    let members: Vec<MemberId> = letters.iter().map(|letter| letter.member.id).collect();
+    let mut invitations = store
+        .load_for_change_at(connection, &gatherings, &members)
+        .await?;
+    if letters.iter().any(|letter| letter.with_dropped.is_some()) {
+        let unsent = members_with_unsent_mail(suppliers, connection, project.id, &members).await?;
+        if repeat_dropped(&mut line_up, &mut letters, &unsent) {
+            store.store_line_up(connection, &line_up).await?;
+        }
+    }
     let named = |gathering: GatheringId, member: MemberId| {
         letters.iter().any(|letter| {
             letter.member.id == member
@@ -149,15 +167,6 @@ async fn send<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
                     .any(|planned| planned.id() == gathering)
         })
     };
-    let gatherings = distinct(
-        letters
-            .iter()
-            .flat_map(|letter| letter.gatherings.iter().map(PlannedGathering::id)),
-    );
-    let members: Vec<MemberId> = letters.iter().map(|letter| letter.member.id).collect();
-    let mut invitations = store
-        .load_for_change_at(connection, &gatherings, &members)
-        .await?;
     invitations.retain(|invitation| {
         invitation.awaits_notification() && named(invitation.gathering(), invitation.member())
     });
@@ -192,6 +201,43 @@ async fn send<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
         suppliers.queue(connection, &letter.member, mail).await?;
     }
     Ok(count)
+}
+
+async fn members_with_unsent_mail<C: Send, P: Suppliers<C>>(
+    suppliers: &P,
+    connection: &mut C,
+    project: ProjectId,
+    members: &[MemberId],
+) -> Result<Vec<MemberId>, Failure> {
+    for member in distinct(members.iter().copied()) {
+        suppliers.hold_waiting(connection, member).await?;
+    }
+    let newest = suppliers
+        .newest(connection, &[MailSubject::Project(project)])
+        .await?;
+    Ok(newest
+        .into_iter()
+        .filter(|mail| mail.state != MailState::Sent)
+        .map(|mail| mail.member)
+        .collect())
+}
+
+fn repeat_dropped(line_up: &mut LineUp, letters: &mut [Letter], unsent: &[MemberId]) -> bool {
+    let mut repeated = false;
+    for letter in letters {
+        if !unsent.contains(&letter.member.id) {
+            continue;
+        }
+        let Some(gatherings) = letter.with_dropped.take() else {
+            continue;
+        };
+        let ids: Vec<GatheringId> = gatherings.iter().map(PlannedGathering::id).collect();
+        line_up.repeat_in_newest_mail(letter.member.id, &ids);
+        letter.kind = ProjectMailKind::Notification;
+        letter.gatherings = gatherings;
+        repeated = true;
+    }
+    repeated
 }
 
 pub async fn ask_members<T, S, P, I>(
@@ -303,19 +349,18 @@ async fn ask_those<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
             kind,
             member,
             gatherings,
+            with_dropped: None,
             secret: secret.text,
         });
     }
-    send(
-        store,
-        suppliers,
-        instance,
-        connection,
-        (&planned, &line_up),
+    let mail = LineUpMail {
+        planned,
+        line_up,
         letters,
-    )
-    .await
-    .map(Ok)
+    };
+    send_to_line_up(store, suppliers, instance, connection, mail)
+        .await
+        .map(Ok)
 }
 
 fn gatherings_named_to(
@@ -403,17 +448,6 @@ async fn mail_line_up<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     }
 }
 
-pub async fn send_to_line_up<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
-    store: &S,
-    suppliers: &P,
-    instance: &I,
-    connection: &mut C,
-    mail: LineUpMail,
-) -> Result<usize, Failure> {
-    let about = (&mail.planned, &mail.line_up);
-    send(store, suppliers, instance, connection, about, mail.letters).await
-}
-
 pub async fn write_to_line_up<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     store: &S,
     suppliers: &P,
@@ -450,6 +484,18 @@ pub async fn write_to_line_up<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance
         let Some(member) = known.find(|known| known.id == recipient.member) else {
             continue;
         };
+        let named = |planned: &PlannedGathering| recipient.named.contains(&planned.id());
+        let dropped = |planned: &PlannedGathering| {
+            let gathering = planned.id();
+            !named(planned)
+                && planned.gathering.takes_members()
+                && line_up.newest_mail_named(gathering, member.id)
+                && own_standing(&standings, gathering, member.id).is_some_and(Standing::stands)
+        };
+        let with_dropped = held.iter().any(dropped).then(|| {
+            let kept = held.iter().filter(|known| named(known) || dropped(known));
+            kept.cloned().collect()
+        });
         let secret = instance.create()?;
         line_up.remind(member.id, secret.hash, &recipient.named);
         letters.push(Letter {
@@ -457,9 +503,10 @@ pub async fn write_to_line_up<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance
             member: member.clone(),
             gatherings: held
                 .iter()
-                .filter(|planned| recipient.named.contains(&planned.id()))
+                .filter(|planned| named(planned))
                 .cloned()
                 .collect(),
+            with_dropped,
             secret: secret.text,
         });
     }
@@ -1170,6 +1217,102 @@ mod tests {
             ports
                 .journal()
                 .holds("queue reminder of project 7 naming 2 with secret-1 for 4")
+        );
+    }
+
+    fn mailed_about(planned: PlannedGathering) -> Ports {
+        Ports::with_members(&[4])
+            .with_gathering(planned)
+            .with_gathering(gathering(2, &[7]))
+            .with_project(7, &[4])
+            .with_link_naming(7, 4, &[1, 2])
+            .with_notified(2, 4)
+    }
+
+    fn mailed_about_begun_and_open(state: MailState) -> Ports {
+        mailed_about(in_phase(Phase::Begun, gathering(1, &[7])))
+            .with_notified(1, 4)
+            .with_mail(MailSubject::Project(PASSION), 4, state)
+    }
+
+    const REPEATED: &str = "queue notification of project 7 naming 1,2";
+    const REMINDED: &str = "queue reminder of project 7 naming 2";
+
+    fn assert_reminder(ports: &Ports, number: usize, mail: &str) {
+        assert_eq!(reminds(ports, None).unwrap(), Ok(1));
+        let step = format!("{mail} with secret-{number} for 4");
+        assert!(ports.journal().holds(&step), "{step}");
+    }
+
+    #[test]
+    fn a_reminder_repeats_what_the_newest_mail_named_unless_it_was_sent() {
+        assert_reminder(
+            &mailed_about_begun_and_open(MailState::Waiting),
+            1,
+            REPEATED,
+        );
+        assert_reminder(&mailed_about_begun_and_open(MailState::Failed), 1, REPEATED);
+        assert_reminder(&mailed_about_begun_and_open(MailState::Sent), 1, REMINDED);
+    }
+
+    #[test]
+    fn a_second_reminder_repeats_what_the_first_repeated() {
+        let ports = mailed_about_begun_and_open(MailState::Waiting);
+        assert_reminder(&ports, 1, REPEATED);
+        assert_reminder(&ports, 2, REPEATED);
+    }
+
+    #[test]
+    fn a_reminder_repeats_nothing_that_only_an_older_sent_mail_named() {
+        let ports = mailed_about_begun_and_open(MailState::Sent);
+        assert_reminder(&ports, 1, REMINDED);
+        let ports = ports.with_mail(MailSubject::Project(PASSION), 4, MailState::Waiting);
+        assert_reminder(&ports, 2, REMINDED);
+    }
+
+    #[test]
+    fn a_reminder_repeats_no_gathering_that_was_cancelled_or_left_the_project_or_lost_the_member() {
+        let begun = in_phase(Phase::Begun, gathering(1, &[7]));
+        let since = [
+            mailed_about(cancelled(begun.clone())).with_notified(1, 4),
+            mailed_about(begun).with_taken_out(1, 4, TakenOut::ByHand),
+            mailed_about(in_phase(Phase::Begun, gathering(1, &[8]))).with_notified(1, 4),
+        ];
+        for ports in since {
+            let ports = ports.with_mail(MailSubject::Project(PASSION), 4, MailState::Waiting);
+            assert_reminder(&ports, 1, REMINDED);
+        }
+    }
+
+    #[test]
+    fn a_reminder_holds_waiting_mails_of_every_recipient_before_it_decides_what_to_repeat() {
+        let ports = Ports::with_members(&[4, 5])
+            .with_gathering(in_phase(Phase::Begun, gathering(1, &[7])))
+            .with_gathering(gathering(2, &[7]))
+            .with_project(7, &[4, 5])
+            .with_link_naming(7, 4, &[1, 2])
+            .with_notified(1, 4)
+            .with_notified(2, 4)
+            .with_notified(2, 5)
+            .with_mail(MailSubject::Project(PASSION), 4, MailState::Waiting);
+        assert_eq!(reminds(&ports, None).unwrap(), Ok(2));
+        assert_eq!(
+            ports.journal(),
+            Journal::of(&[
+                "address members 4,5",
+                "hold project 7",
+                "hold gatherings of 7",
+                "store line-up 7 with 4,5",
+                "lock invitations of 4,5 at 1,2",
+                "hold waiting mails of 4",
+                "hold waiting mails of 5",
+                "store line-up 7 with 4,5",
+                "withdraw mails about project 7 for 4",
+                "withdraw mails about project 7 for 5",
+                "queue notification of project 7 naming 1,2 with secret-1 for 4",
+                "queue reminder of project 7 naming 2 with secret-2 for 5",
+                "commit",
+            ])
         );
     }
 

@@ -510,7 +510,7 @@ describe('page of an asked member in a project', () => {
   })
 
   it('names a member of the line-up without a link as not notified', async () => {
-    serve()
+    serve({ ...clara, gatherings: clara.gatherings.map((row) => ({ ...row, notified: false })) })
     renderApp('/projects/7/members/2')
     await screen.findByRole('heading', { level: 2, name: 'Link to the project' })
     expect(linkSection().textContent).toContain('not notified yet')
@@ -867,7 +867,7 @@ function serveRemindable(initial: LineUpEntry, count = 1) {
 
 const remindable: LineUpEntry = { ...clara, link: { state: 'active', mail: 'sent' }, remindable: true }
 
-const notNotified: LineUpEntry = { ...clara, link: null, notifiable: true }
+const notNotified: LineUpEntry = { ...clara, link: null, notifiable: true, gatherings: clara.gatherings.map((row) => ({ ...row, notified: false })) }
 
 describe('actions "Send invitation" and "Send reminder" of a member of the line-up', () => {
   it('offers "Send reminder" before "Revoke link"', async () => {
@@ -1041,12 +1041,21 @@ describe('actions "Send invitation" and "Send reminder" of a member of the line-
     expect(screen.queryByText('Invitation sent to Clara Grün.')).toBeNull()
   })
 
-  it('offers "Send reminder" and no "Revoke link" to a member added by hand with an open gathering', async () => {
+  it('names the missing link of a member notified by the invitation to one gathering and offers the reminder', async () => {
     serveRemindable({ ...clara, remindable: true })
     renderApp('/projects/7/members/2')
     await screen.findByRole('heading', { level: 2, name: 'Link to the project' })
-    expect(linkSection().textContent).toContain('not notified yet')
+    expect(linkSection().textContent).toContain('no link yet')
+    expect(linkSection().textContent).not.toContain('not notified yet')
     expect(within(linkSection()).getAllByRole('button').map(labelOf)).toEqual(['Send reminder'])
+    expect(deutsch('project-link-none')).toBe('noch kein Link')
+  })
+
+  it('names the missing link of a member notified only at an ended gathering', async () => {
+    serve({ ...clara, gatherings: [gathering(6, 'Probe', { start: { date: '2020-03-12' }, end: { date: '2020-03-14' }, ended: true }), gathering(8, 'Konzert', { notified: false })] })
+    renderApp('/projects/7/members/2')
+    await screen.findByRole('heading', { level: 2, name: 'Link to the project' })
+    expect(linkSection().textContent).toContain('no link yet')
   })
 
   it.each([

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { remindLineUp } from '@/api/generated/api'
 import type { LineUpMember } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
@@ -11,19 +12,27 @@ type MailLineUpProps = {
   texts: MailTexts & { label: Message }
   send: () => ReturnType<typeof remindLineUp>
   onSent: (notice: Message) => Promise<void>
+  onFailed: () => void
 }
 
-export function MailLineUp({ recipients, texts, send, onSent }: MailLineUpProps) {
+export function MailLineUp({ recipients, texts, send, onSent, onFailed }: MailLineUpProps) {
   const translate = useTranslate()
   const dialog = useDialogSubmission()
+  const nobodyLeft = recipients.length === 0
+  const [asked, setAsked] = useState({ recipients, texts })
+  if (!nobodyLeft && (asked.recipients !== recipients || asked.texts !== texts)) setAsked({ recipients, texts })
+
+  if (nobodyLeft && !dialog.open) return null
 
   return (
-    <MailDialog dialog={dialog} recipients={recipients} texts={texts} send={send} onSent={onSent}>
-      <DialogTrigger asChild>
-        <ActionButton id={dialog.triggerId} action={dialog.triggerAction} runningText="running-send" variant="outline">
-          {translate(texts.label.id, texts.label.args)}
-        </ActionButton>
-      </DialogTrigger>
+    <MailDialog dialog={dialog} recipients={asked.recipients} nobodyLeft={nobodyLeft} texts={asked.texts} send={send} onSent={onSent} onFailed={onFailed}>
+      {!nobodyLeft && (
+        <DialogTrigger asChild>
+          <ActionButton id={dialog.triggerId} action={dialog.triggerAction} runningText="running-send" variant="outline">
+            {translate(texts.label.id, texts.label.args)}
+          </ActionButton>
+        </DialogTrigger>
+      )}
     </MailDialog>
   )
 }

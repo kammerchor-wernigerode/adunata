@@ -12,7 +12,7 @@ import { MembersBySection } from './MembersBySection'
 import { takesResponses } from './takesResponses'
 
 /** The section "Line-up" of the page of a project: the count with the inactive members among it, the ways to invite members, to notify the members of the line-up who are not notified at any gathering of the project, to remind those who left a gathering unanswered and to set the line-up and the members in groups by section. Inviting stays disabled with its reason while no gathering of the project takes responses. Its "Try again" also loads the asked members again when they failed. In a narrow container a large line-up folds each group and remembers the choice on the device. */
-export function ProjectLineUp({ project, warnedAbove, onSent }: { project: Project; warnedAbove: boolean; onSent: (notice: Message) => Promise<void> }) {
+export function ProjectLineUp({ project, warnedAbove, onSent, onFailed }: { project: Project; warnedAbove: boolean; onSent: (notice: Message) => Promise<void>; onFailed: () => void }) {
   const projectId = project.id
   const failedToLoad = useFailedToLoad()
   const translate = useTranslate()
@@ -56,37 +56,33 @@ export function ProjectLineUp({ project, warnedAbove, onSent }: { project: Proje
               </Link>
             </Button>
           )}
-          {notifiable.length > 0 && (
-            <MailLineUp
-              key="notify"
-              recipients={notifiable}
-              texts={{
-                label: { id: 'notify-members', args: { count: notifiable.length } },
-                title: { id: 'notify-title' },
-                question: { id: 'line-up-notify-text', args: { count: notifiable.length, name: project.name } },
-                consequence: notifiable.some((member) => member.linkActive) ? { id: 'line-up-notify-link' } : undefined,
-                send: { id: 'notify-send' },
-                sent: (count) => ({ id: 'notify-sent', args: { count } }),
-              }}
-              send={() => notifyLineUp(projectId, {})}
-              onSent={onSent}
-            />
-          )}
-          {remindable.length > 0 && (
-            <MailLineUp
-              key="remind"
-              recipients={remindable}
-              texts={{
-                label: { id: 'line-up-remind', args: { count: remindable.length } },
-                title: { id: 'line-up-remind-title' },
-                question: { id: 'line-up-remind-text', args: { count: remindable.length } },
-                send: { id: 'overview-remind-send' },
-                sent: (count) => ({ id: 'reminders-sent', args: { count } }),
-              }}
-              send={() => remindLineUp(projectId, {})}
-              onSent={onSent}
-            />
-          )}
+          <MailLineUp
+            recipients={notifiable}
+            texts={{
+              label: { id: 'notify-members', args: { count: notifiable.length } },
+              title: { id: 'notify-title' },
+              question: { id: 'line-up-notify-text', args: { count: notifiable.length, name: project.name } },
+              consequence: notifiable.some((member) => member.linkActive) ? { id: 'line-up-notify-link' } : undefined,
+              send: { id: 'notify-send' },
+              sent: (count) => ({ id: 'notify-sent', args: { count } }),
+            }}
+            send={() => notifyLineUp(projectId, {})}
+            onSent={onSent}
+            onFailed={onFailed}
+          />
+          <MailLineUp
+            recipients={remindable}
+            texts={{
+              label: { id: 'line-up-remind', args: { count: remindable.length } },
+              title: { id: 'line-up-remind-title' },
+              question: { id: 'line-up-remind-text', args: { count: remindable.length } },
+              send: { id: 'overview-remind-send' },
+              sent: (count) => ({ id: 'reminders-sent', args: { count } }),
+            }}
+            send={() => remindLineUp(projectId, {})}
+            onSent={onSent}
+            onFailed={onFailed}
+          />
           <Button asChild variant="outline" className="h-auto min-h-11 max-w-full py-2 whitespace-normal">
             <Link to="/projects/$projectId/line-up" params={{ projectId: String(projectId) }}>
               {translate('line-up-set')}

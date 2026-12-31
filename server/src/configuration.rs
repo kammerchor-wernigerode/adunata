@@ -747,32 +747,6 @@ impl SettingsFiles {
             }
         }
     }
-
-    #[cfg(test)]
-    fn layered(&self, name: &str, environment: Source) -> Option<String> {
-        environment(name).or_else(|| {
-            self.files
-                .iter()
-                .find_map(|values| values.get(name).cloned())
-        })
-    }
-}
-
-/// A setting for tests, which find their services through the settings of the server. The settings files are read once in every build profile and must be valid, so that a broken `.env.local` never sends tests to the services of another checkout.
-#[cfg(test)]
-pub fn test_setting(name: &str) -> Option<String> {
-    static FILES: std::sync::LazyLock<SettingsFiles> = std::sync::LazyLock::new(|| {
-        let files = SettingsFiles::read(std::env::current_dir().ok().as_deref());
-        assert!(
-            files.problems.is_empty(),
-            "settings files are invalid: {:?}",
-            files.problems
-        );
-        files
-    });
-    FILES.layered(name, &|name| {
-        std::env::var(name).ok().filter(|value| !value.is_empty())
-    })
 }
 
 /// Parses `KEY=value` lines, skipping blank lines and `#` comments and dropping empty values. Fails with the number of the first malformed line.
@@ -3045,25 +3019,31 @@ mod tests {
 
         #[test]
         fn environment_wins_over_local_file_over_shared_file() {
+            let file = secret_file(
+                &REQUIRED_FILE
+                    .replace("listen-address = \"no address\"\n", "")
+                    .replace("host = \"mail.example.org\"\n", ""),
+            );
             let directory = settings_directory(&[
                 (
                     ".env",
-                    "ALL=shared\nFILES=shared\nSHARED=shared\nBLANKED=shared\n",
+                    "ADNT_HTTP_LISTEN_ADDRESS=127.0.0.1:1\nADNT_SMTP_HOST=shared\nADNT_SMTP_PORT=1025\n",
                 ),
                 (
                     ".env.local",
-                    "ALL=local\nFILES=first\nBLANKED=\nFILES=local\n",
+                    "ADNT_HTTP_LISTEN_ADDRESS=127.0.0.1:2\nADNT_SMTP_HOST=first\nADNT_SMTP_PORT=\nADNT_SMTP_HOST=local\n",
                 ),
             ]);
-            let files = SettingsFiles::read(Some(&directory.path));
-            let environment = |name: &str| (name == "ALL").then(|| "environment".to_owned());
-            let lookup = |name| files.layered(name, &environment);
-            assert_eq!(lookup("ALL").as_deref(), Some("environment"));
-            assert_eq!(lookup("FILES").as_deref(), Some("local"));
-            assert_eq!(lookup("SHARED").as_deref(), Some("shared"));
-            assert_eq!(lookup("BLANKED").as_deref(), Some("shared"));
-            assert_eq!(lookup("UNSET"), None);
-            assert_eq!(files.problems, Vec::new());
+            let configuration = Configuration::from_sources(
+                &|name| (name == "ADNT_HTTP_LISTEN_ADDRESS").then(|| "127.0.0.1:3".to_owned()),
+                std::iter::empty(),
+                Some(&file),
+                SettingsFiles::read(Some(&directory.path)),
+            )
+            .expect("configuration must be accepted");
+            assert_eq!(configuration.listen_address.to_string(), "127.0.0.1:3");
+            assert_eq!(configuration.smtp.host, "local");
+            assert_eq!(configuration.smtp.port, 1025);
         }
 
         #[test]

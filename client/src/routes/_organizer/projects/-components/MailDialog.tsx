@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useRef } from 'react'
+import { type ReactNode, useEffect, useId, useRef } from 'react'
 import type { inviteFromShortlist, remindLineUp } from '@/api/generated/api'
 import type { LineUpMember } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
@@ -18,7 +18,9 @@ import { shownLongEnough } from '@/hooks/actionStore'
 import type { useDialogSubmission } from '@/hooks/useDialogSubmission'
 import { joinPlaces } from '@/l10n/places'
 import { type Message, useLocale, useTranslate } from '@/l10n/translate'
-import { messageOfAnswer } from '@/lib/refusal'
+import { messageOfAnswer, noAnswer } from '@/lib/refusal'
+import { orFallback } from '@/lib/succeeded'
+import { focusButtonOrPage } from './focusButtonOrPage'
 
 const shownNames = 12
 
@@ -27,29 +29,38 @@ export type MailTexts = { title: Message; question: Message; consequence?: Messa
 type MailDialogProps = {
   dialog: ReturnType<typeof useDialogSubmission>
   recipients: Pick<LineUpMember, 'firstName' | 'lastName'>[]
+  nobodyLeft?: boolean
   texts: MailTexts
   send: () => ReturnType<typeof remindLineUp | typeof inviteFromShortlist>
   onSent: (notice: Message) => Promise<void>
-  onClosedUnsent?: () => void
+  onFailed: (status?: number) => void
   children?: ReactNode
 }
 
-export function MailDialog({ dialog, recipients, texts, send, onSent, onClosedUnsent, children }: MailDialogProps) {
+export function MailDialog({ dialog, recipients, nobodyLeft = false, texts, send, onSent, onFailed, children }: MailDialogProps) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const back = useRef<HTMLButtonElement>(null)
   const sent = useRef(false)
-  const { open, setOpen, onOpenChange, action, pending, failure, submit } = dialog
+  const { open, setOpen, onOpenChange, triggerId, action, pending, failure, submit } = dialog
   const sendId = useId()
+  const nobodyLeftAfterFailure = nobodyLeft && failure !== undefined
   const names = joinPlaces(
     recipients.map((member) => `${member.firstName} ${member.lastName}`),
     locale,
   )
 
+  useEffect(() => {
+    if (open && nobodyLeftAfterFailure) back.current?.focus()
+  }, [open, nobodyLeftAfterFailure])
+
   function confirm() {
     return submit(async () => {
-      const result = await send()
-      if (result.status !== 201) return messageOfAnswer(result, { gone: 'error-project-gone' })
+      const result = await orFallback(send, undefined)
+      if (result?.status !== 201) {
+        if (result?.status !== 404) onFailed(result?.status)
+        return result ? messageOfAnswer(result, { gone: 'error-project-gone' }) : noAnswer
+      }
       await shownLongEnough()
       sent.current = true
       setOpen(false)
@@ -69,21 +80,22 @@ export function MailDialog({ dialog, recipients, texts, send, onSent, onClosedUn
       {children}
       <DialogContent
         showCloseButton={false}
+        {...(nobodyLeftAfterFailure && { 'aria-describedby': undefined })}
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           back.current?.focus()
         }}
         onCloseAutoFocus={(event) => {
-          if (sent.current) event.preventDefault()
-          else onClosedUnsent?.()
+          event.preventDefault()
+          if (!sent.current) focusButtonOrPage(triggerId)
           sent.current = false
         }}
       >
         <DialogHeader>
           <DialogTitle>{translate(texts.title.id, texts.title.args)}</DialogTitle>
-          <DialogDescription className="wrap-anywhere">{[texts.question, texts.consequence].flatMap((text) => (text ? translate(text.id, text.args) : [])).join(' ')}</DialogDescription>
+          {!nobodyLeftAfterFailure && <DialogDescription className="wrap-anywhere">{[texts.question, texts.consequence].flatMap((text) => (text ? translate(text.id, text.args) : [])).join(' ')}</DialogDescription>}
         </DialogHeader>
-        {recipients.length > shownNames ? (
+        {nobodyLeftAfterFailure ? null : recipients.length > shownNames ? (
           <Collapsible>
             <CollapsibleTrigger asChild>
               <Button variant="outline" className="h-auto min-h-11 py-2 whitespace-normal aria-expanded:bg-card">
@@ -106,9 +118,11 @@ export function MailDialog({ dialog, recipients, texts, send, onSent, onClosedUn
               {translate('overview-remind-back')}
             </Button>
           </DialogClose>
-          <ActionButton id={sendId} action={action} runningText="running-send" onClick={() => void confirm()}>
-            {translate(texts.send.id, texts.send.args)}
-          </ActionButton>
+          {!nobodyLeftAfterFailure && (
+            <ActionButton id={sendId} action={action} runningText="running-send" onClick={() => void confirm()}>
+              {translate(texts.send.id, texts.send.args)}
+            </ActionButton>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

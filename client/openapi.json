@@ -1961,7 +1961,7 @@
         },
         "responses": {
           "201": {
-            "description": "The reminder of the project queued for each active member of the line-up who was notified at a gathering of the project and has no response at one or more gatherings of the project that take responses, with a new link to the project in place of an old one. With `memberIds` only those members among them. The answer counts the queued reminders and is 0 with nobody to remind",
+            "description": "The reminder of the project queued for each active member of the line-up who was notified at a gathering of the project and has no response at one or more gatherings of the project that take responses, with a new link to the project in place of an old one. A member whose newest mail of the project was not sent gets the notification of the project instead if the reminder would drop a gathering that this mail named. With `memberIds` only those members among them. The answer counts the queued mails, notifications in place of a reminder included, and is 0 with nobody to remind",
             "content": {
               "application/json": {
                 "schema": {

@@ -137,7 +137,7 @@ function ProjectPage() {
               onSent={(message) => showSent(message, [getListShortlistQueryKey(project.id), getListAskedQueryKey(project.id)])}
               onFailed={readAgain}
             />
-            <ProjectLineUp project={project} warnedAbove={warnedAbove} onSent={(message) => showSent(message, [getListLineUpQueryKey(project.id)])} />
+            <ProjectLineUp project={project} warnedAbove={warnedAbove} onSent={(message) => showSent(message, [getListLineUpQueryKey(project.id)])} onFailed={readAgain} />
             <ProjectAsked projectId={project.id} warnedAbove={warnedAbove} />
           </>
         }
