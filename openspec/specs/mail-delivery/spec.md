@@ -234,37 +234,30 @@ When the operator set the name of the ensemble, the plain text part of every mai
 - **WHEN** the operator set the name `<b>Lindenhall</b> & Friends`
 - **THEN** the HTML part shows the text as written and holds no `<b>` element from it
 
-### Requirement: Subject and heading of the sign-in mail with the name
-When the operator set the name of the ensemble, the subject of the sign-in mail SHALL read "Your sign-in link · " followed by the name, in German "Dein Anmeldelink · " and the name. Its heading SHALL read "Your sign-in link", in German "Dein Anmeldelink". Without the name, these texts SHALL stay as they are today and name "Adunata".
+### Requirement: Subject and heading of the sign-in mail
+The subject and the heading of the sign-in mail SHALL read "Your sign-in link", in German "Dein Anmeldelink". When the operator set the name of the ensemble, " · " and the name SHALL follow in the subject and not in the heading.
 
 #### Scenario: Sign-in mail with the name
 - **WHEN** the operator set the name `Vocal Ensemble Lindenhall` and an English-speaking organizer requests a sign-in link
-- **THEN** the subject is "Your sign-in link · Vocal Ensemble Lindenhall", the button reads "Sign in now" and neither the subject nor the body holds "Adunata"
+- **THEN** the subject is "Your sign-in link · Vocal Ensemble Lindenhall", the heading is "Your sign-in link", the button reads "Sign in now" and neither the subject nor the body holds "Adunata"
 
 #### Scenario: Sign-in mail without the name
 - **WHEN** the operator set no name and an English-speaking organizer requests a sign-in link
-- **THEN** the subject is "Your sign-in link for Adunata" and the button reads "Sign in to Adunata"
+- **THEN** the subject and the heading are "Your sign-in link", the button reads "Sign in now" and neither the subject nor the body holds "Adunata"
 
-### Requirement: Sentence and button of the sign-in mail with the name
-When the operator set the name of the ensemble, the sentence of the sign-in mail SHALL read "open this link within one hour to sign in. It works once. Open it on the device you want to work on.", in German "öffne diesen Link innerhalb einer Stunde, um dich anzumelden. Er funktioniert einmal. Öffne ihn auf dem Gerät, auf dem du arbeiten willst.". Its button SHALL read "Sign in now", in German "Jetzt anmelden".
+### Requirement: Sentence and button of the sign-in mail
+The sentence of the sign-in mail SHALL read "open this link within one hour to sign in. It works once. Open it on the device you want to work on.", in German "öffne diesen Link innerhalb einer Stunde, um dich anzumelden. Er funktioniert einmal. Öffne ihn auf dem Gerät, auf dem du arbeiten willst.". Its button SHALL read "Sign in now", in German "Jetzt anmelden".
 
 #### Scenario: Button with the name
-- **WHEN** the operator set a name and a German-speaking organizer requests a sign-in link
-- **THEN** the button reads "Jetzt anmelden"
+- **WHEN** a German-speaking organizer requests a sign-in link, once on an instance with the name of the ensemble and once on one without
+- **THEN** the button reads "Sign in now", in German "Jetzt anmelden", in both mails, and both hold the same sentence
 
-### Requirement: Reply lines of the reminder with the name
-When the operator set the name of the ensemble and no contact mail address, the reply line of the reminder SHALL read "Answer with the button. A reply to this mail does not arrive.", in German "Antworte über den Button. Eine Antwort auf diese Mail kommt nicht an.". Its other reply line SHALL read "Answer through the link. A reply to this mail does not arrive.", in German "Antworte über den Link. Eine Antwort auf diese Mail kommt nicht an.".
+### Requirement: Reply lines of the reminder without a contact mail address
+When the operator set no contact mail address, the reply line of the reminder SHALL read "Answer with the button. A reply to this mail does not arrive.", in German "Antworte über den Button. Eine Antwort auf diese Mail kommt nicht an.". Its other reply line SHALL read "Answer through the link. A reply to this mail does not arrive.", in German "Antworte über den Link. Eine Antwort auf diese Mail kommt nicht an.".
 
 #### Scenario: Reminder with the name
-- **WHEN** the operator set a name and no contact mail address and Adunata sends a reminder
-- **THEN** the reply line reads at its end "A reply to this mail does not arrive.", in German "Eine Antwort auf diese Mail kommt nicht an.", and the reply lines hold no "Adunata"
-
-### Requirement: Reply lines of the reminder without the name
-When the operator set neither the name of the ensemble nor a contact mail address, the reply lines of the reminder SHALL name "Adunata".
-
-#### Scenario: Reminder without the name
-- **WHEN** the operator set neither a name nor a contact mail address and Adunata sends a reminder
-- **THEN** both reply lines read at their end "A reply to this mail does not reach Adunata.", in German "Eine Antwort auf diese Mail kommt bei Adunata nicht an."
+- **WHEN** the operator set no contact mail address and Adunata sends a reminder, once with and once without the name of the ensemble
+- **THEN** the reply lines of both mails read at their end "A reply to this mail does not arrive.", in German "Eine Antwort auf diese Mail kommt nicht an.", and the reply lines hold no "Adunata"
 
 ### Requirement: Subjects of invitation, reminder and cancellation with the name
 The subjects of invitation, reminder and cancellation SHALL stay as they are when the operator set the name of the ensemble.
@@ -400,7 +393,7 @@ When the operator set a contact mail address, the reply line of the HTML part SH
 
 #### Scenario: Reminder with a contact mail address
 - **WHEN** the operator set a contact mail address and Adunata sends a reminder of a gathering, a reminder of a project and a mail "Invite again", once with and once without the name of the ensemble
-- **THEN** each HTML part holds "Answer with the button.", in German "Antworte über den Button.", each plain text part holds "Answer through the link.", in German "Antworte über den Link.", and no part says that a reply does not arrive or does not reach Adunata
+- **THEN** each HTML part holds "Answer with the button.", in German "Antworte über den Button.", each plain text part holds "Answer through the link.", in German "Antworte über den Link.", and no part says that a reply does not arrive
 
 ### Requirement: Early end for a mail that Adunata cannot build
 Adunata SHALL mark a mail as failed at its first attempt when it cannot build the mail or its recipient address, because no later attempt can change that. A reply of the mail server SHALL never end the retries before the configured time.
@@ -444,8 +437,12 @@ When an action queues an invitation mail or a reminder of a gathering to a membe
 - **THEN** the outbox holds the newer mail to Mia, no longer holds her earlier mail and still holds the mail to Ben
 
 #### Scenario: Reminder of a project
-- **WHEN** a mail of a project to Clara waits in the outbox and an organizer reminds the line-up that holds her
+- **WHEN** a mail of a project to Clara that names only her open gatherings waits in the outbox and an organizer reminds the line-up that holds her
 - **THEN** the only waiting mail of that project to Clara is the reminder
+
+#### Scenario: Reminder of a project while a mail names a begun gathering
+- **WHEN** a mail of a project to Clara that names a begun and an open gathering waits in the outbox and an organizer reminds the line-up that holds her
+- **THEN** the only waiting mail of that project to Clara is the one that "Reminder of a project while an earlier mail has not arrived" of `projects` gives
 
 #### Scenario: Action that fails
 - **WHEN** an action that would queue a newer mail fails and is rolled back

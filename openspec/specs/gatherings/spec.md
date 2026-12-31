@@ -831,26 +831,30 @@ The form of a gathering SHALL show the day strip of the chosen first and last da
 - **THEN** the strip shows the first day, the number of days and the last day
 
 ### Requirement: Texts of the deadline in the form
-The deadline of the form SHALL carry the legend "Deadline for responses (optional)", in German "Frist für Antworten (freiwillig)", the question "How long before the first day does the deadline end?", in German "Wie lange vor dem ersten Tag endet die Frist?", and below the number the hint "Leave it empty for no deadline.", in German "Leer heißt keine Frist."
+The deadline of the form SHALL carry the legend "Deadline for responses (optional)", in German "Frist für Antworten (freiwillig)" and the question "How long before the first day does the deadline end?", in German "Wie lange vor dem ersten Tag endet die Frist?". It SHALL carry no hint.
+
+#### Scenario: Description of the number
+- **WHEN** an organizer opens the form for a new gathering
+- **THEN** the number of the deadline is described by "How long before the first day does the deadline end?" alone and no text stands below the fields of the deadline
 
 #### Scenario: Narrow screen
 - **WHEN** the form is 390 px wide with the text enlarged to 200 %
 - **THEN** the fields of the deadline wrap and the page does not scroll sideways
 
-### Requirement: Sentence about the last day to answer in the form
-While the form has a first day and a number, a sentence SHALL name the last day to answer computed from the days in the form, followed by "After that, members can only decline.", in German "Danach können Mitglieder nur noch absagen." With a deadline of 1 day the sentence SHALL name only the last day to answer, because the gathering begins right after it and then takes no decline. The calendar for the last day to answer SHALL stay.
+### Requirement: Sentence about late declines in the form
+While the form has a first day and a deadline of more than 1 day, it SHALL show the sentence "After this deadline, members can only decline.", in German "Nach dieser Frist können Mitglieder nur noch absagen." With a deadline of 1 day it SHALL show no sentence, because the gathering begins right after the last day to answer and then takes no decline. No sentence of the form SHALL name the last day to answer, because the calendar beside the number shows it.
 
 #### Scenario: Sentence from the form
 - **WHEN** an organizer enters 14 March 2027 as first day and 7 days as deadline
-- **THEN** the form says "Last day to answer: Sun, March 7, 2027. After that, members can only decline.", in German "Letzter Tag für Antworten: So., 7. März 2027. Danach können Mitglieder nur noch absagen.", and the calendar shows 7 March 2027
+- **THEN** the form says "After this deadline, members can only decline.", in German "Nach dieser Frist können Mitglieder nur noch absagen.", no sentence names 7 March 2027, and the calendar shows 7 March 2027
 
 #### Scenario: Deadline of 1 day
 - **WHEN** an organizer enters 14 March 2027 as first day and 1 day as deadline
-- **THEN** the form says "Last day to answer: Sat, March 13, 2027", in German "Letzter Tag für Antworten: Sa., 13. März 2027", and says nothing about declining
+- **THEN** the form shows no sentence below the deadline and the calendar shows 13 March 2027
 
 #### Scenario: No number
 - **WHEN** the number of the deadline is empty
-- **THEN** the form shows no sentence about the last day to answer
+- **THEN** the form shows no sentence below the deadline
 
 ### Requirement: Alert after deleting a project
 After a project was deleted, the gathering list SHALL show a success alert below its head that names the project, such as "Weihnachtsoratorium was deleted.", in German "Weihnachtsoratorium ist gelöscht.", and SHALL move the focus to it. Opening the gathering list any other way SHALL show no such alert.
@@ -1326,11 +1330,11 @@ After a save of the form of a gathering that fails and shows its text in the ale
 
 #### Scenario: Failed save
 - **WHEN** an organizer enters the title "Probe" in the form of a new gathering, presses "Save" and the server answers `POST /api/gatherings` with status 500
-- **THEN** the alert region shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and "Save" is enabled and has the focus
+- **THEN** the alert region shows "This did not work. If it happens again, tell the operator the error {id}." and "Save" is enabled and has the focus
 
 #### Scenario: Failed save and add another
 - **WHEN** an organizer enters the title "Probe" in the form of a new gathering, presses "Save & add another" and the server answers `POST /api/gatherings` with status 500
-- **THEN** the alert region shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and "Save & add another" is enabled and has the focus
+- **THEN** the alert region shows "This did not work. If it happens again, tell the operator the error {id}." and "Save & add another" is enabled and has the focus
 
 #### Scenario: Refused field keeps the focus
 - **WHEN** the server refuses a save of the form of a new gathering with 422 for the field "Title"
@@ -1341,7 +1345,7 @@ Each press of "Save" or "Save & add another" SHALL empty the alert region below 
 
 #### Scenario: Same failure twice
 - **WHEN** an organizer presses "Save" in the form of a new gathering, the server answers with status 500, the organizer presses "Save" again and the server answers with status 500 again
-- **THEN** the alert region shows "Adunata could not do this. If it happens again, tell the operator the error {id}." after each press, and the alert after the second press is a new element that replaced the first
+- **THEN** the alert region shows "This did not work. If it happens again, tell the operator the error {id}." after each press, and the alert after the second press is a new element that replaced the first
 
 ### Requirement: Control characters in the title and the places
 Adunata SHALL refuse a gathering whose title or one of whose places, after trimming, holds a control character, a character of the Unicode category Cc. It SHALL answer with status 422 and the code `invalid` at the field `title` or `places` and store nothing. At the title `required` and `tooLong` SHALL come first. At the places `required`, `tooMany` and `tooLong` SHALL come first, and `invalid` SHALL come before `comma` and `duplicate`.
@@ -1463,8 +1467,8 @@ After a confirmed cancellation the button "Cancel gathering" is gone, so the foc
 "Cancel gathering", in German "Treffen absagen", SHALL open the question "Cancel {title}?", in German "{title} absagen?", as "Question before a destructive action" of `user-interface` describes. The button "Cancel gathering" SHALL stay on the page while the question is open.
 
 #### Scenario: Question
-- **WHEN** an organizer presses "Cancel gathering" on the overview of the gathering "Probe", whose overview carries `cancellationMails` 12
-- **THEN** no request goes out and the question "Cancel Probe?", in German "Probe absagen?", shows "12 members get the cancellation mail." and the buttons "Back", in German "Zurück", and "Cancel gathering"
+- **WHEN** an organizer presses "Cancel gathering" on the overview of the gathering "Probe", for which the server counts `cancellationMails` 12
+- **THEN** no request to cancel goes out and the question "Cancel Probe?", in German "Probe absagen?", shows, once the server has answered with the number, "12 members get the cancellation mail." and the buttons "Back", in German "Zurück", and "Cancel gathering"
 
 #### Scenario: Confirm
 - **WHEN** the organizer presses "Cancel gathering" in the question
@@ -1472,27 +1476,37 @@ After a confirmed cancellation the button "Cancel gathering" is gone, so the foc
 
 #### Scenario: Back
 - **WHEN** the organizer presses "Back" in the question
-- **THEN** no request goes out, the gathering stays open and "Cancel gathering" has the focus
+- **THEN** no request to cancel goes out, the gathering stays open and "Cancel gathering" has the focus
 
 ### Requirement: Number of mails in the question before cancelling a gathering
-While the last loaded overview is up to date, the description of the question before cancelling a gathering SHALL name the number of the field `cancellationMails` of the overview, "12 members get the cancellation mail.", in German "12 Mitglieder bekommen die Mail zur Absage.", or "One member gets the cancellation mail.", in German "Ein Mitglied bekommt die Mail zur Absage.". When nobody gets the mail, the question SHALL have no description.
+When the question before cancelling a gathering opens, the client SHALL request the overview anew. Its answer SHALL set the description once, by the field `cancellationMails`: "12 members get the cancellation mail.", in German "12 Mitglieder bekommen die Mail zur Absage.", or "One member gets the cancellation mail.", in German "Ein Mitglied bekommt die Mail zur Absage.". When nobody gets the mail, the question SHALL have no description from then on.
 
 #### Scenario: One mail
 
-- **WHEN** an organizer presses "Cancel gathering" on an overview that carries `cancellationMails` 1
+- **WHEN** an organizer presses "Cancel gathering" and the overview requested by the question carries `cancellationMails` 1
 - **THEN** the question shows "One member gets the cancellation mail."
 
 #### Scenario: No mail
 
-- **WHEN** an organizer presses "Cancel gathering" on an overview that carries `cancellationMails` 0
-- **THEN** the question has no description
+- **WHEN** an organizer presses "Cancel gathering" and the overview requested by the question carries `cancellationMails` 0
+- **THEN** the question has no description once that answer has arrived
+
+#### Scenario: Members notified since the page loaded
+
+- **WHEN** the page of a gathering loaded its overview with `cancellationMails` 0, another organizer then notifies 12 members and the organizer presses "Cancel gathering" on the unchanged page
+- **THEN** the question opens with "Everyone who has a mail about it is informed by mail." and shows "12 members get the cancellation mail." once the overview it requested has arrived
+
+#### Scenario: Later load of the overview
+
+- **WHEN** the question shows "12 members get the cancellation mail." and the page behind it loads its overview again with `cancellationMails` 11
+- **THEN** the question still shows "12 members get the cancellation mail."
 
 ### Requirement: Gathering cancelled behind the question
 When the server refuses the cancellation because the gathering was cancelled or has ended meanwhile, the question SHALL close without an error and the overview SHALL load again. When the gathering was deleted meanwhile, the question SHALL stay open and say so, as "Something that no longer exists" of `user-interface` describes.
 
 #### Scenario: Back after a cancellation by someone else
 - **WHEN** another organizer cancels the gathering while the question is open, the overview loads again and the organizer presses "Back"
-- **THEN** the question stayed open with its text until then, no request goes out and the focus is on "Cancelled"
+- **THEN** the question stayed open with its text until then, no request to cancel goes out and the focus is on "Cancelled"
 
 #### Scenario: Cancelled meanwhile
 - **WHEN** another organizer cancels the gathering while the question is open and the organizer presses "Cancel gathering" in the question
@@ -1530,7 +1544,7 @@ The button "Delete gathering" of the section "Delete gathering" SHALL open the q
 
 #### Scenario: Deletion fails
 - **WHEN** the server answers the deletion with status 500
-- **THEN** the question stays open and shows "Adunata could not do this. If it happens again, tell the operator the error {id}." inside the dialog, and the overview stays behind it
+- **THEN** the question stays open and shows "This did not work. If it happens again, tell the operator the error {id}." inside the dialog, and the overview stays behind it
 
 #### Scenario: Gathering deleted meanwhile
 - **WHEN** the server answers the deletion with status 404
@@ -1891,7 +1905,7 @@ The answers of `GET /api/invitation` and `GET /api/project` SHALL carry the time
 - **THEN** the answer of `GET /api/project` holds `instanceTimeZone` `Europe/Berlin`
 
 ### Requirement: Time fields in the form of a gathering
-The form of a gathering SHALL show a time field "Start (optional)", in German "Beginn (freiwillig)", beside the first day and a time field "End (optional)", in German "Ende (freiwillig)", beside the last day. Both SHALL start empty and take every minute. Below them the hint "Without start and end, only the days count.", in German "Ohne Beginn und Ende gelten nur die Tage.", SHALL be the accessible description of both. The day strip SHALL stay below this block and show days only.
+The form of a gathering SHALL show a time field "Start (optional)", in German "Beginn (freiwillig)", beside the first day and a time field "End (optional)", in German "Ende (freiwillig)", beside the last day. Both SHALL start empty and take every minute. They SHALL carry no hint and, while they have no error, no accessible description. The day strip SHALL stay below this block and show days only.
 
 #### Scenario: Time that the other one requires
 - **WHEN** an organizer enters 18:00 as the start and leaves the end empty
@@ -1899,7 +1913,7 @@ The form of a gathering SHALL show a time field "Start (optional)", in German "B
 
 #### Scenario: New gathering
 - **WHEN** an organizer opens the form for a new gathering
-- **THEN** "Start" and "End" are empty and the form shows no checkbox for time zones
+- **THEN** "Start" and "End" are empty and have no `aria-describedby`, no hint stands below them and the form shows no checkbox for time zones
 
 #### Scenario: Order of the fields
 - **WHEN** an organizer presses Tab from "First day" on
@@ -2019,11 +2033,11 @@ A message about a time SHALL stand below the row of its day and its time in the 
 - **THEN** the message stays
 
 ### Requirement: Time zone refused by the server
-A time zone that the server refuses SHALL show "Adunata does not know this time zone. Choose another one.", in German "Adunata kennt diese Zeitzone nicht. Wähle eine andere.", below its own field and not below the other one, and the tick SHALL be set so that the field shows. Choosing another zone SHALL remove the message.
+A time zone that the server refuses SHALL show "This time zone is unknown. Choose another one.", in German "Diese Zeitzone ist unbekannt. Wähle eine andere.", below its own field and not below the other one, and the tick SHALL be set so that the field shows. Choosing another zone SHALL remove the message.
 
 #### Scenario: Refused time zone of the end
 - **WHEN** the server refuses the time zone of the end with the error code `unknownTimeZone`
-- **THEN** the field "Time zone of the end" shows "Adunata does not know this time zone. Choose another one." and has the focus
+- **THEN** the field "Time zone of the end" shows "This time zone is unknown. Choose another one." and has the focus
 
 ### Requirement: Times kept by Save & add another
 After "Save & add another", in German "Speichern & Weiter", the form SHALL keep the times, the tick and the time zones, as it keeps title, places and deadline, and empty the days.
@@ -2156,7 +2170,7 @@ When an organizer opens or closes a year in one tab and the browser stores it, t
 - **THEN** 2025 is still closed
 
 ### Requirement: Areas of the page of a gathering
-The gathering SHALL be critical for its page. The responses and the invitations SHALL each be an area of their own.
+The gathering SHALL be critical for its page. The responses and the section of the invitations SHALL each be an area of their own. Both SHALL need the overview, and the section of an open gathering in a project SHALL also need the line-up at the gathering and the sections.
 
 #### Scenario: Gathering in a project
 - **WHEN** an open gathering in a project has loaded and nothing else has an answer after 1 second
@@ -2166,7 +2180,7 @@ The gathering SHALL be critical for its page. The responses and the invitations 
 As soon as the gathering is there, the head of its page SHALL stand complete, and so SHALL the heading of the section of the invitations, "Cancel gathering", in German "Treffen absagen", where the gathering offers it, and the heading and the button of "Delete gathering", in German "Treffen löschen". Every control of the page SHALL stay. The links to the previous and the next gathering SHALL follow "Links to other gatherings without the list of gatherings" instead.
 
 #### Scenario: Only the gathering is there
-- **WHEN** an open gathering without a project has loaded and neither its responses nor its invitations have an answer after 1 second
+- **WHEN** an open gathering without a project has loaded and its overview has no answer after 1 second
 - **THEN** the page shows the head with "Edit gathering", in German "Treffen bearbeiten", the skeleton of the responses, the heading "Invitations", in German "Einladungen", with a skeleton below it and an enabled "Cancel gathering", and the heading "Delete gathering" with its enabled button
 
 ### Requirement: Skeleton of the responses
@@ -2188,30 +2202,11 @@ When the responses fail, a card with the heading "Responses", in German "Rückme
 
 #### Scenario: Overview answers with an error
 - **WHEN** the server answers the request for the overview with status 500, and once more when the request gets no answer
-- **THEN** the head, the invitations and "Delete gathering" stay usable and the card "Responses" shows the failure with "Try again"
+- **THEN** the head, "Cancel gathering", in German "Treffen absagen", and "Delete gathering", in German "Treffen löschen", stay usable and the card "Responses" shows the failure with "Try again"
 
 #### Scenario: Responses load again
 - **WHEN** the organizer presses "Try again" in that card and the overview loads
 - **THEN** the responses show and the heading such as "18 of 24 have answered", in German "18 von 24 haben geantwortet", has the focus
-
-### Requirement: Failure of the invitations of a gathering
-The section of the invitations SHALL find out from its own data, not from the responses, whether anybody is invited. When its data fail, the failure SHALL stand below its heading. Neither area SHALL show a failure because the other one failed.
-
-#### Scenario: Only the responses fail
-- **WHEN** the responses of an open gathering without a project fail and its invitations load without an entry
-- **THEN** the section reads "Nobody invited yet", in German "Noch niemand eingeladen", with "Invite members", in German "Mitglieder einladen"
-
-#### Scenario: Only the invitations fail
-- **WHEN** the request for the invitations fails and the responses load
-- **THEN** the responses show, and the section "Invitations" shows the failure and "Cancel gathering"
-
-#### Scenario: Both fail
-- **WHEN** the responses and the invitations fail
-- **THEN** each area shows its own failure, and "Try again" in one of them loads only its data
-
-#### Scenario: Data that the gathering does not need
-- **WHEN** the list of members fails on the page of a gathering in a project
-- **THEN** the section "At this gathering" shows no failure
 
 ### Requirement: Deletion while the responses are missing
 While the responses load, a bar SHALL stand for the sentence of consequence. The question, and after a failure of the responses also the section, SHALL say "Everyone who has a mail about it is informed by mail. All responses are lost.", in German "Alle, die eine Mail dazu haben, werden per Mail informiert. Alle Rückmeldungen gehen verloren." For a cancelled or ended gathering they SHALL say only "All responses are lost.", in German "Alle Rückmeldungen gehen verloren."
@@ -2227,21 +2222,6 @@ While the responses load, a bar SHALL stand for the sentence of consequence. The
 #### Scenario: Cancelled gathering
 - **WHEN** the responses of a cancelled gathering, and once more of an ended one, failed
 - **THEN** the section shows only "All responses are lost."
-
-### Requirement: No failure after deleting a gathering
-From the success of the deletion of a gathering until the gathering list opens, no area of the page SHALL newly show a failure. When the client holds the gathering list already, it SHALL open as "Actions while the list of gatherings loads again" says. Otherwise it SHALL open once it has loaded.
-
-#### Scenario: Responses answer after the deletion
-- **WHEN** an organizer deletes a gathering whose responses still load, the deletion succeeds, the responses then answer with status 404 and the gathering list has never had an answer
-- **THEN** the page shows no failure, and the gathering list opens once it has loaded
-
-#### Scenario: Members or sections fail after the deletion
-- **WHEN** an organizer deletes a gathering while the members, or in a project the sections, still load, the deletion succeeds and that request then fails before the gathering list has had its first answer
-- **THEN** the section of the invitations keeps its skeleton and the page shows no failure
-
-#### Scenario: Responses are gone while the deletion shows its sign
-- **WHEN** the button of the deletion has just begun to show that it runs, the responses answer with status 404 and the deletion succeeds before that sign has stood for its shortest time
-- **THEN** the page shows no failure until the gathering list opens
 
 ### Requirement: Projects that show and fail to load again
 A list of projects that the form of a gathering already shows SHALL keep its checkboxes and ticks when it fails to load again, and the warning about the last state of `user-interface` SHALL stand above the page.
@@ -2277,26 +2257,34 @@ Without any gathering and any project the gathering list SHALL show, in place of
 - **THEN** the gathering list shows the notice of the deletion with the focus on it and the card below it
 
 ### Requirement: Question before cancelling while the number of mails is unknown
-While the overview has not loaded, loads again or failed in its last load, the description of the question before a cancellation SHALL read "Everyone who has a mail about it is informed by mail.", in German "Alle, die eine Mail dazu haben, werden per Mail informiert.".
+Until the overview that the question before a cancellation requests has arrived, and for as long as the question is open when that request fails or its answer holds no number, its description SHALL read "Everyone who has a mail about it is informed by mail.", in German "Alle, die eine Mail dazu haben, werden per Mail informiert.". A number that the page loaded before SHALL not change that. An answer that arrives after the organizer has pressed the confirming button SHALL not change the description.
 
 #### Scenario: Question before the overview has loaded
 - **WHEN** an organizer chooses "Cancel gathering" on the overview of the gathering "Probe" before the overview has loaded
-- **THEN** the question "Cancel Probe?" says "Everyone who has a mail about it is informed by mail." and keeps that text when the overview arrives
+- **THEN** the question "Cancel Probe?" says "Everyone who has a mail about it is informed by mail." until the overview it requested has arrived, and then follows its number
 
 #### Scenario: Reload failed after a notification
-- **WHEN** an organizer notified the line-up of a gathering whose overview carried `cancellationMails` 0, the overview then failed to load again and the organizer chooses "Cancel gathering"
+- **WHEN** an organizer notified the line-up of a gathering whose overview carried `cancellationMails` 0, the overview then failed to load again, the organizer chooses "Cancel gathering" and the request of the question fails too
+- **THEN** the question says "Everyone who has a mail about it is informed by mail." and keeps that text
+
+#### Scenario: Older number on the page
+- **WHEN** the page loaded its overview with `cancellationMails` 0, an organizer chooses "Cancel gathering" and the request of the question has no answer yet
 - **THEN** the question says "Everyone who has a mail about it is informed by mail."
+
+#### Scenario: Answer after the confirmation
+- **WHEN** an organizer confirms the question before its request for the overview has an answer, and an overview with `cancellationMails` 0 arrives while the cancellation still runs
+- **THEN** the question still says "Everyone who has a mail about it is informed by mail."
 
 ### Requirement: Members counted in the question before a cancellation
 The number in the question before a cancellation SHALL include asked members to whom a mail of a project named the gathering and SHALL leave out members who are neither notified nor named.
 
 #### Scenario: Asked member and member not notified
 - **WHEN** an organizer chooses "Cancel gathering" on the overview of a gathering in a project with 3 notified invitations, one invitation that is neither notified nor named in a mail, and one asked member to whom a mail of the project named the gathering
-- **THEN** the question reads "4 members get the cancellation mail."
+- **THEN** the question reads "4 members get the cancellation mail." once the overview it requested has arrived
 
 #### Scenario: Nobody gets a mail
 - **WHEN** an organizer chooses "Cancel gathering" on the overview of a gathering whose only invitation is not notified and not named in a mail
-- **THEN** the question shows its title and its two buttons and has no description
+- **THEN** the question shows its title and its two buttons and has no description once the overview it requested has arrived
 
 ### Requirement: Data of the form of a gathering
 The list of projects and, for a stored gathering, its counts SHALL be critical for the form of a gathering. When one of them fails as the form opens, also while the client holds older data of it, the page SHALL show the notice of "Page that does not load" of `user-interface` in place of the form. When the counts answer with status 404, the page for a missing record SHALL show.
@@ -2720,22 +2708,19 @@ An upgrade SHALL leave both marks of every stored gathering unset and SHALL queu
 - **THEN** both marks are not set and the save raises no question about a mail
 
 ### Requirement: Checkboxes for the marks in the form
-The form of a gathering SHALL show the checkbox "Not fixed yet", in German "Stehen noch nicht fest", directly below the field of the places, and the checkbox "Not fixed yet", in German "Steht noch nicht fest", below start and end and above the day strip.
+The form of a gathering SHALL show the checkbox "Not fixed yet", in German "Stehen noch nicht fest", directly below the field of the places, and the checkbox "Not fixed yet", in German "Steht noch nicht fest", below start and end and above the day strip. Neither SHALL carry a hint or an accessible description. The accessible name of the first SHALL be "Not fixed yet: places", in German "Stehen noch nicht fest: Orte", and that of the second "Not fixed yet: start and end", in German "Steht noch nicht fest: Beginn und Ende".
 
 #### Scenario: New gathering
 - **WHEN** an organizer opens the form for a new gathering
-- **THEN** both checkboxes have no tick
+- **THEN** both checkboxes have no tick, no `aria-describedby` and no text below them that explains them
+
+#### Scenario: Names that differ
+- **WHEN** a person who uses a screen reader lists the checkboxes of the form
+- **THEN** the list holds "Not fixed yet: places" and "Not fixed yet: start and end", in German "Stehen noch nicht fest: Orte" and "Steht noch nicht fest: Beginn und Ende", while the visible labels hold no place, start or end
 
 #### Scenario: Stored marks
 - **WHEN** an organizer opens the form of a gathering whose days are marked and whose places are not
 - **THEN** only the checkbox below start and end has a tick
-
-### Requirement: Hints of the checkboxes for the marks
-Each checkbox for a mark SHALL have a hint below it that also describes it for a screen reader: "Members read “Probably” before the places.", in German "Mitglieder lesen „Voraussichtlich“ vor den Orten.", and "Members read “Probably” before start and end.", in German "Mitglieder lesen „Voraussichtlich“ vor Beginn und Ende.".
-
-#### Scenario: Two checkboxes for a screen reader
-- **WHEN** a screen reader reads both checkboxes
-- **THEN** each has the name "Not fixed yet" and its own hint as its description
 
 ### Requirement: Checkbox of the places without a place
 The checkbox of the places SHALL be disabled and show no tick while the field of the places holds neither an entry nor typed text. A tick set before SHALL come back when the field holds a place again before the gathering is saved or the form is left.
@@ -2796,3 +2781,37 @@ The cancellation mail SHALL show the marks in its subject, its place line, its f
 - **WHEN** an organizer cancels "Probenwochenende" at "Harz" from 12 to 14 March 2027 without times and with both marks
 - **THEN** the subject reads "Cancelled: Probenwochenende, probably March 12–14, 2027", in German "Abgesagt: Probenwochenende, voraussichtlich 12.–14. März 2027"
 - **AND** both parts hold the place line "March 2027, probably Harz", in German "März 2027, voraussichtlich Harz", and the sentence "Probenwochenende, probably March 12–14, 2027, does not take place. There is nothing more for you to do.", in German "Probenwochenende, voraussichtlich 12.–14. März 2027, findet nicht statt. Du musst nichts weiter tun."
+
+### Requirement: Failure of the section of the invitations
+The section of the invitations SHALL find out from the overview whether anybody is invited. When data that it needs fail, the failure SHALL stand below its heading and "Cancel gathering", in German "Treffen absagen", SHALL stay. Data that only the section needs SHALL not make the responses fail.
+
+#### Scenario: Overview fails
+- **WHEN** the overview of an open gathering without a project fails
+- **THEN** the responses and the section "Invitations", in German "Einladungen", each show the failure, the section does not say whether anybody is invited, and "Try again" in one of them loads the overview for both
+
+#### Scenario: Only the line-up fails
+- **WHEN** the line-up at an open gathering in a project fails and its overview loads
+- **THEN** the responses show, and the section "At this gathering", in German "An diesem Treffen", shows the failure and "Cancel gathering"
+
+#### Scenario: Overview and line-up fail
+- **WHEN** the overview of an open gathering in a project and its line-up fail and an organizer presses "Try again" in the card "Responses", in German "Rückmeldungen"
+- **THEN** only the overview loads, and the section keeps its failure
+
+#### Scenario: Data that the gathering does not need
+- **WHEN** the line-up or the sections fail on the page of a gathering without a project
+- **THEN** the section "Invitations" shows no failure
+
+### Requirement: No failure between the deletion of a gathering and the list
+From the success of the deletion of a gathering until the gathering list opens, no area of the page SHALL newly show a failure. When the client holds the gathering list already, it SHALL open as "Actions while the list of gatherings loads again" says. Otherwise it SHALL open once it has loaded.
+
+#### Scenario: Responses answer after the deletion
+- **WHEN** an organizer deletes a gathering whose responses still load, the deletion succeeds, the responses then answer with status 404 and the gathering list has never had an answer
+- **THEN** the page shows no failure, and the gathering list opens once it has loaded
+
+#### Scenario: Sections fail after the deletion
+- **WHEN** an organizer deletes an open gathering in a project while the sections still load, the deletion succeeds and that request then fails before the gathering list has had its first answer
+- **THEN** the section of the invitations keeps its skeleton and the page shows no failure
+
+#### Scenario: Responses are gone while the deletion shows its sign
+- **WHEN** the button of the deletion has just begun to show that it runs, the responses answer with status 404 and the deletion succeeds before that sign has stood for its shortest time
+- **THEN** the page shows no failure until the gathering list opens

@@ -191,12 +191,16 @@ After an organizer deletes a member, the member list SHALL open with a success a
 - **WHEN** an organizer opens `/members` from the navigation
 - **THEN** the page shows no alert about a deletion
 
-### Requirement: Hint of the active flag
-The form of a member SHALL describe the checkbox "Active", in German "Aktiv", with the hint "Only active members receive invitations.", in German "Nur aktive Mitglieder bekommen Einladungen.". Active and organizer SHALL appear only when an organizer edits a member.
+### Requirement: Active and organizer in the form of a member
+The checkboxes "Active", in German "Aktiv", and "Organizer", in German "Organisator", SHALL appear only when an organizer edits a member. They SHALL carry no hint and, while they have no error, no accessible description.
 
 #### Scenario: Edit a member
 - **WHEN** an organizer edits a member
-- **THEN** the checkbox "Active", in German "Aktiv", is described by "Only active members receive invitations.", in German "Nur aktive Mitglieder bekommen Einladungen."
+- **THEN** the form shows the checkboxes "Active", in German "Aktiv", and "Organizer", in German "Organisator", without a hint below them and without `aria-describedby`
+
+#### Scenario: New member
+- **WHEN** an organizer opens the form of a new member
+- **THEN** the form shows neither "Active" nor "Organizer"
 
 ### Requirement: Message for an incomplete mail address
 When the server refuses a mail address as invalid, the form SHALL say "This mail address is incomplete. Enter an address such as name@example.org.", in German "Diese Mailadresse ist unvollständig. Gib eine Adresse wie name@example.org ein.", at the field.
@@ -438,11 +442,11 @@ When "Members", in German "Mitglieder", in the header reloads the open member li
 
 #### Scenario: Reload answered with an error status
 - **WHEN** an organizer on `/members` chooses "Members" in the header and the server answers `GET /api/members` with status 500
-- **THEN** exactly one more request `GET /api/members` goes out, the list stays and the page shows "Adunata did not answer. You see the last state."
+- **THEN** exactly one more request `GET /api/members` goes out, the list stays and the page shows "The server did not answer. You see the last state."
 
 #### Scenario: Reload without an answer
 - **WHEN** an organizer on `/members` chooses "Members" in the header and every request `GET /api/members` fails without an answer from the server
-- **THEN** exactly one more request `GET /api/members` goes out, the list stays and the page shows "Adunata did not answer. You see the last state."
+- **THEN** exactly one more request `GET /api/members` goes out, the list stays and the page shows "The server did not answer. You see the last state."
 
 ### Requirement: Back after deleting a member
 After the deletion of a member the member list SHALL take the place of the form of the member in the history of the browser, so "Back" never opens the form of the deleted member. A save of the form SHALL keep adding the member list to the history as before.
@@ -492,11 +496,11 @@ After a save of the form of a member that fails and shows its text in the alert 
 
 #### Scenario: Failed save
 - **WHEN** an organizer fills in the form of a new member, presses "Save" and the server answers `POST /api/members` with status 500
-- **THEN** the alert region shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and "Save" is enabled and has the focus
+- **THEN** the alert region shows "This did not work. If it happens again, tell the operator the error {id}." and "Save" is enabled and has the focus
 
 #### Scenario: Failed save of a change
 - **WHEN** an organizer changes the first name in the form of an existing member, presses "Save" and the server answers `PUT /api/members/{id}` with status 500
-- **THEN** the alert region shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and "Save" is enabled and has the focus
+- **THEN** the alert region shows "This did not work. If it happens again, tell the operator the error {id}." and "Save" is enabled and has the focus
 
 #### Scenario: Refused field keeps the focus
 - **WHEN** the server refuses a save of the form of a new member with 422 for the field "Mail address"
@@ -655,7 +659,7 @@ When the answer to "Save" is the number of links, the form SHALL open a modal di
 
 #### Scenario: Several links
 - **WHEN** an organizer changes the address of Anna Bergmann, who has 3 working mailed links, to `anna@example.net` and presses "Save"
-- **THEN** a dialog with the title "Send new links to anna@example.net?" opens and its description reads "3 links that went to the old address stop working. New links go out for gatherings and projects that Adunata can still send mail about. A sign-in link is not replaced.", in German "3 Links, die an die alte Adresse gingen, funktionieren dann nicht mehr. Neue Links gibt es für Treffen und Projekte, zu denen Adunata noch Mails senden kann. Ein Anmeldelink wird nicht ersetzt."
+- **THEN** a dialog with the title "Send new links to anna@example.net?" opens and its description reads "3 links that went to the old address stop working. New links go out for gatherings and projects that can still get mail. A sign-in link is not replaced.", in German "3 Links, die an die alte Adresse gingen, funktionieren dann nicht mehr. Neue Links gibt es für Treffen und Projekte, zu denen noch Mails möglich sind. Ein Anmeldelink wird nicht ersetzt."
 
 #### Scenario: One link
 - **WHEN** the member has one such link
@@ -840,3 +844,49 @@ When the filtered member list has fewer pages than the page it is on, it SHALL s
 #### Scenario: List grows again
 - **WHEN** an organizer on page 2 of 26 members deletes the only member of that page and then adds a member
 - **THEN** the list shows members 1 to 25 and the count reads "1 to 25 of 26 members", in German "1 bis 25 von 26 Mitgliedern"
+
+### Requirement: Address without the chip that is gone
+Once an up-to-date member list shows no chip "No section", in German "Ohne Register", its address SHALL lose the value `none` of the search parameter `sections` and keep every other value. This SHALL replace the entry of the history, send no request for members, organizers or sections, keep the page of the list and leave the focus where it is. When the chip appears again, it SHALL be off until the organizer or an address chooses it.
+
+#### Scenario: Chip disappears on the open list
+- **WHEN** an organizer has page 2 of `/members?sections=3,none` open, another organizer deletes the only member without a section, the list reloads and page 2 still exists
+- **THEN** the search parameter `sections` of the address reads `3`, the chip of the section with the id 3 is on, the list shows page 2, the history holds as many entries as before, the focus is where it was and Adunata sends no further request `GET /api/members`
+
+#### Scenario: Chip appears again on the open list
+- **WHEN** the chip disappeared this way, another organizer adds a member without a section and the list reloads
+- **THEN** the chip "No section 1", in German "Ohne Register 1", is off, the search parameter `sections` of the address reads `3` and the list still shows page 2
+
+#### Scenario: Load fails after the chip disappeared
+- **WHEN** an organizer on page 2 of `/members?sections=3,none` deletes the only member without a section, a later load of the open list fails so that the page shows no list, and the organizer chooses "Add member", in German "Mitglied hinzufügen", and saves a member without a section while the server answers again
+- **THEN** the member list opens with the chip "No section 1", in German "Ohne Register 1", off, the search parameter `sections` of the address reads `3` and the list shows page 2
+
+#### Scenario: Deletion with only this chip on
+- **WHEN** an organizer turns on only "No section", in German "Ohne Register", opens the only member without a section and deletes the member
+- **THEN** the member list opens, its address is `/members`, no chip is on, the alert about the deletion is shown and has the focus
+
+#### Scenario: Section assigned with only this chip on
+- **WHEN** an organizer turns on only "No section", in German "Ohne Register", opens the only member without a section, assigns a section and saves
+- **THEN** the member list opens, its address is `/members` and no chip is on
+
+#### Scenario: Chip appears again after the return
+- **WHEN** the list returned to `/members` this way, the organizer turned to page 2, and a reload brings a member without a section
+- **THEN** the chip "No section 1", in German "Ohne Register 1", is off, the address is `/members` and the list still shows page 2
+
+#### Scenario: Link while every member has a section
+- **WHEN** an organizer opens `/members?sections=none` while every member has a section
+- **THEN** the address becomes `/members`, no chip is on and the list shows every member
+
+#### Scenario: Other page loads meanwhile
+- **WHEN** an organizer on `/members?sections=none` chooses "Gatherings", in German "Treffen", in the header, and the chip "No section", in German "Ohne Register", disappears by a reload before the gathering list shows
+- **THEN** the gathering list opens
+
+### Requirement: Address while the member list may be out of date
+While the members or sections reload, and after their last reload has failed, the address of the member list SHALL keep the value `none` of the search parameter `sections`, also without the chip "No section", in German "Ohne Register", because the members shown may be out of date.
+
+#### Scenario: Reload brings the chip on the way back
+- **WHEN** an organizer steps back to `/members?sections=none` in the browser, the list still shows members who all have a section, and the reload then brings a member without a section
+- **THEN** the search parameter `sections` of the address reads `none` during the reload and after it, and the chip "No section 1", in German "Ohne Register 1", is on
+
+#### Scenario: Reload fails on the way back
+- **WHEN** an organizer steps back to `/members?sections=none` in the browser, the list still shows members who all have a section, the reload fails and a later "Try again", in German "Erneut versuchen", brings a member without a section
+- **THEN** the search parameter `sections` of the address still reads `none`, and the chip "No section 1", in German "Ohne Register 1", is on

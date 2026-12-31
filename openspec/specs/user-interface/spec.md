@@ -282,7 +282,7 @@ Running text and a message, such as an alert or a notice after an action, SHALL 
 - **THEN** no line of the description is longer than the reading width
 
 #### Scenario: Line below the heading of the choice of members
-- **WHEN** an organizer opens the choice of members to invite for a gathering, and once more for a project, whose title or name has 100 characters without a space, on a screen 1280 px wide
+- **WHEN** an organizer opens the choice of members to invite for a gathering whose title has 100 characters without a space, on a screen 1280 px wide
 - **THEN** the line below the main heading wraps and is no wider than the reading width
 
 #### Scenario: Message on a page of the whole frame
@@ -753,7 +753,7 @@ After a turn of the page the window SHALL scroll to the top and the focus SHALL 
 - **THEN** the focus is on the count of the list and the window is at the top
 
 ### Requirement: Page that does not load
-A page whose data does not load SHALL show the heading "The page is not loading right now", in German "Die Seite lädt gerade nicht", the text "Adunata did not answer. Try again in a moment.", in German "Adunata hat nicht geantwortet. Versuch es in einem Moment noch einmal.", and the button "Try again", in German "Erneut versuchen", which loads the page again. Other failures SHALL keep their own texts.
+A page whose data does not load SHALL show the heading "The page is not loading right now", in German "Die Seite lädt gerade nicht", the text "The server did not answer. Try again in a moment.", in German "Der Server hat nicht geantwortet. Versuch es in einem Moment noch einmal.", and the button "Try again", in German "Erneut versuchen", which loads the page again. Other failures SHALL keep their own texts.
 
 #### Scenario: Server unreachable
 - **WHEN** someone opens a page while the server does not answer
@@ -866,32 +866,32 @@ Once a request has failed unexpectedly, the pressed button SHALL be enabled agai
 In each scenario below the server answers the request with status 500.
 
 #### Scenario: Send of the invitations
-- **WHEN** an organizer presses "Send {count} invitations", in German "{count} Einladungen senden", in the step "Check" of the invite page of a gathering, and once more on the invite page of a project, and `POST` of the invitations fails
-- **THEN** each step shows "Adunata could not do this. If it happens again, tell the operator the error {id}.", in German "Adunata konnte das nicht ausführen. Passiert es wieder, nenne dem Betreiber den Fehler {id}.", and "Send {count} invitations" is enabled and has the focus
+- **WHEN** an organizer presses "Send {count} invitations", in German "{count} Einladungen senden", in the step "Check" of the invite page of a gathering, and `POST` of the invitations fails
+- **THEN** the step shows "This did not work. If it happens again, tell the operator the error {id}.", in German "Das hat nicht geklappt. Passiert es wieder, nenne dem Betreiber den Fehler {id}.", and "Send {count} invitations" is enabled and has the focus
 
 #### Scenario: Save of a line-up
 - **WHEN** an organizer ticks a member on the line-up page of a project, and once more on the line-up page of a gathering, presses "Save", in German "Speichern", and the save fails
-- **THEN** each page shows "Adunata could not do this. If it happens again, tell the operator the error {id}.", in German "Adunata konnte das nicht ausführen. Passiert es wieder, nenne dem Betreiber den Fehler {id}.", and "Save" is enabled and has the focus
+- **THEN** each page shows "This did not work. If it happens again, tell the operator the error {id}.", in German "Das hat nicht geklappt. Passiert es wieder, nenne dem Betreiber den Fehler {id}.", and "Save" is enabled and has the focus
 
 #### Scenario: Sign-in
 - **WHEN** someone enters a mail address on the sign-in page and presses "Send sign-in link", in German "Anmeldelink senden", and the request fails, and someone presses "Sign in", in German "Anmelden", on the page of a sign-in link and the confirmation fails
-- **THEN** each page shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and the pressed button is enabled and has the focus
+- **THEN** each page shows "This did not work. If it happens again, tell the operator the error {id}." and the pressed button is enabled and has the focus
 
 #### Scenario: Step "Check the change"
 - **WHEN** an organizer presses "Save and add to the project", in German "Speichern und ins Projekt hängen", in the step "Check the change" and the save fails before the server took it
-- **THEN** the step shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and "Save and add to the project" is enabled and has the focus
+- **THEN** the step shows "This did not work. If it happens again, tell the operator the error {id}." and "Save and add to the project" is enabled and has the focus
 
 #### Scenario: Controls of a gathering
 - **WHEN** an organizer presses "Take back {name}" in the list "Taken out" of the overview, and "Revoke link", in German "Link widerrufen", on the page of an invitation, and each request fails
-- **THEN** each control shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and the pressed button is enabled and has the focus
+- **THEN** each control shows "This did not work. If it happens again, tell the operator the error {id}." and the pressed button is enabled and has the focus
 
 #### Scenario: Controls of a member of a project
 - **WHEN** an organizer presses "Add to the line-up", in German "Von Hand eintragen", on the page of an asked member, and "Revoke link" in the section "Link to the project", and each request fails
-- **THEN** each section shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and the pressed button is enabled and has the focus
+- **THEN** each section shows "This did not work. If it happens again, tell the operator the error {id}." and the pressed button is enabled and has the focus
 
 #### Scenario: Send in a dialog
 - **WHEN** an organizer presses "Notify", in German "Benachrichtigen", in the dialog of the overview of a gathering, "Send reminders", in German "Erinnerungen senden", in the dialog "Remind members?", in German "Mitglieder erinnern?", and "Send reminders" in the dialog "Remind the line-up?", and each send fails
-- **THEN** each dialog stays open, shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and its send button is enabled and has the focus
+- **THEN** each dialog stays open, shows "This did not work. If it happens again, tell the operator the error {id}." and its send button is enabled and has the focus
 
 #### Scenario: Retry after a failed load
 - **WHEN** a list fails to load, an organizer presses "Try again", in German "Erneut versuchen", in its alert and the load fails again, and a page fails to load, someone presses "Try again" on that page and the load fails again
@@ -906,7 +906,7 @@ The rule "Focus after a failed request" SHALL hold unless the person has moved t
 
 #### Scenario: Skip link during a save that fails
 - **WHEN** an organizer presses "Save", in German "Speichern", in the form of a member, presses the skip link while the save runs and the save fails with status 500
-- **THEN** the form shows "Adunata could not do this. If it happens again, tell the operator the error {id}.", in German "Adunata konnte das nicht ausführen. Passiert es wieder, nenne dem Betreiber den Fehler {id}.", "Save" is enabled and the main area has the focus
+- **THEN** the form shows "This did not work. If it happens again, tell the operator the error {id}.", in German "Das hat nicht geklappt. Passiert es wieder, nenne dem Betreiber den Fehler {id}.", "Save" is enabled and the main area has the focus
 
 #### Scenario: Skip link during a retry that fails
 - **WHEN** the list of members fails to load, an organizer presses "Try again", in German "Erneut versuchen", presses the skip link while the list loads and the load fails again
@@ -936,7 +936,7 @@ For an item of a menu, which closes with the press, the rules "Focus after a fai
 
 #### Scenario: Sign-out from the menu
 - **WHEN** an organizer opens the menu "Account of {name}", in German "Konto von {name}", presses "Sign out", in German "Abmelden", and the server answers with status 500
-- **THEN** "Adunata could not do this. If it happens again, tell the operator the error {id}." stands next to the trigger and the trigger has the focus
+- **THEN** "This did not work. If it happens again, tell the operator the error {id}." stands next to the trigger and the trigger has the focus
 
 ### Requirement: One request per press
 A press while the request of a button runs SHALL start no second request.
@@ -957,7 +957,7 @@ Every page SHALL name an icon for the browser tab and one for the home screen of
 - **THEN** the home screen shows the icon and no picture of the page
 
 ### Requirement: Question before a destructive action
-A press on a button that deletes a member, a section, a project or a gathering, removes a member from a line-up, stops asking a member, takes a member off a gathering or cancels a gathering SHALL send no request and SHALL open a modal dialog with the role `alertdialog`. The action SHALL happen only after a press on the confirming button of that dialog. No such action SHALL start a period in which it can be withdrawn.
+A press on a button that deletes a member, a section, a project or a gathering, removes a member from a line-up, stops asking a member, takes a member off a gathering or cancels a gathering SHALL not send the request of that action and SHALL open a modal dialog with the role `alertdialog`. The action SHALL happen only after a press on the confirming button of that dialog. No such action SHALL start a period in which it can be withdrawn.
 
 #### Scenario: Press opens the question
 - **WHEN** an organizer presses "Delete member", in German "Mitglied löschen", on the form of Anna Bergmann
@@ -979,7 +979,7 @@ The title of the question SHALL be a question that names the person or the thing
 - **THEN** the dialog shows its title and its two buttons and has no description
 
 ### Requirement: Text of an open question
-The title and the description of an open question SHALL keep the text they opened with, also when the data of the page loads again, changes or is gone, so the organizer confirms what they read. A page that replaces its whole content with "Page that does not load", or opens another page, because its data answers with an error, closes the question with it.
+The title and the description of an open question SHALL keep the text they opened with, also when the data of the page loads again, changes or is gone, so the organizer confirms what they read. Only the question before cancelling a gathering SHALL change its description once after it opened, as "Number of mails in the question before cancelling a gathering" of `gatherings` describes. A page that replaces its whole content with "Page that does not load", or opens another page, because its data answers with an error, closes the question with it.
 
 #### Scenario: Data changes behind the question
 - **WHEN** an organizer presses "Delete gathering" on a gathering whose sentence of consequence reads "12 members get the cancellation mail. All responses are lost." and the overview then loads again with 11 such members
@@ -1031,10 +1031,10 @@ After a request that fails unexpectedly the question SHALL stay open, show the t
 
 #### Scenario: Server fails
 - **WHEN** an organizer confirms each of the eight questions and the server answers each request with status 500
-- **THEN** each question stays open, shows "Adunata could not do this. If it happens again, tell the operator the error {id}." inside the dialog and its confirming button is enabled and has the focus
+- **THEN** each question stays open, shows "This did not work. If it happens again, tell the operator the error {id}." inside the dialog and its confirming button is enabled and has the focus
 
 #### Scenario: Failure is gone after a new opening
-- **WHEN** a question shows "Adunata could not do this. If it happens again, tell the operator the error {id}.", the organizer presses "Back" and opens the question again
+- **WHEN** a question shows "This did not work. If it happens again, tell the operator the error {id}.", the organizer presses "Back" and opens the question again
 - **THEN** the question shows no alert
 
 ### Requirement: Look of the confirming button
@@ -1149,7 +1149,7 @@ When "Try again", in German "Erneut versuchen", in the alert of a part of a page
 - **THEN** the list shows and the main heading, "Members", "Gatherings" or "Sections", in German "Mitglieder", "Treffen" or "Register", has the focus
 
 #### Scenario: Choice of members to invite
-- **WHEN** a list of the invite page of a project, and once more of a gathering, fails to load and an organizer presses "Try again", which succeeds
+- **WHEN** a list of the invite page of a gathering fails to load and an organizer presses "Try again", which succeeds
 - **THEN** the choice shows and the main heading "Invite members", in German "Mitglieder einladen", has the focus
 
 #### Scenario: Form of a section
@@ -1545,7 +1545,7 @@ The dialog "Menu", in German "Menü", SHALL have the surface colour, the backdro
 - **AND** the main heading "This page does not exist" has the focus and the page scrolls
 
 ### Requirement: Closing the dialog "Menu"
-"Close", in German "Schließen", Escape, a press beside the dialog and every navigation SHALL close the dialog. A window that reaches 62rem SHALL close it too. The dialog SHALL also close when a page that was still loading as it opened arrives.
+"Close", in German "Schließen", Escape, a press beside the dialog and every navigation SHALL close the dialog. The exception is a page that, while the dialog is open, changes only the search parameters of its address in the same entry of the history without a choice of the organizer. A window that reaches 62rem SHALL close it too. The dialog SHALL also close when a page that was still loading as it opened arrives, even if that page differs only in the search parameters of its address.
 
 #### Scenario: Escape with the account menu open
 - **WHEN** an organizer opens the account menu in the dialog and presses Escape twice
@@ -1554,6 +1554,10 @@ The dialog "Menu", in German "Menü", SHALL have the surface colour, the backdro
 #### Scenario: Dialog opened again while the chosen page loads
 - **WHEN** an organizer chooses "Members" in the dialog on the gathering list, opens the dialog again before the list of members has loaded and the list then loads
 - **THEN** the dialog closes and the main heading of the list of members has the focus
+
+#### Scenario: Dialog opened while the list with the chosen chip loads
+- **WHEN** an organizer turns on the chip of a section in the list of members, opens the dialog before the list with that chip has loaded and the list then loads
+- **THEN** the dialog closes
 
 ### Requirement: Navigation that closes the dialog "Menu"
 As a navigation that closes the dialog "Menu", in German "Menü", SHALL count the choice of a destination, also of the page already shown, the choice of the own member entry, a step back or forward in the browser, also to the page still shown while another one loads, and the change to the sign-in page.
@@ -1575,7 +1579,7 @@ As a navigation that closes the dialog "Menu", in German "Menü", SHALL count th
 - **THEN** the sign-in page opens without the dialog and scrolls again
 
 ### Requirement: Dialog "Menu" that stays open
-A page that loads its data again without a navigation SHALL leave the dialog "Menu", in German "Menü", open, and so SHALL the choice of a language.
+A page that loads its data again without a navigation SHALL leave the dialog "Menu", in German "Menü", open. So SHALL a page that, while the dialog is open, changes only the search parameters of its address in the same entry of the history without a choice of the organizer, and the choice of a language. The focus SHALL stay where it is in the dialog.
 
 #### Scenario: Page loads again behind the dialog
 - **WHEN** an organizer chooses "Try again" on a page that failed to load and opens the dialog before the answer arrives
@@ -1584,6 +1588,10 @@ A page that loads its data again without a navigation SHALL leave the dialog "Me
 #### Scenario: Language whose texts still load
 - **WHEN** an organizer chooses "Deutsch" in the dialog and the German texts take a while to load
 - **THEN** the dialog stays open, the trigger of the account menu keeps the focus, and the texts turn German once they have loaded
+
+#### Scenario: Page cleans its address behind the dialog
+- **WHEN** the dialog is open on `/members?sections=none`, the list of members reloads and no member without a section is left
+- **THEN** the address becomes `/members`, the dialog stays open and the focus stays where it was in the dialog
 
 ### Requirement: Dialog "Menu" while it slides out
 A press or a key on the dialog "Menu", in German "Menü", or on the account menu in it SHALL choose nothing while the dialog slides out. The page behind SHALL stay locked until the dialog is gone, so until then neither a press nor Tab reaches it and it does not scroll.
@@ -1711,7 +1719,7 @@ Each page below the first level SHALL show the steps that the scenarios of this 
 - **THEN** `/projects/new` shows "Gatherings › Create project"
 - **AND** `/projects/<id>` shows "Gatherings › {project}"
 - **AND** `/projects/<id>/edit` shows "Gatherings › {project} › Edit"
-- **AND** `/projects/<id>/invite` shows "Gatherings › {project} › Invite members"
+- **AND** `/projects/<id>/shortlist` shows "Gatherings › {project} › Shortlist members"
 - **AND** `/projects/<id>/line-up` shows "Gatherings › {project} › Line-up"
 - **AND** `/projects/<id>/members/<memberId>` shows "Gatherings › {project} › {first and last name}"
 
@@ -1739,7 +1747,7 @@ Each page below the first level SHALL show the steps that the scenarios of this 
 A step of a flow inside a page and the page a person came from SHALL not change the breadcrumbs. Links of a page, such as "Cancel", in German "Abbrechen", SHALL keep their targets.
 
 #### Scenario: Check of an invitation
-- **WHEN** an organizer continues from the choice of members to the step "Check" on `/gatherings/<id>/invite` and on `/projects/<id>/invite`
+- **WHEN** an organizer continues from the choice of members to the step "Check" on `/gatherings/<id>/invite`
 - **THEN** the breadcrumbs are the same as in the step before
 
 #### Scenario: Check of a changed gathering
@@ -1950,7 +1958,7 @@ The focus SHALL run through the whole left group first and then through the righ
 
 #### Scenario: Tab through the page of a project
 - **WHEN** an organizer presses Tab repeatedly from the main heading of the page of a project at 1920 px
-- **THEN** the focus passes every control of the section "Gatherings" before the first one of the section "Line-up"
+- **THEN** the focus passes every control of the section "Gatherings" before the first one of the section "Shortlisted"
 
 ### Requirement: Check of a form before the request
 Every form SHALL check each value in the client before it sends a request. When the client refuses a value, the form SHALL send no request, keep every value, show a message at the field, give the field `aria-invalid="true"` and move the focus to the first refused field. The client SHALL refuse a value for the same reason as the server and show the message that the form shows when the server refuses the field with that reason.
@@ -2444,35 +2452,35 @@ A list or a page that fails to load SHALL show the text of "Request without a us
 
 #### Scenario: List that fails to load
 - **WHEN** an organizer opens the member list and the server answers `GET /api/members` with status 500
-- **THEN** the page shows "Adunata did not answer. Try again in a moment."
+- **THEN** the page shows "The server did not answer. Try again in a moment."
 
 ### Requirement: Unexpected failure of an action
 Only "Error inside Adunata" and "Request without a usable answer" SHALL count as an unexpected failure of an action. Every other answer SHALL count as a refusal, also one without a known reason.
 
 #### Scenario: Question refused without a known reason
 - **WHEN** an organizer confirms "Take off this gathering" and the server refuses it with a code that the open page does not know
-- **THEN** the question stays open with "Adunata did not accept this. Reload the page and try again." and "Back" has the focus
+- **THEN** the question stays open with "This was not accepted. Reload the page and try again." and "Back" has the focus
 
 ### Requirement: Error inside Adunata
-An answer with status 500 and an identifier SHALL show "Adunata could not do this. If it happens again, tell the operator the error {id}.", in German "Adunata konnte das nicht ausführen. Passiert es wieder, nenne dem Betreiber den Fehler {id}.", with that identifier. The text SHALL show no other detail of the error.
+An answer with status 500 and an identifier SHALL show "This did not work. If it happens again, tell the operator the error {id}.", in German "Das hat nicht geklappt. Passiert es wieder, nenne dem Betreiber den Fehler {id}.", with that identifier. The text SHALL show no other detail of the error.
 
 #### Scenario: Identifier of the log
 - **WHEN** an organizer saves a project and the server answers with status 500 and the identifier `k3Jx9QmT2vLp7RaB`
-- **THEN** the form shows "Adunata could not do this. If it happens again, tell the operator the error k3Jx9QmT2vLp7RaB." and keeps every value
+- **THEN** the form shows "This did not work. If it happens again, tell the operator the error k3Jx9QmT2vLp7RaB." and keeps every value
 
 ### Requirement: Request without a usable answer
-A request without an answer, with a status from 500 without an identifier or with an answer that the client cannot read SHALL show "Adunata did not answer. Try again in a moment.", in German "Adunata hat nicht geantwortet. Versuch es in einem Moment noch einmal.", which the catalog holds as `error-unexpected`.
+A request without an answer, with a status from 500 without an identifier or with an answer that the client cannot read SHALL show "The server did not answer. Try again in a moment.", in German "Der Server hat nicht geantwortet. Versuch es in einem Moment noch einmal.", which the catalog holds as `error-unexpected`.
 
 #### Scenario: No answer
 - **WHEN** an organizer saves a project while the server does not answer
-- **THEN** the form shows "Adunata did not answer. Try again in a moment." and keeps every value
+- **THEN** the form shows "The server did not answer. Try again in a moment." and keeps every value
 
 #### Scenario: Answer of a proxy
 - **WHEN** an organizer saves a project and a proxy answers with status 502 and an HTML page
-- **THEN** the form shows "Adunata did not answer. Try again in a moment."
+- **THEN** the form shows "The server did not answer. Try again in a moment."
 
 ### Requirement: Refusal without a reason
-A refusal without a known reason SHALL show "Adunata did not accept this. Reload the page and try again.", in German "Adunata hat das nicht angenommen. Lade die Seite neu und versuch es noch einmal." A form SHALL show "Adunata did not accept this. Note your entries and reload the page, because it then loses them.", in German "Adunata hat das nicht angenommen. Notiere deine Eingaben und lade die Seite neu, denn dabei gehen sie verloren.", instead.
+A refusal without a known reason SHALL show "This was not accepted. Reload the page and try again.", in German "Das wurde nicht angenommen. Lade die Seite neu und versuch es noch einmal." A form SHALL show "This was not accepted. Note your entries and reload the page, because it then loses them.", in German "Das wurde nicht angenommen. Notiere deine Eingaben und lade die Seite neu, denn dabei gehen sie verloren.", instead.
 
 #### Scenario: Request the server cannot read
 - **WHEN** an organizer saves a project, a member, a section, a gathering, the settings or a response and the server answers with status 422 and an empty list of errors
@@ -2480,14 +2488,14 @@ A refusal without a known reason SHALL show "Adunata did not accept this. Reload
 
 #### Scenario: Reason the client does not know
 - **WHEN** the server refuses "Send reminders" with a code that the open page does not know yet
-- **THEN** the dialog shows "Adunata did not accept this. Reload the page and try again."
+- **THEN** the dialog shows "This was not accepted. Reload the page and try again."
 
 ### Requirement: Refusal because of the address
-An answer with status 403 SHALL show "Adunata accepts nothing from the address of this page. Tell the operator.", in German "Adunata nimmt von der Adresse dieser Seite nichts an. Sag dem Betreiber Bescheid." The text SHALL NOT ask to reload the page, because a reload keeps the address.
+An answer with status 403 SHALL show "Nothing is accepted from the address of this page. Tell the operator.", in German "Von der Adresse dieser Seite wird nichts angenommen. Sag dem Betreiber Bescheid." The text SHALL NOT ask to reload the page, because a reload keeps the address.
 
 #### Scenario: Wrong address of the instance
 - **WHEN** the server answers an action with status 403, because the page has another address than the one the operator set
-- **THEN** the control shows "Adunata accepts nothing from the address of this page. Tell the operator.", in German "Adunata nimmt von der Adresse dieser Seite nichts an. Sag dem Betreiber Bescheid."
+- **THEN** the control shows "Nothing is accepted from the address of this page. Tell the operator.", in German "Von der Adresse dieser Seite wird nichts angenommen. Sag dem Betreiber Bescheid."
 
 ### Requirement: Failure after the session ended
 When the server answers a request of an organizer with status 401, the sign-in page SHALL open at once, after a load as after a write and also when the organizer has left the page that sent the request. It SHALL not wait for a check of the session and MAY open before a spinner has shown for its shortest time. "Open page before the press" limits this for a request that went out before the press. "Answer from before a new sign-in" limits it for a request of an earlier session.
@@ -2671,7 +2679,7 @@ A press that opens a page SHALL start one clock, also for a page it leads on to,
 
 #### Scenario: Requests start together
 - **WHEN** an organizer opens a gathering and no request has an answer yet
-- **THEN** the requests for the gathering, for its responses and for its invitations have all gone out
+- **THEN** the requests for the gathering and for its responses have both gone out
 
 #### Scenario: Notice starts a second navigation
 - **WHEN** an organizer invites members, the page of the gathering opens with the notice about them after more than 1 second and the responses are still missing
@@ -2680,6 +2688,10 @@ A press that opens a page SHALL start one clock, also for a page it leads on to,
 #### Scenario: Pressed page leads to another page
 - **WHEN** an organizer opens the page to invite members to a gathering, the gathering answers after 0.9 seconds as cancelled and the responses have no answer
 - **THEN** the page of the gathering appears 1 second after the press with a skeleton in place of the responses
+
+#### Scenario: Page without a skeleton
+- **WHEN** an organizer presses "Invite members", in German "Mitglieder einladen", on the page of a gathering and the members have no answer after 1 second
+- **THEN** the page of the gathering stays until they have one, and the page to invite then appears with its title and its choice together
 
 ### Requirement: Page after 1 second
 From 1 second after the press a page with a skeleton of its own SHALL appear with what is there, and each missing area SHALL show its skeleton. While critical data are missing, the whole page SHALL appear as a skeleton, and a title that needs no data SHALL stand there for real. Critical data are those that the title or the main content needs. All other data are secondary and belong to an area, except data that only give a link its target or a field its suggestions.
@@ -2860,19 +2872,19 @@ When a response is saved and the data of the invitation then fail to load again,
 - **THEN** the overview loads again
 
 ### Requirement: Content stays after a failed reload
-When data that already show load again and that load ends without an answer or with a status other than 200, 401 and 404, a page or an area that uses them SHALL keep its content and show the warning of "Warning about the last state". An alert in place of a list SHALL show only while the list has never loaded or while "Alert in place of old data" asks for it, and SHALL stay while "Try again" runs.
+When data that already show load again and that load ends without an answer or with a status other than 200, 401 and 404, a page or an area that uses them SHALL keep its content and show the warning of "Warning about the last state". An alert in place of a list SHALL show only while the list has never loaded or while "Alert in place of old settings" asks for it, and SHALL stay while "Try again" runs.
 
 #### Scenario: Responses fail to load again
 - **WHEN** the page of a gathering shows its responses, they load again and the server answers with status 500
 - **THEN** the page still shows the responses, with the warning about the last state below their heading
 
 #### Scenario: Address that shows is opened again
-- **WHEN** the step "Check the invitation" shows, a navigation leads to the same address and the gathering or the project fails to load again
+- **WHEN** the step "Check the invitation" shows, a navigation leads to the same address and the gathering fails to load again
 - **THEN** the step stays with the warning about the last state above the page and no error page shows
 
 #### Scenario: List with an alert
 - **WHEN** an organizer opens the list of members for the first time and the server answers with status 500
-- **THEN** the alert "Adunata did not answer. Try again in a moment." stands in place of the list
+- **THEN** the alert "The server did not answer. Try again in a moment." stands in place of the list
 
 #### Scenario: Retry of a list
 - **WHEN** the organizer presses "Try again" in that alert and the request has no answer yet
@@ -2929,15 +2941,19 @@ The device SHALL remember from the last load what a skeleton cannot know: the nu
 An area is a part of a page that has a heading and may fail on its own. It SHALL show exactly one of its skeleton, its content, its empty state or its failure. An empty state SHALL show only after an answer. The other areas SHALL stay usable while one loads or has failed. An area that only some records have SHALL show nothing until an answer says that the record has it, or until its data fail.
 
 #### Scenario: One area fails
-- **WHEN** the responses of a gathering fail and its invitations load
-- **THEN** the responses show their failure, and the section of the invitations shows its content
+- **WHEN** the line-up of an open gathering in a project fails and its responses load
+- **THEN** the section "At this gathering", in German "An diesem Treffen", shows its failure, and the responses show their content
+
+#### Scenario: Two areas need the data that fail
+- **WHEN** the overview of an open gathering in no project fails
+- **THEN** the responses and the section "Invitations", in German "Einladungen", each show their failure, and "Cancel gathering", in German "Treffen absagen", and "Delete gathering", in German "Treffen löschen", stay usable
 
 #### Scenario: Area that only some records have
 - **WHEN** an organizer opens the invitation of a member to a gathering in a project and the request for the line-up fails
 - **THEN** the page stays usable and the section "This gathering", in German "Dieses Treffen", shows the failure with "Try again", which loads only the line-up
 
 ### Requirement: Failure of an area
-A failed area SHALL show in its place the text "Adunata did not answer. Try again in a moment.", in German "Adunata hat nicht geantwortet. Versuch es in einem Moment noch einmal.", with "Try again", in German "Erneut versuchen", which loads only this area. The failure SHALL stay while the retry runs, and no skeleton SHALL come back. The focus after the retry follows "Focus after a successful retry of a part" and "Focus after a retry that fails again".
+A failed area SHALL show in its place the text "The server did not answer. Try again in a moment.", in German "Der Server hat nicht geantwortet. Versuch es in einem Moment noch einmal.", with "Try again", in German "Erneut versuchen", which loads only this area. Data that another area needs too SHALL load for both. The failure SHALL stay while the retry runs, and no skeleton SHALL come back. The focus after the retry follows "Focus after a successful retry of a part" and "Focus after a retry that fails again".
 
 #### Scenario: Retry runs
 - **WHEN** an organizer presses "Try again" in a failed area and the request has no answer after 1 second
@@ -2952,19 +2968,23 @@ A failed area SHALL show in its place the text "Adunata did not answer. Try agai
 - **THEN** the failure stands and "Try again" is enabled and has the focus
 
 #### Scenario: Two failed areas
-- **WHEN** two areas of a page failed and an organizer presses "Try again" in one of them
+- **WHEN** two areas of a page that need different data failed and an organizer presses "Try again" in one of them
 - **THEN** only the requests of that area go out and the failure of the other area stays
+
+#### Scenario: Retry of data that two areas need
+- **WHEN** the overview of an open gathering in no project failed and an organizer presses "Try again" in the section "Invitations", in German "Einladungen", and the request succeeds
+- **THEN** exactly one request for the overview went out, the responses and the section show their content and the heading of the section has the focus
 
 ### Requirement: Failure of an area for a screen reader
 The failure of an area SHALL appear in a region with `role="alert"` that stood on the page before the text. The name of the area SHALL precede the text for a screen reader only. The region SHALL hold neither the button nor the skeleton.
 
 #### Scenario: Name before the text
 - **WHEN** the responses of a gathering fail
-- **THEN** the region with `role="alert"` reads "Responses: Adunata did not answer. Try again in a moment.", in German "Rückmeldungen: Adunata hat nicht geantwortet. Versuch es in einem Moment noch einmal.", and the visible text has no name in front
+- **THEN** the region with `role="alert"` reads "Responses: The server did not answer. Try again in a moment.", in German "Rückmeldungen: Der Server hat nicht geantwortet. Versuch es in einem Moment noch einmal.", and the visible text has no name in front
 
 #### Scenario: Section that needs its own data
 - **WHEN** the gatherings fail on the page of a member in a project
-- **THEN** the region with `role="alert"` reads "Link to the project: Adunata did not answer. Try again in a moment."
+- **THEN** the region with `role="alert"` reads "Link to the project: The server did not answer. Try again in a moment."
 
 #### Scenario: Area failed before the page appeared
 - **WHEN** the responses fail 0.2 seconds after the press and the gathering answers after 0.5 seconds
@@ -3193,7 +3213,7 @@ The question of "Send invitation", "Send cancellation", "Invite again" for one m
 
 #### Scenario: Server fails
 - **WHEN** an organizer confirms each of these questions and the server answers with status 500
-- **THEN** each question stays open, shows "Adunata could not do this. If it happens again, tell the operator the error {id}." inside the dialog and its confirming button is enabled and has the focus
+- **THEN** each question stays open, shows "This did not work. If it happens again, tell the operator the error {id}." inside the dialog and its confirming button is enabled and has the focus
 
 #### Scenario: Refusal
 - **WHEN** an organizer confirms the question of "Send invitation" and the server refuses it with the code `ended`
@@ -3214,7 +3234,7 @@ A page of the organizer area whose record does not exist SHALL look like the pag
 - **THEN** each page reads "Perhaps the gathering was deleted.", in German "Vielleicht wurde das Treffen gelöscht.", the link "To the gatherings", in German "Zu den Treffen", leads to `/gatherings` and the address stays
 
 #### Scenario: Missing project
-- **WHEN** an organizer opens `/projects/99`, `/projects/99/edit`, `/projects/99/invite`, `/projects/99/line-up` and `/projects/99/members/3`, and no project has the id 99
+- **WHEN** an organizer opens `/projects/99`, `/projects/99/edit`, `/projects/99/shortlist`, `/projects/99/line-up` and `/projects/99/members/3`, and no project has the id 99
 - **THEN** each page reads "Perhaps the project was deleted.", in German "Vielleicht wurde das Projekt gelöscht.", the link "To the gatherings", in German "Zu den Treffen", leads to `/gatherings` and the address stays
 
 #### Scenario: Missing member
@@ -3238,7 +3258,7 @@ A page of the organizer area whose record does not exist SHALL look like the pag
 - **THEN** the page reads "Perhaps the project was deleted." with the link "To the gatherings"
 
 #### Scenario: Only a list knows that the record is gone
-- **WHEN** an organizer opens the choice of members to invite to a project, the project loads and a list of it answers with status 404 before the choice has shown
+- **WHEN** an organizer opens the page "Shortlist members" of a project, the project loads and a list of it answers with status 404 before the members have shown
 - **THEN** the page for a missing record shows and names the project
 
 #### Scenario: Closed gathering exists
@@ -3305,7 +3325,7 @@ The text about something that no longer exists SHALL end with the link that "Pag
 - **THEN** the alert above the list reads "This section no longer exists." without a link, and the list loads again
 
 ### Requirement: Warning about the last state
-When data that a page shows fail to load again, a warning SHALL say "Adunata did not answer. You see the last state.", in German "Adunata hat nicht geantwortet. Du siehst den letzten Stand." It SHALL hold "Try again", in German "Erneut versuchen". The content and every input SHALL stay and the focus SHALL not move. The warning SHALL go once the data have loaded, also when that load started on its own. While data load again on their own, nothing SHALL show it.
+When data that a page shows fail to load again, a warning SHALL say "The server did not answer. You see the last state.", in German "Der Server hat nicht geantwortet. Du siehst den letzten Stand." It SHALL hold "Try again", in German "Erneut versuchen". The content and every input SHALL stay and the focus SHALL not move. The warning SHALL go once the data have loaded, also when that load started on its own. While data load again on their own, nothing SHALL show it.
 
 #### Scenario: Reload fails
 - **WHEN** the list of members shows, it loads again and the server answers with status 500
@@ -3324,19 +3344,27 @@ When data that a page shows fail to load again, a warning SHALL say "Adunata did
 - **THEN** the changed field stays and the warning stands above the page
 
 ### Requirement: Place of the warning about the last state
-When one area of a page is out of date, the warning SHALL stand below the heading of that area. When two or more are, or when data are out of date that belong to no area or to an area without a visible heading, one warning SHALL stand above the page and none in an area. Above the page means above the main heading in the frame of the organizer area and above the first section in the narrow frame.
+When one area of a page is out of date, the warning SHALL stand below the heading of that area. When two or more are, or when data are out of date that belong to no area or to an area without a visible heading, one warning SHALL stand above the page and none in an area. Data that two areas need SHALL count only for the first of them. Above the page means above the main heading in the frame of the organizer area and above the first section in the narrow frame.
 
 #### Scenario: One area
 - **WHEN** only the line-up fails to load again on the page of a project
 - **THEN** the warning stands below the heading "Line-up ({count})" and nowhere else
 
 #### Scenario: Two areas
-- **WHEN** the responses and the invitations of a gathering fail to load again
+- **WHEN** the responses and the line-up of an open gathering in a project fail to load again
 - **THEN** one warning stands above the page and no area holds one
 
 #### Scenario: Data of the whole page
 - **WHEN** the gathering fails to load again on its page
 - **THEN** one warning stands above the page
+
+#### Scenario: Data that two areas need
+- **WHEN** only the overview of an open gathering in no project with invitations fails to load again
+- **THEN** the warning stands below the heading of the responses and nowhere else
+
+#### Scenario: Data that two areas need without a heading of the first
+- **WHEN** only the overview of an open gathering without invitations fails to load again
+- **THEN** one warning stands above the page and no area holds one
 
 ### Requirement: Retry from the warning about the last state
 "Try again" in the warning SHALL load the data that are out of date and that the warning stands for. The warning SHALL stay at its place until every load of the retry has ended. When it succeeds, the focus SHALL go to the heading of the area, or to the main heading for a warning above the page. When it fails, the warning SHALL stay and "Try again" SHALL have the focus. The limits of the focus after a retry of a part SHALL hold here too.
@@ -3350,7 +3378,7 @@ When one area of a page is out of date, the warning SHALL stand below the headin
 - **THEN** the warning stood all the time, its button was locked during the load, and "Try again" is enabled and has the focus
 
 #### Scenario: One of two areas loads first
-- **WHEN** the responses and the invitations of a gathering are out of date, an organizer presses "Try again" in the warning above the page, the invitations load and then the responses fail again
+- **WHEN** the responses and the line-up of an open gathering in a project are out of date, an organizer presses "Try again" in the warning above the page, the line-up loads and then the responses fail again
 - **THEN** the warning stood above the page with the focus on its button until the responses failed, and then the warning stands below the heading of the responses and its "Try again" has the focus
 
 ### Requirement: Warning about the last state for a screen reader
@@ -3358,17 +3386,17 @@ The text of the warning SHALL appear in a region with `role="alert"` that stood 
 
 #### Scenario: Area out of date
 - **WHEN** only the responses of a gathering fail to load again
-- **THEN** the region with `role="alert"` reads "Responses: Adunata did not answer. You see the last state." and holds no button and no element with `role="status"`
+- **THEN** the region with `role="alert"` reads "Responses: The server did not answer. You see the last state." and holds no button and no element with `role="status"`
 
 ### Requirement: Content of a failed area that needs no data
 A failed area SHALL keep its heading, its links and its buttons that do not need the missing data. Other areas SHALL keep what they show.
 
 #### Scenario: Line-up of a project fails
 - **WHEN** the line-up of a project fails to load and its asked members load
-- **THEN** the section "Line-up" shows "Invite members", "Set line-up" and the failure with "Try again", and the section "Asked" shows the asked members
+- **THEN** the section "Line-up" shows "Set line-up" and the failure with "Try again", and the section "Asked" shows the asked members
 
 ### Requirement: Failures without a message
-Only data without which a page is still complete SHALL fail without a message. These are the links of the footer, the name of the ensemble, the preview below the field "Projects" of the form of a gathering, the number of invitations in the notice after a save of a gathering, the list of gatherings behind the links to the previous and the next gathering and behind the suggestions of the form of a gathering, and the time zone of the instance where a page only shows times.
+Only data without which a page is still complete SHALL fail without a message. These are the links of the footer, the name of the ensemble, the preview below the field "Projects" of the form of a gathering, the number of invitations in the notice after a save of a gathering, the number of mails in the question before cancelling a gathering, the list of gatherings behind the links to the previous and the next gathering and behind the suggestions of the form of a gathering, and the time zone of the instance where a page only shows times.
 
 #### Scenario: Preview fails
 - **WHEN** an organizer ticks a project in the form of a gathering and the line-up of that project fails to load
@@ -3377,6 +3405,10 @@ Only data without which a page is still complete SHALL fail without a message. T
 #### Scenario: Number in a notice fails
 - **WHEN** a gathering saves and the number of its invitations for the notice fails to load
 - **THEN** the notice says that the gathering is saved, without the number and without a failure
+
+#### Scenario: Number of mails in the question before a cancellation fails
+- **WHEN** an organizer presses "Cancel gathering" and the overview that the question requests fails to load
+- **THEN** the question keeps "Everyone who has a mail about it is informed by mail.", shows no failure and still offers "Cancel gathering"
 
 ### Requirement: No warning about the last state for failures without a message
 The warning about the last state SHALL not stand for data that fail without a message.
@@ -3397,11 +3429,11 @@ Without the time zone of the instance a page that only shows times SHALL name th
 - **THEN** the page names the zone of the gathering with its times and shows no failure
 
 ### Requirement: Fault in the client
-When the client itself fails while it shows a page, the page SHALL show the main heading "This page cannot be shown", in German "Diese Seite lässt sich nicht anzeigen", and the text "Adunata ran into an error. If it happens again, tell the operator.", in German "In Adunata ist ein Fehler aufgetreten. Passiert es wieder, sag dem Betreiber Bescheid." A page whose request failed SHALL keep the texts of "Page that does not load".
+When the client itself fails while it shows a page, the page SHALL show the main heading "This page cannot be shown", in German "Diese Seite lässt sich nicht anzeigen", and the text "An error occurred. If it happens again, tell the operator.", in German "Ein Fehler ist aufgetreten. Passiert es wieder, sag dem Betreiber Bescheid." A page whose request failed SHALL keep the texts of "Page that does not load".
 
 #### Scenario: Exception while a page renders
 - **WHEN** the code of a page throws an exception that no request caused
-- **THEN** the page shows this heading and this text in the frame it had, a screen reader announces the text, and "Adunata did not answer" shows nowhere
+- **THEN** the page shows this heading and this text in the frame it had, a screen reader announces the text, and "The server did not answer" shows nowhere
 
 #### Scenario: Request without an answer
 - **WHEN** the request for the data of a page fails without an answer, and once more with an answer that the client cannot read
@@ -3413,17 +3445,6 @@ The page about a fault in the client SHALL offer the button "Reload page", in Ge
 #### Scenario: Press on the button
 - **WHEN** someone presses "Reload page"
 - **THEN** the browser loads the document again and the address stays
-
-### Requirement: Alert in place of old data
-When the settings fail to load as the form of a table opens, the page SHALL show the alert with "Try again" in place of the form, also when older settings are known. When the gatherings of a project fail to load as the page for its invitations opens and the older list has none that takes responses, the page SHALL show the alert in place of the choice and SHALL NOT lead to the page of the project. The warning about the last state SHALL NOT stand for these data at the same time.
-
-#### Scenario: Form of a table opens without an answer
-- **WHEN** the page "Settings" shows an old name of the ensemble, an organizer presses "Edit" in the panel "Ensemble" and the server answers with status 500
-- **THEN** the page shows its heading and the alert without a field, and after "Try again" the field holds the name that the server then sends
-
-#### Scenario: Old list of a project without an open gathering
-- **WHEN** the known list of a project holds no gathering that takes responses, another organizer has added one, and the list fails to load as an organizer opens `/projects/<id>/invite`
-- **THEN** the alert stands in place of the choice, and after "Try again" the choice shows
 
 ### Requirement: Word for a mark
 Days or places of a gathering that are marked as not fixed yet SHALL read with the word "Probably", in German "Voraussichtlich", before them, once before all places. It SHALL start with a capital letter at the start of a line or a value and with a small one within a line, a sentence or a subject and after a colon. No preposition SHALL follow or precede it. No text about a mark SHALL use the German "vorläufig", which belongs to an answer.
@@ -3476,3 +3497,10 @@ The cells and the name of a day strip, a date block, a month with its year, the 
 #### Scenario: Last day to answer
 - **WHEN** a member opens the personal link of a gathering with marked days and a deadline
 - **THEN** the sentence about the last day to answer reads as without the mark
+
+### Requirement: Alert in place of old settings
+When the settings fail to load as the form of a table opens, the page SHALL show the alert with "Try again" in place of the form, also when older settings are known. The warning about the last state SHALL NOT stand for these data at the same time.
+
+#### Scenario: Form of a table opens without an answer
+- **WHEN** the page "Settings" shows an old name of the ensemble, an organizer presses "Edit" in the panel "Ensemble" and the server answers with status 500
+- **THEN** the page shows its heading and the alert without a field, and after "Try again" the field holds the name that the server then sends

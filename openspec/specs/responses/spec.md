@@ -483,19 +483,19 @@ The overview SHALL offer a link that downloads the file in the language of the i
 - **THEN** the overview still shows the link and the notice
 
 ### Requirement: Notice about personal data next to the download link
-Next to the download link the page SHALL show, without hover or click, the notice "The file holds personal data. Adunata does not delete it, so delete it once you no longer need it.", in German "Die Datei enthält personenbezogene Daten. Adunata löscht sie nicht, also lösche sie, sobald du sie nicht mehr brauchst."
+Next to the download link the page SHALL show, without hover or click, the notice "The file holds personal data. It is not deleted automatically, so delete it once you no longer need it.", in German "Die Datei enthält personenbezogene Daten. Sie wird nicht automatisch gelöscht, also lösche sie, sobald du sie nicht mehr brauchst."
 
 #### Scenario: Text of the notice
 
 - **WHEN** an organizer opens the overview of a gathering with an invitation
-- **THEN** the page shows "The file holds personal data. Adunata does not delete it, so delete it once you no longer need it." next to the download link without hover or click
+- **THEN** the page shows "The file holds personal data. It is not deleted automatically, so delete it once you no longer need it." next to the download link without hover or click
 
 ### Requirement: Decline after the deadline
-Once the deadline for responses has passed and the first day has not begun, the personal link SHALL report the state `deadlinePassed`. The page SHALL show the heading "The deadline has passed", in German "Die Frist ist abgelaufen", the last day to answer, the stored response in a paragraph of its own, the attendees and a button "I decline", in German "Ich sage ab", with no choice made. The button SHALL reveal the optional comment and "Save decline", in German "Absage speichern".
+Once the deadline for responses has passed and the first day has not begun, the personal link SHALL report the state `deadlinePassed`. The page SHALL show the heading "The deadline has passed", in German "Die Frist ist abgelaufen", the last day to answer, the stored response in a paragraph of its own, the attendees and a button "I decline", in German "Ich sage ab", with no choice made. The paragraph with the last day to answer SHALL hold no further sentence. The button SHALL reveal the optional comment and "Save decline", in German "Absage speichern".
 
 #### Scenario: Open the link after the deadline
 - **WHEN** today is 8 March 2027 and a member who accepted opens the link of a gathering with the first day 14 March 2027 and a deadline of 7 days
-- **THEN** the page shows the heading "The deadline has passed", in German "Die Frist ist abgelaufen", the acceptance in a paragraph of its own, the attendees and the button "I decline", in German "Ich sage ab", and no choice group
+- **THEN** the page shows the heading "The deadline has passed", in German "Die Frist ist abgelaufen", "Responses were possible until the end of Mar 7, 2027.", in German "Antworten waren bis einschließlich 07.03.2027 möglich.", as the whole paragraph, the acceptance in a paragraph of its own, the attendees and the button "I decline", in German "Ich sage ab", and no choice group
 
 #### Scenario: Late decline
 - **WHEN** the deadline has passed, the gathering has not begun and a member presses "I decline", in German "Ich sage ab", enters the comment "Krank" and presses "Save decline", in German "Absage speichern"
@@ -636,11 +636,15 @@ A response form without a stored status SHALL open with no status chosen and SHA
 - **THEN** the form shows only the comment and "Save response", in German "Antwort speichern"
 
 ### Requirement: Whole gathering or a period
-The form SHALL ask "When are you there?", in German "Wann bist du da?", with the options "The whole time", in German "Die ganze Zeit", and "Only part of the time", in German "Nur zeitweise". For a gathering with times the second line of "The whole time" SHALL read as "The whole time of a gathering with times" says.
+The form SHALL ask "When are you there?", in German "Wann bist du da?", with the options "The whole time", in German "Die ganze Zeit", and "Only part of the time", in German "Nur zeitweise". For a gathering with times the second line of "The whole time" SHALL read as "The whole time of a gathering with times" says. "Only part of the time" SHALL have no second line.
 
 #### Scenario: Whole gathering
 - **WHEN** a member of a gathering from Friday to Sunday keeps "The whole time", in German "Die ganze Zeit", and saves
 - **THEN** the option reads "Friday to Sunday", in German "Freitag bis Sonntag", as its second line and Adunata stores no arrival and no departure
+
+#### Scenario: Only the name of a period
+- **WHEN** a member opens the form of a gathering of one day or of 3 days and accepts
+- **THEN** the option for a period reads only "Only part of the time", in German "Nur zeitweise"
 
 #### Scenario: Long gathering
 - **WHEN** a gathering lasts from 5 to 18 July
@@ -709,11 +713,15 @@ The response page SHALL name a last day as the last day included, with one wordi
 - **THEN** the page names no day to answer and states that the response can change until 11 March 2027 included
 
 ### Requirement: Closed link
-A link that accepts no response SHALL show a heading and a sentence for its state in the section below the gathering. Begun and ended SHALL each read their own heading, a sentence and the member's own response, if one is stored.
+A link that accepts no response SHALL show a heading for its state in the section below the gathering and, unless the gathering has ended, a sentence. Begun and ended SHALL each read their own heading and the member's own response, if one is stored.
 
 #### Scenario: Ended
 - **WHEN** a member who accepted without a car opens the link after the last day
-- **THEN** the section reads "The gathering is over", in German "Das Treffen ist vorbei", "Your response can no longer change.", in German "Deine Antwort lässt sich nicht mehr ändern.", and "Your response: Yes, without a car", in German "Deine Antwort: Ja, ohne Auto"
+- **THEN** the section reads "The gathering is over", in German "Das Treffen ist vorbei", and "Your response: Yes, without a car", in German "Deine Antwort: Ja, ohne Auto", and nothing else
+
+#### Scenario: Ended without a response
+- **WHEN** a member who never answered opens the link after the last day
+- **THEN** the section reads only "The gathering is over", in German "Das Treffen ist vorbei"
 
 #### Scenario: Begun
 - **WHEN** a member opens the link on the first day
@@ -1299,7 +1307,11 @@ While at least one section exists, the overview SHALL show the section "Staffing
 - **THEN** the page shows no block "Staffing", in German "Besetzung"
 
 ### Requirement: Legend of the staffing block
-Below its heading the staffing block SHALL show the line "One box for each invited member, in groups of five.", in German "Ein Kästchen für jedes eingeladene Mitglied, in Fünfergruppen.", in the soft text colour, and a legend of the four boxes with the words "Accepted", in German "Zugesagt", "Tentative", in German "Vorläufig", "Declined", in German "Abgesagt", and "Pending", in German "Offen". Screen readers SHALL skip the legend.
+Below its heading the staffing block SHALL show a legend of the four boxes with the words "Accepted", in German "Zugesagt", "Tentative", in German "Vorläufig", "Declined", in German "Abgesagt", and "Pending", in German "Offen". No line SHALL explain the boxes. Screen readers SHALL skip the legend.
+
+#### Scenario: Open block
+- **WHEN** an organizer opens the overview at 1280 px while the ensemble has sections
+- **THEN** the legend follows directly below the heading "Staffing", in German "Besetzung", and the rows follow below the legend
 
 #### Scenario: Legend
 - **WHEN** a screen reader reads the block
@@ -1505,7 +1517,7 @@ When the server refuses or fails, the dialog of "Notify line-up" SHALL stay open
 
 #### Scenario: Server fails
 - **WHEN** an organizer confirms with "Notify" and the server answers with status 500
-- **THEN** the dialog stays open and shows "Adunata could not do this. If it happens again, tell the operator the error {id}."
+- **THEN** the dialog stays open and shows "This did not work. If it happens again, tell the operator the error {id}."
 
 ### Requirement: Row that is not notified
 A row of an invitation that is not notified SHALL show its status, "Pending", in German "Offen", while nobody answered, and below it, muted, "not notified yet", in German "noch nicht benachrichtigt", without a sign and without colour. It SHALL show neither "link revoked" nor "Send invitation".
@@ -1796,7 +1808,7 @@ After "Take back" the row SHALL disappear and, when the server took the member b
 
 #### Scenario: Take back fails
 - **WHEN** the server answers "Take back" with status 500
-- **THEN** the row stays and the section shows "Adunata could not do this. If it happens again, tell the operator the error {id}." in its region with `role="alert"`
+- **THEN** the row stays and the section shows "This did not work. If it happens again, tell the operator the error {id}." in its region with `role="alert"`
 
 ### Requirement: Take back of a member who left the line-up
 When the server took nobody back, because no line-up of the gathering holds the member any more, the list SHALL reload without the notice that the member stands at this gathering again.
@@ -1906,7 +1918,11 @@ The search SHALL filter the rows by name. When search and view leave no row, the
 
 #### Scenario: Nobody in the line-up
 - **WHEN** an organizer opens the page of a gathering whose projects have an empty line-up
-- **THEN** the place of the rows shows "Nobody is in the line-up yet.", in German "Noch niemand wirkt mit.", without a button
+- **THEN** the place of the rows shows "Nobody from the line-up is at this gathering.", in German "Von den Mitwirkenden ist niemand an diesem Treffen.", without a button
+
+#### Scenario: Only inactive members in the line-up
+- **WHEN** the line-up of a project holds only inactive members, an organizer creates a gathering in that project and opens the page "Line-up at this gathering" of it
+- **THEN** the place of the rows shows "Nobody from the line-up is at this gathering." without a button, and the page of the project still lists these members
 
 ### Requirement: Saving the line-up at a gathering
 "Save" and "Cancel" SHALL stand in the bar of the page "Set line-up" with its region with `role="alert"`. "Save" SHALL take off every member whose tick was cleared and take back every member who was ticked, in one step, and open the overview with "{count} members of the line-up taken out.", in German "{count} Mitwirkende herausgenommen.", as an `Alert` of the kind success with `data-arrival-focus`. "Save" without a change and "Cancel" SHALL open the overview without a notice and change nothing.
@@ -1940,7 +1956,7 @@ A failed save SHALL show the text that "Text of a failed action" of `user-interf
 
 #### Scenario: Failed save
 - **WHEN** the server answers "Save" with status 500
-- **THEN** the region of the bar shows "Adunata could not do this. If it happens again, tell the operator the error {id}.", every tick stays, and ticking a row hides the error
+- **THEN** the region of the bar shows "This did not work. If it happens again, tell the operator the error {id}.", every tick stays, and ticking a row hides the error
 
 ### Requirement: Narrow parts of taking out at a gathering
 The section "This gathering", the list "Taken out" and the page "Line-up at this gathering" SHALL hold at 320 px, at 390 px with text at 200 % and in a wide container, in light and dark and with forced colours. A name or title of 100 characters SHALL break and never be cut, and the page SHALL scroll only vertically. The bar SHALL never cover the focused checkbox.
@@ -2011,7 +2027,7 @@ While the send runs, Escape, "Back" and a click outside the dialog "Remind membe
 
 #### Scenario: Failed send after a close attempt
 - **WHEN** an organizer presses "Send reminders", then Escape before the server answers, and the server answers with status 500
-- **THEN** the dialog is still open and shows "Adunata could not do this. If it happens again, tell the operator the error {id}." in its region with `role="alert"`, and "Back" then closes it
+- **THEN** the dialog is still open and shows "This did not work. If it happens again, tell the operator the error {id}." in its region with `role="alert"`, and "Back" then closes it
 
 ### Requirement: Closing the dialog of "Notify line-up" on the overview during the send
 While the send runs, Escape, "Back" and a click outside the dialog "Notify the line-up?" SHALL leave it open, and "Back" SHALL be disabled like "Notify". The dialog SHALL close on its own only after a successful send. After a failed send, "Back", Escape and a click outside SHALL close it again.
@@ -2030,22 +2046,22 @@ While the send runs, Escape, "Back" and a click outside the dialog "Notify the l
 
 #### Scenario: Failed send after a close attempt
 - **WHEN** an organizer presses "Notify", then Escape before the server answers, and the server answers with status 500
-- **THEN** the dialog is still open and shows "Adunata could not do this. If it happens again, tell the operator the error {id}." in its region with `role="alert"`, and "Back" then closes it and returns the focus to "Notify line-up (4)"
+- **THEN** the dialog is still open and shows "This did not work. If it happens again, tell the operator the error {id}." in its region with `role="alert"`, and "Back" then closes it and returns the focus to "Notify line-up (4)"
 
 ### Requirement: Focus after a failed save of a response
 After a save of the response form that fails and shows its text in its alert region, the focus SHALL lie on the save button the person pressed, "Save response", in German "Antwort speichern", or "Save decline", in German "Absage speichern", once it is enabled again, unless the person has moved the focus out of the form during the save. The focus SHALL never lie on the body. A refusal with 422 for a field SHALL still move the focus to the first refused field.
 
 #### Scenario: Failed save
 - **WHEN** a member chooses "No", in German "Nein", on the page of a personal link, presses "Save response" and the server answers `PUT /api/invitation/response` with status 500
-- **THEN** the alert region shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and "Save response" is enabled and has the focus
+- **THEN** the alert region shows "This did not work. If it happens again, tell the operator the error {id}." and "Save response" is enabled and has the focus
 
 #### Scenario: Failed save of a decline
 - **WHEN** the deadline has passed, a member presses "I decline", in German "Ich sage ab", then "Save decline", and the server answers `PUT /api/invitation/response` with status 500
-- **THEN** the alert region shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and "Save decline" is enabled and has the focus
+- **THEN** the alert region shows "This did not work. If it happens again, tell the operator the error {id}." and "Save decline" is enabled and has the focus
 
 #### Scenario: Failed save on a member's behalf
 - **WHEN** an organizer chooses "No" in the form of the page of one invitation, presses "Save response" and the server answers `PUT /api/invitations/{id}/response` with status 500
-- **THEN** the alert region shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and "Save response" is enabled and has the focus
+- **THEN** the alert region shows "This did not work. If it happens again, tell the operator the error {id}." and "Save response" is enabled and has the focus
 
 #### Scenario: Refused field keeps the focus
 - **WHEN** a member chooses "Yes", in German "Ja", fills in the form, presses "Save response" and the server refuses the save with 422 for the field of the free seats
@@ -2053,7 +2069,7 @@ After a save of the response form that fails and shows its text in its alert reg
 
 #### Scenario: Focus moved on during the save
 - **WHEN** a member presses "Save response" on the card of one gathering on the page of a project, moves the focus into the comment of another card while the save runs, and the server answers with status 500
-- **THEN** the first card shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and the focus stays in the comment of the other card
+- **THEN** the first card shows "This did not work. If it happens again, tell the operator the error {id}." and the focus stays in the comment of the other card
 
 ### Requirement: Question before taking off a gathering
 "Take off this gathering", in German "Von diesem Treffen nehmen", SHALL open the question "Take {name} off this gathering?", in German "{name} von diesem Treffen nehmen?", as "Question before a destructive action" of `user-interface` describes, with the sentence of consequence of the section "This gathering" as its description.
@@ -2075,7 +2091,7 @@ After the confirmation of the question, Adunata SHALL take the member off the ga
 
 #### Scenario: Removal fails
 - **WHEN** the server answers the removal with status 500
-- **THEN** the question stays open, shows "Adunata could not do this. If it happens again, tell the operator the error {id}." inside the dialog and Clara stays at the gathering
+- **THEN** the question stays open, shows "This did not work. If it happens again, tell the operator the error {id}." inside the dialog and Clara stays at the gathering
 
 ### Requirement: Long section names in the overview
 The overview SHALL show a section name of 100 characters without a space whole wherever it names the section, and the name SHALL wrap inside its place. That covers the button in the staffing block, the chip of the group "Sections", in German "Register", the count above the list, the heading of a group and the row of a member. At 320 px, at 390 px with text at 200 % and at 1280 px the page SHALL scroll only vertically.
@@ -2180,7 +2196,7 @@ When the download of the CSV file fails, the overview SHALL show the text that "
 
 #### Scenario: Refused download
 - **WHEN** an organizer presses "Download CSV" and the server answers with 500
-- **THEN** the region with `role="alert"` below the link shows "Adunata could not do this. If it happens again, tell the operator the error {id}." as an `Alert` of the kind error
+- **THEN** the region with `role="alert"` below the link shows "This did not work. If it happens again, tell the operator the error {id}." as an `Alert` of the kind error
 
 #### Scenario: Success after a failure
 - **WHEN** the overview shows the alert, the organizer presses "Download CSV" again and the server answers with the file
@@ -2288,7 +2304,7 @@ A download of the CSV file SHALL go on after the organizer has left its overview
 
 #### Scenario: Return after a late failure
 - **WHEN** the download of one gathering has failed with status 500 while the organizer was on the overview of another gathering and the organizer returns to the first one
-- **THEN** the overview of the first gathering shows "Adunata could not do this. If it happens again, tell the operator the error {id}."
+- **THEN** the overview of the first gathering shows "This did not work. If it happens again, tell the operator the error {id}."
 
 #### Scenario: Session ended after leaving the overview
 - **WHEN** the download still runs, the organizer opens the list of members, the server answers the download with status 401 and the organizer signs in again in the same tab
@@ -2317,7 +2333,7 @@ A download of the CSV file that the overview fetches itself and that has not fin
 
 #### Scenario: No answer within the limit
 - **WHEN** an organizer searches the overview for "Anna", presses "Download CSV" and the server sends no answer within 30 seconds
-- **THEN** the browser saves no file, the overview shows "Adunata did not answer. Try again in a moment." as after any other download without an answer, and it still shows "Anna" in the search and the rows that match it
+- **THEN** the browser saves no file, the overview shows "The server did not answer. Try again in a moment." as after any other download without an answer, and it still shows "Anna" in the search and the rows that match it
 
 #### Scenario: File stalls on its way
 - **WHEN** an organizer presses "Download CSV", the server starts to send the file and the rest does not arrive within 30 seconds of the press
@@ -2509,7 +2525,7 @@ When the calendar file fails to load, the page SHALL show the text that "Text of
 
 #### Scenario: Error inside Adunata
 - **WHEN** a member presses "Add to calendar", in German "In Kalender eintragen", and the server answers with status 500 and an identifier
-- **THEN** the page shows "Adunata could not do this. If it happens again, tell the operator the error {id}."
+- **THEN** the page shows "This did not work. If it happens again, tell the operator the error {id}."
 
 ### Requirement: Return to the overview
 When an organizer returns to the overview from a page of the same gathering, it SHALL show the search, the filters, "Sort by", "Group by" and the open or closed state of "More filters" as the organizer left them. These pages are the page of one invitation, "Invite members", the line-up of the gathering, the line-up of a project opened from the overview and the form that changes the gathering. This SHALL hold for every link and button back, for the end of an action and for Back in the browser.
@@ -2666,19 +2682,27 @@ A skeleton or a failure in place of the overview SHALL not reset its search, its
 - **THEN** the search field reads "Becker" and "Accepted" is on
 
 ### Requirement: Closed gathering without invitations
-The responses of a cancelled or ended gathering without invitations SHALL consist of the one muted sentence "Nobody was invited.", in German "Niemand war eingeladen.", without summary, staffing, search, filters, sorting, count, button that resets and link to download. Once that is known, the section "Invitations" or "At this gathering" SHALL be left out, unless it shows a message after an action or the question before a cancellation is still open.
+The responses of a cancelled or ended gathering without invitations, or whose invited members are all taken out, SHALL consist of the one muted sentence "Nobody is at this gathering.", in German "Niemand ist an diesem Treffen.", without summary, staffing, search, filters, sorting, count, button that resets and link to download. Once that is known, the section "Invitations" or "At this gathering" SHALL be left out, unless it shows a message after an action or the question before a cancellation is still open.
 
 #### Scenario: Cancelled without invitations
 - **WHEN** an organizer opens the overview of a cancelled gathering without invitations while the ensemble has sections
-- **THEN** the page shows "Nobody was invited." once, neither "Nobody matches the filters." nor "Reset search and filters", no search field, no "Sort by", no "Download CSV" and no heading "Invitations", and "Delete gathering" stays
+- **THEN** the page shows "Nobody is at this gathering." once, neither "Nobody matches the filters." nor "Reset search and filters", no search field, no "Sort by", no "Download CSV" and no heading "Invitations", and "Delete gathering" stays
 
 #### Scenario: Ended without invitations in a project
 - **WHEN** an organizer opens the overview of an ended gathering in a project without invitations
-- **THEN** the page shows "Nobody was invited." and no heading "At this gathering"
+- **THEN** the page shows "Nobody is at this gathering." and no heading "At this gathering"
+
+#### Scenario: Everyone taken out before the cancellation
+- **WHEN** an organizer takes every invited member off an upcoming gathering in a project, cancels it and opens its overview
+- **THEN** the page shows "Nobody is at this gathering." once, neither "Nobody was invited." nor "Taken out", and no heading "At this gathering"
+
+#### Scenario: Everyone taken out before the end
+- **WHEN** an organizer opens the overview of an ended gathering in a project whose invited members were all taken out before it ended
+- **THEN** the page shows "Nobody is at this gathering." once, neither "Nobody was invited." nor "Taken out", and no heading "At this gathering"
 
 #### Scenario: Cancelled a moment ago
 - **WHEN** an organizer confirms the question before the cancellation of a gathering without invitations
-- **THEN** the page shows "Nobody was invited.", the section "Nobody invited yet", in German "Noch niemand eingeladen", is gone and the focus is on "Cancelled", in German "Abgesagt", in the head of the overview
+- **THEN** the page shows "Nobody is at this gathering.", the section "Nobody invited yet", in German "Noch niemand eingeladen", is gone and the focus is on "Cancelled", in German "Abgesagt", in the head of the overview
 
 #### Scenario: Message after an action
 - **WHEN** an organizer arrives from an action whose message stands in the section "Invitations" and the gathering was cancelled without invitations meanwhile
@@ -2800,7 +2824,7 @@ When the data of the response page fail to load again, the warning about the las
 
 #### Scenario: Reload fails during an answer
 - **WHEN** a member has chosen Yes and entered a comment, the page loads again and the server does not answer
-- **THEN** the choice and the comment stay, "Adunata did not answer. You see the last state." stands above the first section with "Try again" and below "Save response" without a button, and the focus stays in the comment
+- **THEN** the choice and the comment stay, "The server did not answer. You see the last state." stands above the first section with "Try again" and below "Save response" without a button, and the focus stays in the comment
 
 #### Scenario: Later load works
 - **WHEN** a later load of the page works
@@ -2842,3 +2866,152 @@ The word before marked places in `LOCATION` SHALL be in the stored language of t
 #### Scenario: File of a mail and of the page
 - **WHEN** the same member gets the invitation mail and downloads the file from the response page without a change in between
 - **THEN** both files are equal
+
+### Requirement: Members left to invite in the overview
+The field `leftToInvite` of `GET /api/gatherings/{id}/overview` SHALL count the active members who have no row in that overview. A member who is taken out at the gathering has no row. The count SHALL follow the same rule for every gathering, also for one in a project and for a cancelled or ended one.
+
+#### Scenario: Some members left
+- **WHEN** 2 of 3 active members are invited to a gathering in no project, an inactive member is not invited and an organizer reads the overview
+- **THEN** the answer carries `"leftToInvite": 1`
+
+#### Scenario: Nobody left
+- **WHEN** every active member is invited to a gathering, an inactive member is not and an organizer reads the overview
+- **THEN** the answer carries `"leftToInvite": 0`
+
+#### Scenario: Invited member who is inactive
+- **WHEN** a gathering has invitations of one active and one inactive member, one more active member is not invited and an organizer reads the overview
+- **THEN** the answer carries `"leftToInvite": 1`
+
+#### Scenario: Member taken out
+- **WHEN** a member is taken out at a gathering, every other active member has a row and an organizer reads the overview
+- **THEN** the answer carries `"leftToInvite": 1`
+
+#### Scenario: Gathering without invitations
+- **WHEN** a gathering has no invitation, the instance has 3 active members and an organizer reads the overview
+- **THEN** the answer carries no row and `"leftToInvite": 3`
+
+### Requirement: Recipients in the rows of the overview
+Each row of `GET /api/gatherings/{id}/overview` SHALL carry `remindable` and `notifiable`. `remindable` SHALL be true exactly when the member is a recipient of the reminder of the gathering at the moment of the read, and `notifiable` exactly when the member is a recipient of "Notify line-up", in German "Mitwirkende benachrichtigen". While Adunata refuses that mail for the gathering, its field SHALL be false in every row.
+
+#### Scenario: Pending members outside of a project
+- **WHEN** an open gathering in no project has pending notified invitations of an active member, of an inactive member and of an active member with a revoked link, and an accepted one, and an organizer reads the overview
+- **THEN** the rows of the first two carry `"remindable": true`, the other two carry `"remindable": false` and every row carries `"notifiable": false`
+
+#### Scenario: Pending members in a project
+- **WHEN** an open gathering in a project has pending notified invitations of an active and of an inactive member and invitations that are not notified of an active and of an inactive member, and an organizer reads the overview
+- **THEN** only the active notified member carries `"remindable": true` and only the active member who is not notified carries `"notifiable": true`
+
+#### Scenario: Answer without a notification
+- **WHEN** an organizer saved a response for an active member whose invitation is not notified and reads the overview of the open gathering
+- **THEN** the row carries `"notifiable": true` and `"remindable": false`
+
+#### Scenario: Deadline passed or gathering begun
+- **WHEN** the deadline of a gathering has passed or the gathering has begun, it has not ended, it has one pending notified member and one active member who is not notified, and an organizer reads the overview
+- **THEN** no row carries `"remindable": true` and the member who is not notified carries `"notifiable": true`
+
+#### Scenario: Cancelled or ended gathering
+- **WHEN** an organizer reads the overview of a cancelled gathering and of an ended one, each with a pending notified member and an active member who is not notified
+- **THEN** every row carries `"remindable": false` and `"notifiable": false`
+
+### Requirement: Requests of the page of a gathering
+The page of a gathering SHALL request neither `GET /api/members` nor `GET /api/gatherings/{id}/invitations`. Whether nobody is invited yet, whether an active member is left to invite, and who is reminded or notified SHALL come from `GET /api/gatherings/{id}/overview`.
+
+#### Scenario: Gathering in no project
+- **WHEN** an organizer opens an open gathering in no project to which 2 of 3 active members are invited
+- **THEN** the section "Invitations", in German "Einladungen", shows "Invite more members", in German "Weitere Mitglieder einladen", and the page has sent neither `GET /api/members` nor `GET /api/gatherings/{id}/invitations`
+
+#### Scenario: Gathering in a project
+- **WHEN** an organizer opens an open gathering in a project whose overview has no row
+- **THEN** the page shows "Nobody at this gathering yet", in German "Noch niemand an diesem Treffen", and has sent neither of the two requests
+
+#### Scenario: Counts from the flags
+- **WHEN** the overview of an open gathering carries `"remindable": true` in two rows and `"notifiable": true` in one
+- **THEN** the summary shows "Remind 2 members", in German "2 Mitglieder erinnern", and "Notify line-up (1)", in German "Mitwirkende benachrichtigen (1)"
+
+### Requirement: Load of the overview after a send of invitations
+After a successful send of invitations the page of the gathering SHALL load the overview again before it appears, within the 1 second that "One step for a fast page" of `user-interface` gives every page. After the send Adunata SHALL request the overview only once.
+
+#### Scenario: Responses after a send
+- **WHEN** an organizer invites a member and the overview answers less than 1 second after the send
+- **THEN** the page to invite stays until the answer is there, and the page of the gathering appears with the row of the member
+
+#### Scenario: Slow overview after a send
+- **WHEN** an organizer invites a member and the overview has no answer after 1 second
+- **THEN** the page of the gathering appears, the request for the overview keeps running and no second one goes out, and no request for the invitations goes out
+
+### Requirement: Page of a gathering after a send of invitations
+After a successful send of invitations the page of the gathering SHALL treat the members of the send as invited until the overview has loaded again, also when the organizer leaves the page meanwhile and comes back. It SHALL count each of them only once, also when the overview loaded during or after the send.
+
+#### Scenario: Page opened again after a failed reload
+- **WHEN** an organizer invites every active member to a gathering without invitations, the overview fails to load again and the organizer opens the gathering list and then the gathering again, where the overview fails once more
+- **THEN** the page shows "Every active member is invited.", in German "Alle aktiven Mitglieder sind eingeladen.", and not "Nobody invited yet", in German "Noch niemand eingeladen"
+
+#### Scenario: First invitations
+- **WHEN** an organizer invites one of three active members to a gathering without invitations and the overview has not loaded again yet
+- **THEN** the page shows "One member invited.", in German "Ein Mitglied eingeladen.", and "Invite more members", in German "Weitere Mitglieder einladen", and not "Nobody invited yet", in German "Noch niemand eingeladen"
+
+#### Scenario: Last members invited
+- **WHEN** an organizer invites every member who was left and the overview has not loaded again yet
+- **THEN** the page shows "Every active member is invited.", in German "Alle aktiven Mitglieder sind eingeladen.", and no link to invite
+
+#### Scenario: Overview from after the send
+- **WHEN** an organizer invites two of three active members to a gathering without invitations, the overview loads after the server has saved the invitations and before the page to invite has the answer, and the reload after the send has no answer yet
+- **THEN** the page shows "Invite more members", in German "Weitere Mitglieder einladen", and not "Every active member is invited.", in German "Alle aktiven Mitglieder sind eingeladen."
+
+#### Scenario: Overview read during the send
+- **WHEN** an organizer invites every member who was left, the server reads the overview for a link that the pointer rests on before it saves the invitations, and the reload after the send has no answer yet
+- **THEN** the page shows "Every active member is invited.", in German "Alle aktiven Mitglieder sind eingeladen.", and no link to invite
+
+#### Scenario: Member added during the choice
+- **WHEN** an organizer has the choice open with two members left, another organizer adds an active member, the overview loads with `"leftToInvite": 3`, the first organizer invites the two and the reload after the send has no answer yet
+- **THEN** the page shows "Invite more members", in German "Weitere Mitglieder einladen", and not "Every active member is invited.", in German "Alle aktiven Mitglieder sind eingeladen."
+
+#### Scenario: Member added before the choice
+- **WHEN** the overview loaded with `"leftToInvite": 2`, another organizer adds an active member, the choice then offers three members, an organizer invites two of them and the reload after the send has no answer yet
+- **THEN** the page shows "Invite more members" and not "Every active member is invited."
+
+#### Scenario: Namesake invited during the choice
+- **WHEN** the choice offers two members of the same name, another organizer invites one of them, the overview loads with `"leftToInvite": 1`, the first organizer invites both and the reload after the send has no answer yet
+- **THEN** the page shows "Every active member is invited." and no link to invite
+
+#### Scenario: Namesake invited before
+- **WHEN** an organizer invites every member who was left, one of them has the same name as a member invited before, and the reload after the send has no answer yet
+- **THEN** the page shows "Every active member is invited." and no link to invite
+
+#### Scenario: Second send to a namesake
+- **WHEN** two active members with the same name are left, an organizer invites one of them, the overview loads with the row of that member, the organizer invites the other one before the invitations have loaded again, and the reload of the overview after the second send has no answer yet
+- **THEN** the page shows "Every active member is invited." and no link to invite
+
+#### Scenario: Send that invites nobody
+- **WHEN** an organizer sends invitations to one member for a gathering without invitations, the server answers that it invited nobody because the member is inactive or invited already, and the overview has not loaded again yet
+- **THEN** the page of the gathering shows the section "Invitations" while it loads and says neither "Nobody invited yet" nor "Every active member is invited." nor offers to invite
+
+### Requirement: Reminder after a resend that renews a link
+After an organizer has sent an invitation again to a pending member whose link was revoked, from the page of the gathering or from the page of the invitation, the page of the gathering SHALL count the member for the reminder if the reminder reaches the member, also when the overview fails to load again.
+
+#### Scenario: Overview fails after the resend
+- **WHEN** an open gathering in no project has one pending member with a revoked link, an organizer sends the invitation again and the overview fails to load again
+- **THEN** the summary shows "Remind one member", in German "Ein Mitglied erinnern"
+
+#### Scenario: Inactive member in a project
+- **WHEN** that member is inactive and the gathering lies in a project
+- **THEN** the summary offers no reminder
+
+#### Scenario: Resend from the page of the invitation
+- **WHEN** an open gathering in no project has one pending member with a revoked link, an organizer sends the invitation again from the page of the invitation, the overview fails to load again and the organizer opens the page of the gathering
+- **THEN** the summary shows "Remind one member"
+
+### Requirement: Counts after a change on another page
+After a change on another page that decides who is reminded or left to invite, the page of the gathering SHALL count with that change until the overview has loaded again. This holds for a revoked link, a saved gathering and a member who is active from now on.
+
+#### Scenario: Link revoked
+- **WHEN** an open gathering has one pending member with an active link, an organizer revokes the link, the overview fails to load again and the organizer opens the page of the gathering
+- **THEN** the summary offers no reminder
+
+#### Scenario: Deadline extended
+- **WHEN** the deadline of a gathering in no project has passed, one notified member with an active link is pending, an organizer moves the deadline into the future and the overview fails to load again
+- **THEN** the summary shows "Remind one member"
+
+#### Scenario: Member added
+- **WHEN** every active member is invited to an open gathering in no project, an organizer who has opened its page adds an active member, returns to the page and the overview fails to load again
+- **THEN** the page shows "Invite more members" and not "Every active member is invited."
