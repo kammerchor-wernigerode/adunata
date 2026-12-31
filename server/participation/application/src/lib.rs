@@ -51,9 +51,10 @@ pub use participation_domain::{
 };
 pub use projects::{
     AskedDecline, AskedMember, LineUpChange, LineUpEntry, LineUpMember, LineUpRefusal, LineUpSaved,
-    MemberGathering, ProjectLinkState, ShortlistChange, ask_members, asked_members, change_line_up,
-    change_shortlist, line_up_of_project, member_of_project, notify_line_up, remind_line_up,
-    revoke_project_link, shortlisted_members, stop_asking,
+    MemberGathering, ProjectLinkState, ShortlistChange, ShortlistedMember, ask_members,
+    ask_shortlisted_members, asked_members, change_line_up, change_shortlist, line_up_of_project,
+    member_of_project, notify_line_up, remind_line_up, revoke_project_link, shortlisted_members,
+    stop_asking,
 };
 pub use record::{
     InvitationRecord, ParticipationRecord, ProjectLinkRecord, ProjectRecord, StoredChange,

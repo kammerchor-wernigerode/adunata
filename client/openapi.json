@@ -1996,7 +1996,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The shortlisted members of the project, sorted by last name, then first name",
+            "description": "The shortlisted members of the project, sorted by last name, then first name. `takenOffEverywhere` is true when the project has a gathering that is neither cancelled nor ended and an organizer took the member off each of these by hand, so that a mail of the project would name no gathering to the member",
             "content": {
               "application/json": {
                 "schema": {
@@ -2049,6 +2049,61 @@
           },
           "404": {
             "description": "No such project"
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/shortlist/invitations": {
+      "post": {
+        "operationId": "invite_from_shortlist",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the project",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Members of `memberIds` who are on the shortlist when the request takes effect asked for the project, with the same mail as from `POST /api/projects/{id}/invitations` queued. They leave the shortlist. Skips members who are no longer shortlisted or inactive, and members taken off by hand at every gathering the mail would name. A skipped member keeps the state and the link the member has. The answer counts only the invited members and is 0 with nobody left to invite",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invited"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid organizer session"
+          },
+          "404": {
+            "description": "No such project"
+          },
+          "422": {
+            "description": "`memberIds` is missing or empty, or no gathering of the project takes responses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrors"
+                }
+              }
+            }
           }
         }
       }
@@ -5101,7 +5156,8 @@
           "memberId",
           "firstName",
           "lastName",
-          "active"
+          "active",
+          "takenOffEverywhere"
         ],
         "properties": {
           "memberId": {
@@ -5122,6 +5178,9 @@
             "format": "int64"
           },
           "active": {
+            "type": "boolean"
+          },
+          "takenOffEverywhere": {
             "type": "boolean"
           }
         }

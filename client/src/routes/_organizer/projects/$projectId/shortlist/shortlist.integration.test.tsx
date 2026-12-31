@@ -18,7 +18,7 @@ import {
   getListProjectsMockHandler,
   getListSectionsMockHandler,
 } from '@/api/generated/api.msw'
-import type { AskedMember, LineUpMember, ListedProject, Member, ShortlistChange } from '@/api/generated/model'
+import type { AskedMember, LineUpMember, ListedProject, Member, ShortlistChange, ShortlistedMember } from '@/api/generated/model'
 import * as actionStore from '@/hooks/actionStore'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
@@ -44,6 +44,10 @@ const everyone = [ada, anton, ben, clara, dora, hugo, pia, theo]
 
 function named({ id, firstName, lastName, sectionId, active }: Member) {
   return { memberId: id, firstName, lastName, sectionId: sectionId ?? null, active }
+}
+
+function noted(member: Member): ShortlistedMember {
+  return { ...named(member), takenOffEverywhere: false }
 }
 
 function inLineUp(member: Member): LineUpMember {
@@ -74,7 +78,7 @@ function shortlistPage(shortlisted: Member[] = [anton, ben, theo]) {
     getListProjectGatheringsMockHandler({ upcoming: [], pastAndCancelled: [] }),
     getListProjectsMockHandler([oratorio, passion]),
     getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }),
-    http.get('*/api/projects/7/shortlist', () => HttpResponse.json(everyone.filter((member) => stored.includes(member.id)).map(named))),
+    http.get('*/api/projects/7/shortlist', () => HttpResponse.json(everyone.filter((member) => stored.includes(member.id)).map(noted))),
     http.post('*/api/projects/7/shortlist', async ({ request }) => {
       const change = (await request.json()) as Required<ShortlistChange>
       changes.push(change)
@@ -360,7 +364,7 @@ describe('page "Shortlist members"', () => {
     await userEvent.click(await screen.findByRole('checkbox', { name: /Pia/ }))
     await userEvent.click(box(/Theo/))
     await userEvent.click(box(/Theo/))
-    server.use(getListAskedMockHandler([asked(hugo), asked(pia)]), http.get('*/api/projects/7/shortlist', () => HttpResponse.json([named(anton)])))
+    server.use(getListAskedMockHandler([asked(hugo), asked(pia)]), http.get('*/api/projects/7/shortlist', () => HttpResponse.json([noted(anton)])))
     await act(() => Promise.all([getListAskedQueryKey(7), getListShortlistQueryKey(7)].map((queryKey) => queryClient.invalidateQueries({ queryKey }))))
     await waitFor(() => expect(row(/Pia/)!.textContent).toBe('Pia Hartwigasked'))
     expect(row(/Theo/)!.textContent).toBe('Theo Unger')

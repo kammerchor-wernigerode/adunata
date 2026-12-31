@@ -12,7 +12,7 @@ import { MembersBySection } from './MembersBySection'
 import { takesResponses } from './takesResponses'
 
 /** The section "Line-up" of the page of a project: the count with the inactive members among it, the ways to invite members, to notify the members of the line-up who are not notified at any gathering of the project, to remind those who left a gathering unanswered and to set the line-up and the members in groups by section. Inviting stays disabled with its reason while no gathering of the project takes responses. Its "Try again" also loads the asked members again when they failed. In a narrow container a large line-up folds each group and remembers the choice on the device. */
-export function ProjectLineUp({ project, warnedAbove, onSent, onFailed }: { project: Project; warnedAbove: boolean; onSent: (notice: Message) => Promise<void>; onFailed: () => Promise<void> }) {
+export function ProjectLineUp({ project, warnedAbove, onSent, onFailed }: { project: Project; warnedAbove: boolean; onSent: (notice: Message) => Promise<void>; onFailed: () => void }) {
   const projectId = project.id
   const failedToLoad = useFailedToLoad()
   const translate = useTranslate()
