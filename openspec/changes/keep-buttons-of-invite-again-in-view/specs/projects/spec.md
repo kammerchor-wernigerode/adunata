@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Size of the dialog "Invite asked members again?"
-A list that does not fit SHALL scroll inside the dialog for any number of members, so that text and buttons stay in view. A list that fits SHALL take no more height than its rows need. Only where text and buttons leave no room for the list, for example with enlarged text, MAY the whole dialog scroll. One or two members SHALL then show as whole rows, and a focused checkbox SHALL stay in view when the list changes to them or back. The dialog SHALL never scroll sideways or cut a name.
+A list that does not fit SHALL scroll inside the dialog for any number of members, so that text and buttons stay in view. A list that fits SHALL take no more height than its rows need. Only where text and buttons leave no room for the list, such as with enlarged text, MAY the whole dialog scroll. One or two members SHALL then show as whole rows. When their room changes, a focused checkbox and a button with keyboard focus SHALL stay in view. The dialog SHALL never scroll sideways or cut a name.
 
 #### Scenario: Sixty members
 - **WHEN** the dialog opens with 60 members at 1280 × 800 px and at 390 × 844 px
@@ -38,11 +38,15 @@ A list that does not fit SHALL scroll inside the dialog for any number of member
 - **THEN** the list first shows both rows at their full height while the whole dialog scrolls, after that the list scrolls and the dialog does not, and the checkbox and its focus mark are visible as a whole each time
 
 #### Scenario: Lost room without a failure
-- **WHEN** the dialog shows its title, no sending has failed, the focus is outside the list and the window becomes so low that text and buttons leave no room for the list
+- **WHEN** the dialog shows its title, no sending has failed, the keyboard has not moved the focus and the window becomes so low that text and buttons leave no room for the list
 - **THEN** the title stays visible as a whole
 
+#### Scenario: Lost room with a focused button
+- **WHEN** an organizer has moved the focus to "Back" with the keyboard and the window becomes so low that text and buttons leave no room for the list
+- **THEN** "Back" and "Invite again" are visible as a whole
+
 #### Scenario: Failed sending
-- **WHEN** the dialog shows two members with last names of 100 characters at 320 px, sending fails and the message takes the last room of the list
+- **WHEN** the dialog shows two members with last names of 100 characters at 320 px, sending fails and the message takes the last room of the list or the list had no room before
 - **THEN** the message, "Back" and "Invite again" are visible as a whole without the organizer scrolling, because the dialog scrolls to its end
 
 #### Scenario: Three members with enlarged text

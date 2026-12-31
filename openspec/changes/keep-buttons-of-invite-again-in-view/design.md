@@ -41,11 +41,13 @@ Alternatives considered:
 - Full height whenever the rows do not all fit means that a short list never scrolls, and the fault of the issue stays.
 - A media query for the height of the window cannot tell how much room text and buttons take, because that depends on how their lines wrap.
 
-### Focus and message stay in view when the list changes its height
+### Focus and message stay in view when the room changes
 
-When the list changes between scrolling and full height, the place that the organizer looks at can move out of view. A focused checkbox in the list then scrolls back into view if it left it, with room for its focus mark.
+With one or two members, each measurement of the room also keeps the place in view that the organizer works at. That covers a list that changes between scrolling and full height and a list that keeps its full height while a message appears. A focused checkbox in the list scrolls back into view if it left it, with room for its focus mark.
 
-The message of a failed sending can take the last room of the list. The list then grows to its full height and would push the message and the buttons out of view. While such a message is shown and the focus is outside the list, the dialog scrolls to its end, where message and buttons stand. Without a message the dialog does not scroll, so that turning the phone does not move the question away from its reader.
+The message of a failed sending can take the last room of the list, or appear where the list already has none. Either way it would push the buttons out of view. While such a message is shown and the focus is outside the list, the dialog scrolls to its end, where message and buttons stand.
+
+Without a message the dialog scrolls to its end only when a button has the focus of the keyboard (`:focus-visible`), because Enter would otherwise press a button that nobody sees. The dialog focuses "Back" when it opens. After a click or a tap that is no focus of the keyboard, so turning the phone does not move the question away from its reader.
 
 ### The test proves that the dialog itself does not scroll
 
