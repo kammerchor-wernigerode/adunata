@@ -2651,6 +2651,30 @@ describe('result of "Send invitations"', () => {
     expect(screen.queryByRole('button', { name: /^Send invitations/ })).toBeNull()
   })
 
+  it('moves the focus from the button to the main heading when the page loads again without recipients', async () => {
+    withOpenGathering()
+    const state = shortlistServer(named('Mia', 'Ben'))
+    const { queryClient } = renderApp('/projects/7')
+    const button = await screen.findByRole('button', { name: 'Send invitations (2)' })
+    button.focus()
+    state.members = []
+    await act(() => queryClient.invalidateQueries())
+    await waitFor(() => expect(button.isConnected).toBe(false))
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Weihnachtsoratorium' }))
+  })
+
+  it('keeps the focus on the button when the page loads again without an open gathering', async () => {
+    withOpenGathering()
+    shortlistServer(named('Mia', 'Ben'))
+    const { queryClient } = renderApp('/projects/7')
+    const button = await screen.findByRole('button', { name: 'Send invitations (2)' })
+    button.focus()
+    withGatherings({ upcoming: [], pastAndCancelled: [entry(20, { cancelled: true })] })
+    await act(() => queryClient.invalidateQueries())
+    await waitFor(() => expect(button.isConnected).toBe(false))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Send invitations (2)' }))
+  })
+
   it('invites nobody twice on a second press after a lost answer', async () => {
     const { state, dialog } = await afterLostAnswer()
     state.answer = (count) => HttpResponse.json({ count }, { status: 201 })

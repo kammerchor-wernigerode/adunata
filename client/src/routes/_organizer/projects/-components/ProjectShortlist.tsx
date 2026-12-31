@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { inviteFromShortlist, useListProjectGatherings, useListSections, useListShortlist } from '@/api/generated/api'
 import type { Project, ShortlistedMember } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
@@ -16,6 +16,10 @@ import { ShortlistNames } from './ShortlistNames'
 import { takesResponses } from './takesResponses'
 
 const answersWithoutReload = new Set([201, 401, 404])
+
+function focusButtonOrPage(buttonId: string) {
+  ;(document.getElementById(buttonId) ?? document.querySelector<HTMLElement>('main h1'))?.focus()
+}
 
 type ProjectShortlistProps = {
   project: Project
@@ -37,6 +41,16 @@ export function ProjectShortlist({ project, warnedAbove, onSent, onFailed }: Pro
   const gatherings = failedToLoad(projectGatherings) ? undefined : loadedData(projectGatherings)
   const recipients = members?.filter((member) => member.active && !member.takenOffEverywhere) ?? []
   const dialog = useDialogSubmission()
+  const { triggerId } = dialog
+  const handOnFocus = useCallback(
+    (button: HTMLButtonElement) => () => {
+      if (button !== document.activeElement) return
+      queueMicrotask(() => {
+        if (document.activeElement === document.body) focusButtonOrPage(triggerId)
+      })
+    },
+    [triggerId],
+  )
   const [mail, setMail] = useState<{ recipients: ShortlistedMember[]; texts: MailTexts }>()
 
   function ask(gatheringCount: number) {
@@ -63,17 +77,14 @@ export function ProjectShortlist({ project, warnedAbove, onSent, onFailed }: Pro
     }
   }
 
-  function focusButtonOrPage() {
-    ;(document.getElementById(dialog.triggerId) ?? document.querySelector<HTMLElement>('main h1'))?.focus()
-  }
-
   function sendButton() {
     if (!gatherings || recipients.length === 0) return null
     const label = translate('shortlist-invite', { count: recipients.length })
     if (takesResponses(gatherings)) {
       return (
         <ActionButton
-          id={dialog.triggerId}
+          ref={handOnFocus}
+          id={triggerId}
           action={dialog.triggerAction}
           runningText="running-send"
           variant="outline"
@@ -87,7 +98,8 @@ export function ProjectShortlist({ project, warnedAbove, onSent, onFailed }: Pro
     return (
       <div className="flex min-w-0 flex-col gap-2">
         <Button
-          id={dialog.triggerId}
+          ref={handOnFocus}
+          id={triggerId}
           variant="outline"
           aria-disabled="true"
           aria-describedby="shortlist-invite-reason"
@@ -140,7 +152,7 @@ export function ProjectShortlist({ project, warnedAbove, onSent, onFailed }: Pro
         </Section>
       )}
       {mail && (
-        <MailDialog dialog={dialog} recipients={mail.recipients} texts={mail.texts} send={() => invite(mail.recipients)} onSent={onSent} onClosedUnsent={focusButtonOrPage} />
+        <MailDialog dialog={dialog} recipients={mail.recipients} texts={mail.texts} send={() => invite(mail.recipients)} onSent={onSent} onClosedUnsent={() => focusButtonOrPage(triggerId)} />
       )}
     </section>
   )
