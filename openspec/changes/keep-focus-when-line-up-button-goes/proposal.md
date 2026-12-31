@@ -6,9 +6,9 @@ After a failed "Notify line-up" or "Remind line-up" the page of a project reads 
 
 ## What Changes
 
-- When "Notify line-up" or "Remind line-up" leaves the page while it holds the focus, the focus moves to the main heading of the page.
+- When "Notify line-up" or "Remind line-up" leaves the page while it holds the focus, the focus moves to the main heading of the page. The page does not scroll.
 - The same holds when the read returns while the dialog is still closing.
-- A focus on any other element stays where it is.
+- A focus on any other element stays where it is, also on the sign-in page that opens when the session ended during the send.
 
 ## Capabilities
 
@@ -18,7 +18,7 @@ None.
 
 ### Modified Capabilities
 
-- `projects`: where the focus goes when a button that mails the line-up leaves the page after its dialog closed.
+- `projects`: where the focus goes when a button that mails the line-up leaves the page after its dialog closed, and that it stays on the sign-in page after a session that ended during the send.
 
 ## Impact
 

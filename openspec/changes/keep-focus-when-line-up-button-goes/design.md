@@ -25,11 +25,15 @@ See proposal.md for the motivation. The facts that shape the approach:
 
 A callback ref on the button returns a cleanup. React runs it before it removes the element, so the cleanup can still compare `document.activeElement` with the button and focus `main h1` when they match. The callback has to be stable across renders, because React also runs the cleanup when the ref changes, and the focus would then leave a button that stays. An effect that looks for the focus on the body was rejected, because it would also pull the focus to the heading when the organizer had clicked an empty part of the page. Tracking `focus` and `blur` events was rejected as more state for the same answer.
 
+The cleanup focuses the heading with `preventScroll`. The button keeps the focus while the organizer scrolls, so a background read would otherwise make the page jump although the organizer did nothing.
+
 The rule follows the removal and not its cause. So it also covers a later read that finds nobody, such as the one after the browser regains the focus.
 
 ### The closing dialog looks for the button in the page
 
 `onCloseAutoFocus` decides by whether the button with `triggerId` is in the document at that moment, not by `nobodyLeft` of the render that created the handler. This covers the read that returns while the dialog closes. `MailQuestion` already looks up its button the same way.
+
+The handler also runs when the whole page leaves with the dialog open, as after a send answered with status 401. The button is then missing too, while the sign-in page already holds the focus on its field. So the handler moves the focus only when nothing holds it, which is when `document.activeElement` is the body, as `MailQuestion` does.
 
 ### Records and architecture documentation
 
