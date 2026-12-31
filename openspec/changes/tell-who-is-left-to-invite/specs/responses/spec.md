@@ -122,7 +122,7 @@ After a successful send of invitations the page of the gathering SHALL treat the
 - **THEN** the page of the gathering shows the section "Invitations" while it loads and says neither "Nobody invited yet" nor "Every active member is invited." nor offers to invite
 
 ### Requirement: Reminder after a resend that renews a link
-After an organizer has sent an invitation again to a pending member whose link was revoked, the page of the gathering SHALL count the member for the reminder if the reminder reaches the member, also when the overview fails to load again.
+After an organizer has sent an invitation again to a pending member whose link was revoked, from the page of the gathering or from the page of the invitation, the page of the gathering SHALL count the member for the reminder if the reminder reaches the member, also when the overview fails to load again.
 
 #### Scenario: Overview fails after the resend
 - **WHEN** an open gathering in no project has one pending member with a revoked link, an organizer sends the invitation again and the overview fails to load again
@@ -131,3 +131,22 @@ After an organizer has sent an invitation again to a pending member whose link w
 #### Scenario: Inactive member in a project
 - **WHEN** that member is inactive and the gathering lies in a project
 - **THEN** the summary offers no reminder
+
+#### Scenario: Resend from the page of the invitation
+- **WHEN** an open gathering in no project has one pending member with a revoked link, an organizer sends the invitation again from the page of the invitation, the overview fails to load again and the organizer opens the page of the gathering
+- **THEN** the summary shows "Remind one member"
+
+### Requirement: Counts after a change on another page
+After a change on another page that decides who is reminded or left to invite, the page of the gathering SHALL count with that change until the overview has loaded again. This holds for a revoked link, a saved gathering and a member who is active from now on.
+
+#### Scenario: Link revoked
+- **WHEN** an open gathering has one pending member with an active link, an organizer revokes the link, the overview fails to load again and the organizer opens the page of the gathering
+- **THEN** the summary offers no reminder
+
+#### Scenario: Deadline extended
+- **WHEN** the deadline of a gathering in no project has passed, one notified member with an active link is pending, an organizer moves the deadline into the future and the overview fails to load again
+- **THEN** the summary shows "Remind one member"
+
+#### Scenario: Member added
+- **WHEN** every active member is invited to an open gathering in no project, an organizer who has opened its page adds an active member, returns to the page and the overview fails to load again
+- **THEN** the page shows "Invite more members" and not "Every active member is invited."

@@ -55,6 +55,13 @@
 - [x] 10.1 In `invite/index.tsx`, let each member of an earlier send whose invitation has no id yet take a new row before the members of the send do. Verify the scenario "Second send to a namesake" with the invitations held back.
 - [x] 10.2 Drop a cached overview without rows when the server answers that the send invited nobody. Verify the scenario "Send that invites nobody" with a held overview.
 
+## 11. Keep the held overview and gathering right on every path
+
+- [ ] 11.1 In `invitations/$invitationId/index.tsx`, change the row in the cache after a resend and after a revoked link, with the rule for the reminder that `MailNotice.tsx` uses. Verify the scenarios "Resend from the page of the invitation" and "Link revoked" with an overview that fails to load again.
+- [ ] 11.2 In `GatheringForm.tsx`, set `remindable` in the cached rows after a save. Verify the scenario "Deadline extended".
+- [ ] 11.3 In `MemberForm.tsx`, raise `leftToInvite` in the cached overviews when a saved member is active and was not before. Verify the scenario "Member added", also with a member who was inactive and has a row.
+- [ ] 11.4 Let the loader of `invite/index.tsx` ask for the gathering again after the lists. Verify with a list that takes longer than 10 seconds that the title does not show without the choice.
+
 ## Workflow follow-up
 
 - Archive `drop-product-name-from-texts` before this change, as design.md says.
