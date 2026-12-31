@@ -22,6 +22,7 @@
       <sourceFolder url="file://$MODULE_DIR$/server/participation/application/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/server/participation/domain/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/server/use-case/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/server/support/testing/src" isTestSource="true" />
       <excludeFolder url="file://$MODULE_DIR$/.claude/worktrees" />
       <excludeFolder url="file://$MODULE_DIR$/.direnv" />
       <excludeFolder url="file://$MODULE_DIR$/.worktrees" />

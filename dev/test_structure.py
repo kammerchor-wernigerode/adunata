@@ -112,6 +112,25 @@ class Structure(unittest.TestCase):
         problem = self.problem("roster-application depends on the library sqlx")
         self.assertIn("implement it with sqlx in roster-adapters", problem)
 
+    def test_an_application_crate_with_the_test_support_fails(self):
+        self.append("server/roster/application/Cargo.toml", '\n[target."cfg(unix)".dev-dependencies]\nsupport-testing.workspace = true\n')
+        problem = self.problem("roster-application depends on support-testing")
+        self.assertIn("into the adapter crate of a context", problem)
+
+    def test_production_code_with_the_test_support_fails(self):
+        self.replace("server/roster/adapters/Cargo.toml", "roster-domain.workspace = true", "roster-domain.workspace = true\nsupport-testing.workspace = true")
+        problem = self.problem("roster-adapters depends on support-testing outside its tests")
+        self.assertIn("under dev-dependencies", problem)
+
+    def test_a_shared_crate_that_depends_on_a_context_fails(self):
+        self.replace("server/support/testing/Cargo.toml", "tokio.workspace = true", "tokio.workspace = true\nplanning-application.workspace = true")
+        problem = self.problem("support-testing depends on planning-application")
+        self.assertIn("into an adapter crate or into the binary", problem)
+
+    def test_the_tests_of_an_adapter_crate_may_use_the_test_support(self):
+        self.append("server/roster/adapters/Cargo.toml", '\n[target."cfg(unix)".dev-dependencies]\nsupport-testing.workspace = true\n')
+        self.assertEqual(structure.problems_of(self.root), [])
+
     def test_a_domain_that_depends_on_the_types_of_use_cases_fails(self):
         self.append("server/roster/domain/Cargo.toml", "\n[dev-dependencies]\nuse-case.workspace = true\n")
         problem = self.problem("roster-domain depends on use-case")

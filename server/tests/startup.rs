@@ -559,20 +559,7 @@ mod integration {
     use super::*;
 
     fn server_url() -> url::Url {
-        let from_files = || {
-            [".env.local", ".env"].iter().find_map(|name| {
-                std::fs::read_to_string(name)
-                    .ok()?
-                    .lines()
-                    .find_map(|line| line.strip_prefix("ADNT_DATABASE_URL="))
-                    .filter(|url| !url.is_empty())
-                    .map(str::to_owned)
-            })
-        };
-        std::env::var("ADNT_DATABASE_URL")
-            .ok()
-            .filter(|url| !url.is_empty())
-            .or_else(from_files)
+        support_testing::setting("ADNT_DATABASE_URL")
             .expect("ADNT_DATABASE_URL must name the test database server")
             .parse()
             .expect("ADNT_DATABASE_URL must be a PostgreSQL URL")

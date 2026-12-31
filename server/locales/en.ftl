@@ -413,8 +413,8 @@ project-invite-check-gatherings = { $count ->
        *[other] The mail names these { $count } gatherings.
     }
 project-invite-check-asked = { $count ->
-        [one] One of them is asked already and receives a new link. Their old link stops working then.
-       *[other] { $count } of them are asked already and receive a new link. Their old link stops working then.
+        [one] One of them is asked already and receives a new link. An old link stops working then.
+       *[other] { $count } of them are asked already and receive a new link. An old link stops working then.
     }
 invitation-link-active = link works
 invitation-link-revoked = link revoked

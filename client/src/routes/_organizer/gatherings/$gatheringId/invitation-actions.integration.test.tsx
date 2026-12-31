@@ -6,7 +6,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { getGetGatheringCountsQueryKey, getListProjectGatheringsQueryKey, getOverviewQueryKey } from '@/api/generated/api'
+import { getGetGatheringCountsQueryKey, getGetGatheringQueryKey, getListProjectGatheringsQueryKey, getOverviewQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringMockHandler,
@@ -20,8 +20,9 @@ import {
 import type { Gathering, GatheringLineUpMember, Invitation, Member, OverviewRow } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
+import { resultRendered } from '@/lib/resultRendered'
 import { gone } from '@/testing/answers'
-import { closeQuestion, confirmQuestion, expectFailureInQuestion, loadingRegion, openQuestion, pressWithFocusOnBody, recordAlerts, renderApp, violations } from '@/testing/app'
+import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressWithFocusOnBody, recordAlerts, renderApp, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { notFoundAheadOfGathering, recordRequests, setupApiServer } from '@/testing/server'
@@ -84,6 +85,32 @@ function organizerPage(invitations: Invitation[] = [adaInvited], history?: Route
     getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [], cancellationMails: 0 }),
   )
   return renderApp(history ?? '/gatherings/5')
+}
+
+const emptyTotals = { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }
+const overviewWith = (cancellationMails: number) => ({ rows: [], totals: emptyTotals, sections: [], cancellationMails })
+const asking = (description: string) => screen.getByRole('alertdialog', { name: 'Cancel Rehearsal weekend?', description })
+const unknown = 'Everyone who has a mail about it is informed by mail.'
+
+async function loadedPage() {
+  const page = organizerPage()
+  await screen.findByRole('link', { name: 'Invite more members' })
+  await waitFor(() => expect(page.queryClient.isFetching()).toBe(0))
+  return page
+}
+
+async function askWithHeldOverview() {
+  const page = await loadedPage()
+  const overview = heldRequest('*/api/gatherings/5/overview')
+  server.use(overview.handler)
+  const question = await openQuestion('Cancel gathering')
+  expect(asking(unknown)).toBeTruthy()
+  await overview.asked()
+  const answerAndSettle = async (response: Response) => {
+    overview.answer(response)
+    await act(() => page.queryClient.refetchQueries({ queryKey: getGetGatheringQueryKey(5) }))
+  }
+  return { ...page, overview, question, answerAndSettle }
 }
 
 describe('invitation actions', () => {
@@ -196,54 +223,62 @@ describe('invitation actions', () => {
     expect(await violations(container)).toEqual([])
   })
 
-  it('names only members with a mail while the overview has not loaded and keeps that question', async () => {
-    const answers: ((response: Response) => void)[] = []
-    organizerPage()
-    server.use(http.get('*/api/gatherings/5/overview', () => new Promise<Response>((resolve) => answers.push(resolve))))
-    await openQuestion('Cancel gathering')
-    expect(deutsch('line-up-cancel-consequence')).toBe('Alle, die eine Mail dazu haben, werden per Mail informiert.')
-    const soft = { name: 'Cancel Rehearsal weekend?', description: 'Everyone who has a mail about it is informed by mail.' }
-    expect(screen.getByRole('alertdialog', soft)).toBeTruthy()
-    answers[0]!(HttpResponse.json({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [] }))
-    await waitFor(() => expect(loadingRegion().textContent).toBe('Everything is loaded.'))
-    expect(screen.getByRole('alertdialog', soft)).toBeTruthy()
-  })
+  describe('number of mails in the question before a cancellation', () => {
+    it.each([
+      [12, '12 members get the cancellation mail.'],
+      [1, 'One member gets the cancellation mail.'],
+      [0, ''],
+    ])('announces the mail although the page holds an old 0, then names %i members as "%s"', async (cancellationMails, description) => {
+      const { overview } = await askWithHeldOverview()
+      expect(deutsch('line-up-cancel-consequence')).toBe('Alle, die eine Mail dazu haben, werden per Mail informiert.')
+      overview.answer(HttpResponse.json(overviewWith(cancellationMails)))
+      await waitFor(() => expect(asking(description)).toBeTruthy())
+    })
 
-  it.each([
-    [12, '12 members get the cancellation mail.'],
-    [1, 'One member gets the cancellation mail.'],
-    [0, ''],
-  ])('says before a cancellation that reaches %i members "%s"', async (cancellationMails, description) => {
-    organizerPage()
-    server.use(getOverviewMockHandler({ rows: [claraRow], totals: { accepted: 0, tentative: 0, declined: 0, pending: 1, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [], cancellationMails }))
-    await screen.findByRole('link', { name: 'Clara Schumann' })
-    await openQuestion('Cancel gathering')
-    expect(screen.getByRole('alertdialog', { name: 'Cancel Rehearsal weekend?', description })).toBeTruthy()
-  })
+    it('follows the number of its own request when the page has not loaded its overview', async () => {
+      const answers: ((response: Response) => void)[] = []
+      const { queryClient } = organizerPage()
+      server.use(http.get('*/api/gatherings/5/overview', () => new Promise<Response>((resolve) => answers.push(resolve))))
+      await waitFor(() => expect(answers).toHaveLength(1))
+      await openQuestion('Cancel gathering')
+      await waitFor(() => expect(answers).toHaveLength(2))
+      const [answerPage, answerQuestion] = answers
+      answerPage!(HttpResponse.json(overviewWith(11)))
+      await waitFor(() => expect(queryClient.getQueryData(getOverviewQueryKey(5))).toMatchObject({ data: { cancellationMails: 11 } }))
+      await act(resultRendered)
+      expect(asking(unknown)).toBeTruthy()
+      answerQuestion!(HttpResponse.json(overviewWith(12)))
+      await waitFor(() => expect(asking('12 members get the cancellation mail.')).toBeTruthy())
+    })
 
-  it('names only members with a mail when the overview fails to load', async () => {
-    organizerPage()
-    server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.error()))
-    await openQuestion('Cancel gathering')
-    expect(screen.getByRole('alertdialog', { name: 'Cancel Rehearsal weekend?', description: 'Everyone who has a mail about it is informed by mail.' })).toBeTruthy()
-  })
+    it.each([
+      ['gets no answer', () => HttpResponse.error()],
+      ['is refused', () => new HttpResponse(null, { status: 500 })],
+      ['gets an empty answer', () => new HttpResponse(null, { status: 200 })],
+    ])('keeps the general sentence when the request of the question %s', async (_, failed) => {
+      const { answerAndSettle } = await askWithHeldOverview()
+      await answerAndSettle(failed())
+      expect(asking(unknown)).toBeTruthy()
+    })
 
-  it('names only members with a mail while the overview loads again and once that has failed', async () => {
-    const { queryClient } = organizerPage()
-    await screen.findByRole('link', { name: 'Invite more members' })
-    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
-    const reload = heldRequest('*/api/gatherings/5/overview')
-    server.use(reload.handler)
-    const soft = { name: 'Cancel Rehearsal weekend?', description: 'Everyone who has a mail about it is informed by mail.' }
-    act(() => void queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(5) }))
-    await reload.asked()
-    await openQuestion('Cancel gathering')
-    expect(screen.getByRole('alertdialog', soft)).toBeTruthy()
-    await closeQuestion()
-    reload.answer(HttpResponse.error())
-    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
-    await openQuestion('Cancel gathering')
-    expect(screen.getByRole('alertdialog', soft)).toBeTruthy()
+    it('keeps its number when the page loads its overview again', async () => {
+      const { overview, queryClient } = await askWithHeldOverview()
+      overview.answer(HttpResponse.json(overviewWith(12)))
+      await waitFor(() => expect(asking('12 members get the cancellation mail.')).toBeTruthy())
+      server.use(getOverviewMockHandler(overviewWith(11)))
+      await act(() => queryClient.refetchQueries({ queryKey: getOverviewQueryKey(5) }))
+      expect(asking('12 members get the cancellation mail.')).toBeTruthy()
+    })
+
+    it('keeps the general sentence when the number arrives after the confirmation', async () => {
+      const { answerAndSettle, question } = await askWithHeldOverview()
+      const cancellation = heldRequest('*/api/gatherings/5/cancellation', 'post')
+      server.use(cancellation.handler)
+      await userEvent.click(within(question).getByRole('button', { name: 'Cancel gathering' }))
+      await cancellation.asked()
+      await answerAndSettle(HttpResponse.json(overviewWith(0)))
+      expect(asking(unknown)).toBeTruthy()
+    })
   })
 
   it('keeps the question open when cancelling fails', async () => {
