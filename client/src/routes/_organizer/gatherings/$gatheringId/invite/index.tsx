@@ -40,7 +40,6 @@ import { type Choice, ChoiceStep } from '@/participation/invite/ChoiceStep'
 import { useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
 import { changeCached } from '@/lib/changeCached'
 import { hasTimes } from '@/lib/dayOrTime'
-import { loadPage } from '@/lib/loadPage'
 import { activeMembers, gatheringOptions, shortSpan } from '@/participation/invite/choice'
 import { preselectionId } from '@/participation/invite/Preselection'
 import { useChoice } from '@/participation/invite/useChoice'
@@ -52,15 +51,16 @@ type InviteSearch = { step?: 'check' }
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invite/')({
   staticData: { steps: [destinationSteps.gatherings, gatheringStep, { to: '/gatherings/$gatheringId/invite', text: 'invite-title' }] },
   validateSearch: (search: Record<string, unknown>): InviteSearch => (search.step === 'check' ? { step: 'check' } : {}),
-  loader: (load) => {
+  loader: async (load) => {
     const { queryClient } = load.context
-    const lists = [
-      queryClient.query(getListMembersQueryOptions()),
-      queryClient.query(getListSectionsQueryOptions()),
-      queryClient.query(getListInvitationsQueryOptions(Number(load.params.gatheringId))),
-      queryClient.query(getListGatheringsQueryOptions()),
-    ]
-    return loadPage({ critical: loadOpenGathering(load), secondary: lists, waitsFor: (gathering) => (gathering ? lists : []) })
+    const onlyMissing = { query: { staleTime: 'static' as const } }
+    const lists = Promise.allSettled([
+      queryClient.query(getListMembersQueryOptions(onlyMissing)),
+      queryClient.query(getListSectionsQueryOptions(onlyMissing)),
+      queryClient.query(getListInvitationsQueryOptions(Number(load.params.gatheringId), onlyMissing)),
+      queryClient.query(getListGatheringsQueryOptions(onlyMissing)),
+    ])
+    if (await loadOpenGathering(load)) await lists
   },
   remountDeps: ({ params }) => params,
   component: InvitePage,
