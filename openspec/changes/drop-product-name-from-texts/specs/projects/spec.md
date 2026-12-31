@@ -231,7 +231,7 @@ A failed removal SHALL show the text that "Text of a failed action" of `user-int
 - **THEN** the question stays open, shows "This did not work. If it happens again, tell the operator the error {id}." inside the dialog and Clara stays in the line-up
 
 ### Requirement: Parts of the mail "Notify line-up"
-Both parts of the mail "Notify line-up" SHALL follow the order of the mail of a project. In place of the sentence about joining the HTML part SHALL hold the sentence of "Sentence before the button of the reminder of a project" and the plain text part the one of "Sentence before the link of the reminder of a project".
+Both parts of the mail "Notify line-up" SHALL follow the order of the mail of a project. While one or more gatherings that the mail names have not begun, in place of the sentence about joining the HTML part SHALL hold the sentence of "Sentence before the button of the reminder of a project" and the plain text part the one of "Sentence before the link of the reminder of a project".
 
 #### Scenario: English plain text with two gatherings
 - **WHEN** Adunata sends the mail "Notify line-up" of Weihnachtsoratorium 2027 to the English-speaking member Mehmet on an instance without the name of the ensemble and without a contact mail address, naming "Probenwochenende Frühjahr" in Kloster Drübeck from Friday, March 12 to Sunday, March 14, 2027 with the last day to answer February 25, 2027 and "Generalprobe" in St. Sylvestri on Friday, December 17, 2027 with the last day to answer December 1, 2027
@@ -306,6 +306,32 @@ The sentence before the link in the plain text part SHALL be `reminder-mail-repl
 #### Scenario: Plain text with a contact mail address
 - **WHEN** Adunata sends the reminder on an instance with a contact mail address
 - **THEN** the line before the link reads "Answer through the link.", in German "Antworte über den Link."
+
+### Requirement: Reading the line-up again after a failed mail to the line-up
+After a failed "Notify line-up" or "Remind line-up" the page of the project SHALL read the line-up again behind the open dialog, also when no answer arrives, apart from a status 404. The dialog SHALL stay open and show the text of the failure without waiting for this read. The buttons of the section "Line-up" and the count and names in the dialog SHALL then follow the new read.
+
+#### Scenario: Further members join before the answer is lost
+- **WHEN** the page offers "Notify line-up (3)", the server notifies the 3 members, its answer never arrives and another organizer has added 2 members who are not notified yet meanwhile
+- **THEN** the dialog stays open with "The server did not answer. Try again in a moment." and names only these 2 members, and behind it the button reads "Notify line-up (2)"
+
+#### Scenario: Answer to the reminder is lost
+- **WHEN** an organizer sends the reminder to Ben and Clara, Clara answered her last open gathering meanwhile and the answer of the server never arrives
+- **THEN** the dialog stays open with "The server did not answer. Try again in a moment." and names only Ben, and behind it the button reads "Remind line-up (1)"
+
+#### Scenario: Read gets no answer
+- **WHEN** the send fails with status 500 and the read of the line-up after it gets no answer
+- **THEN** the dialog shows the text of the failure and "Back" closes it
+
+#### Scenario: Project is gone
+- **WHEN** the server answers the send with status 404
+- **THEN** the dialog stays open with "This project no longer exists." and the page does not read the line-up again
+
+### Requirement: Failed mail to the line-up that leaves no recipient
+When the read after a failed send finds no recipient, the dialog SHALL stay open with its title, the text of the failure and "Back" alone, without the question, the names and the button that sends. "Back" SHALL have the focus. Behind the dialog the button that opened it SHALL be missing. When the dialog then closes, the focus SHALL be on the main heading of the page.
+
+#### Scenario: Answer to the notification is lost
+- **WHEN** an organizer confirms "Notify line-up (11)", the server notifies the 11 members, who all have an open gathering, and its answer never arrives
+- **THEN** the dialog "Notify the line-up?" shows "The server did not answer. Try again in a moment." and offers only "Back", and once the organizer pressed "Back" the section offers "Remind line-up (11)" and no "Notify line-up" and the main heading has the focus
 
 ## REMOVED Requirements
 

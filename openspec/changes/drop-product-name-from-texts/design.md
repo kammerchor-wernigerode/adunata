@@ -55,5 +55,6 @@ No section of arc42 changes. "Localization" and "User interface" in `docs/arc42/
 ## Risks / Trade-offs
 
 - [The delta builds on `keep-project-shortlist`, which is merged and not archived. It changes "Question about the responses" and adds "Failed load of the section "Shortlisted"" and "Failed save of the shortlist".] → Archive `keep-project-shortlist` first. In the other order the archive refuses this change or brings back the old wording.
+- [The delta also builds on `correct-edge-cases-of-line-up-mails`, which is merged and not archived. It changes "Parts of the mail "Notify line-up"" and adds "Reading the line-up again after a failed mail to the line-up" and "Failed mail to the line-up that leaves no recipient".] → Archive `correct-edge-cases-of-line-up-mails` first too, for the same reason.
 - [Many tests hold the old texts, and one that asserts the absence of an old text would pass without checking anything.] → Search for the old wording in positive and negative assertions alike.
 - [`docs/operating/` and `nix/` belong to the paths that a person merges.] → The pull request waits for a person. A wrong text for operators would be worse.
