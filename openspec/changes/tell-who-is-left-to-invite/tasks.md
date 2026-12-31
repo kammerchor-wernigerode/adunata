@@ -36,4 +36,4 @@
 
 ## 7. Count a member who joins during the choice
 
-- [ ] 7.1 In `invite/index.tsx`, subtract from `leftToInvite` only the members of the send who have no new row in the cached overview. Verify the scenarios "Member added during the choice" and "Namesake invited before", and that the tests of 5.1 and 6.1 pass.
+- [x] 7.1 In `invite/index.tsx`, subtract from `leftToInvite` only the members of the send who have no new row in the cached overview. Verify the scenarios "Member added during the choice" and "Namesake invited before", and that the tests of 5.1 and 6.1 pass.

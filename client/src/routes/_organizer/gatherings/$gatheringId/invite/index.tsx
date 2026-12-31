@@ -22,6 +22,7 @@ import {
   useListProjects,
   useListSections,
 } from '@/api/generated/api'
+import type { OverviewRow } from '@/api/generated/model'
 import { NotFound } from '@/app/NotFound'
 import { destinationSteps, gatheringStep } from '@/app/steps'
 import { FieldFailed } from '@/components/FieldFailed'
@@ -172,11 +173,16 @@ function InvitePage() {
 
   async function lowerLeftToInvite() {
     const queryKey = getOverviewQueryKey(id)
-    const leftAfterSend = notInvited.length - chosen.length
     await queryClient.cancelQueries({ queryKey })
     changeCached<overviewResponse>(queryClient, queryKey, (cached) =>
-      cached.status === 200 ? { ...cached, data: { ...cached.data, leftToInvite: Math.min(cached.data.leftToInvite, leftAfterSend) } } : cached,
+      cached.status === 200 ? { ...cached, data: { ...cached.data, leftToInvite: Math.max(0, cached.data.leftToInvite - withoutNewRow(cached.data.rows).length) } } : cached,
     )
+  }
+
+  function withoutNewRow(rows: OverviewRow[]) {
+    const known = new Set(invitationList?.map((invitation) => invitation.id))
+    const newRows = rows.filter((row) => !known.has(row.invitationId))
+    return chosen.filter((member) => !newRows.some((row) => row.firstName === member.firstName && row.lastName === member.lastName))
   }
 
   function addInvitedToList() {
