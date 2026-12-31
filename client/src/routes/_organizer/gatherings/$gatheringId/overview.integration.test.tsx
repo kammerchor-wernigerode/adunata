@@ -1113,11 +1113,9 @@ describe('staffing of the overview', () => {
       ['Tenor', 'nobody invited'],
       ['No section', '0 of 1 accepted, 1 pending'],
     ])
-    expect(within(block).getByText('One box for each invited member, in groups of five.')).toBeTruthy()
     expect(within(block).getByText('Accepted').closest('[aria-hidden="true"]')).toBeTruthy()
     expect(await violations(container)).toEqual([])
     expect(deutsch('staffing-title')).toBe('Besetzung')
-    expect(deutsch('staffing-explanation')).toBe('Ein Kästchen für jedes eingeladene Mitglied, in Fünfergruppen.')
     expect(['accepted', 'tentative', 'declined', 'pending'].map((status) => deutsch(`staffing-key-${status}`))).toEqual(['Zugesagt', 'Vorläufig', 'Abgesagt', 'Offen'])
     expect(deutsch('staffing-nobody')).toBe('niemand eingeladen')
   })
@@ -1276,7 +1274,9 @@ describe('staffing of the overview', () => {
     expect(within(staffing()).queryByRole('button', { name: /^Staffing/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /^More filters/ })).toBeNull()
     expect(staffing().querySelector('[data-slot=collapsible]')!.getAttribute('data-state')).toBe('open')
-    expect(within(staffing()).getByRole('heading', { name: 'Staffing' })).toBeTruthy()
+    const legend = within(staffing()).getByText('Accepted').closest('[aria-hidden="true"]')!
+    const heading = within(staffing()).getByRole('heading', { name: 'Staffing' })
+    expect([...staffing().querySelectorAll('h2, p, ul')].slice(0, 3)).toEqual([heading, legend, within(staffing()).getByRole('list')])
     expect(within(staffing()).getAllByRole('listitem')).toHaveLength(13)
   })
 })
@@ -1469,6 +1469,7 @@ describe('deadline on the page of the gathering', () => {
   it('names the last day to answer while the deadline lies ahead', async () => {
     organizerPage({ ...weekend, responseDeadlineDays: 8, lastDayToAnswer: '2027-03-04' })
     expect(await screen.findByText('Last day to answer: Mar 4, 2027')).toBeTruthy()
+    expect(deutsch('gathering-deadline-ahead', { day: '04.03.2027' })).toBe('Letzter Tag für Antworten: 04.03.2027')
   })
 
   it('says that responses closed once the deadline has passed', async () => {

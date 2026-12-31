@@ -1,6 +1,6 @@
 import { useQueryClient, type Query } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useId, useRef, useState, type BaseSyntheticEvent, type ComponentProps } from 'react'
+import { useId, useRef, useState, type BaseSyntheticEvent } from 'react'
 import { Controller, useForm, type FieldErrors, type FieldPath } from 'react-hook-form'
 import { addMember, changeMember, getListMembersQueryKey, getListSectionsQueryKey, getListSectionsQueryOptions, grantRole, revokeRole, useListSections } from '@/api/generated/api'
 import type { FieldError as ServerFieldError, Member } from '@/api/generated/model'
@@ -11,7 +11,7 @@ import { Section } from '@/components/Section'
 import { SelectField } from '@/components/SelectField'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { shownLongEnough } from '@/hooks/actionStore'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
@@ -159,7 +159,7 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
     }
   }
 
-  function checkbox(name: 'active' | 'organizer', description: Pick<ComponentProps<typeof Checkbox>, 'aria-invalid' | 'aria-describedby'>) {
+  function checkbox(name: 'active' | 'organizer') {
     return (
       <Controller
         control={form.control}
@@ -171,7 +171,7 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
             id={`${id}-${name}`}
             checked={value}
             onCheckedChange={(checked) => onChange(checked === true)}
-            {...description}
+            {...described(name)}
           />
         )}
       />
@@ -257,22 +257,14 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
               {member && (
                 <>
                   <Field orientation="horizontal" data-invalid={errors.active ? true : undefined}>
-                    {checkbox('active', {
-                      'aria-describedby': `${id}-active-hint${errors.active ? ` ${id}-active-error` : ''}`,
-                      'aria-invalid': errors.active ? true : undefined,
-                    })}
+                    {checkbox('active')}
                     <FieldLabel htmlFor={`${id}-active`}>{translate('member-active')}</FieldLabel>
                   </Field>
-                  <FieldDescription id={`${id}-active-hint`}>{translate('member-active-hint')}</FieldDescription>
                   {errorOf('active')}
                   <Field orientation="horizontal" data-invalid={errors.organizer ? true : undefined}>
-                    {checkbox('organizer', {
-                      'aria-describedby': `${id}-organizer-hint${errors.organizer ? ` ${id}-organizer-error` : ''}`,
-                      'aria-invalid': errors.organizer ? true : undefined,
-                    })}
+                    {checkbox('organizer')}
                     <FieldLabel htmlFor={`${id}-organizer`}>{translate('member-organizer')}</FieldLabel>
                   </Field>
-                  <FieldDescription id={`${id}-organizer-hint`}>{translate('member-organizer-hint')}</FieldDescription>
                   {errorOf('organizer')}
                 </>
               )}

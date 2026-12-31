@@ -66,8 +66,8 @@ const input = () => screen.getByRole<HTMLInputElement>('combobox', { name: 'Plac
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }))
 
 function mark(of: 'places' | 'days') {
-  const hint = { places: 'Members read “Probably” before the places.', days: 'Members read “Probably” before start and end.' }[of]
-  return screen.getByRole<HTMLButtonElement>('checkbox', { name: 'Not fixed yet', description: hint })
+  const [places, days] = screen.getAllByRole<HTMLButtonElement>('checkbox', { name: 'Not fixed yet' })
+  return { places: places!, days: days! }[of]
 }
 
 function ticks() {
@@ -111,10 +111,11 @@ const refused = () => HttpResponse.json({ errors: [{ field: 'title', code: 'inva
 const marksOf = (requests: GatheringInput[]) => requests.map(({ placesProbable, daysProbable }) => [placesProbable, daysProbable])
 
 describe('checkboxes for places and days that are not fixed yet', () => {
-  it('have no tick in a new gathering and their own description each', async () => {
+  it('have no tick and no description in a new gathering', async () => {
     const { container } = renderApp('/gatherings/new')
     await screen.findByLabelText('Title')
     expect(ticks()).toEqual({ places: 'false', days: 'false' })
+    expect([mark('places'), mark('days')].map((checkbox) => checkbox.hasAttribute('aria-describedby'))).toEqual([false, false])
     expect(await violations(container)).toEqual([])
   })
 
@@ -140,11 +141,11 @@ describe('checkboxes for places and days that are not fixed yet', () => {
     expect(screen.queryByText(/^Probably/)).toBeNull()
   })
 
-  it('have German names and hints', async () => {
+  it('have German names', async () => {
     server.use(getGetGatheringMockHandler(tour))
     renderApp('/gatherings/1/edit', 'de')
-    expect(await screen.findByRole('checkbox', { name: 'Stehen noch nicht fest', description: 'Mitglieder lesen „Voraussichtlich“ vor den Orten.' })).toBeTruthy()
-    expect(screen.getByRole('checkbox', { name: 'Steht noch nicht fest', description: 'Mitglieder lesen „Voraussichtlich“ vor Beginn und Ende.' })).toBeTruthy()
+    expect(await screen.findByRole('checkbox', { name: 'Stehen noch nicht fest' })).toBeTruthy()
+    expect(screen.getByRole('checkbox', { name: 'Steht noch nicht fest' })).toBeTruthy()
   })
 })
 
