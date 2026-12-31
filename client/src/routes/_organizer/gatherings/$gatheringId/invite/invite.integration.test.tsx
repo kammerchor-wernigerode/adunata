@@ -34,6 +34,7 @@ import { recordHeadings } from '@/testing/headings'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { notFoundAheadOfGathering, setupApiServer } from '@/testing/server'
 import { isLocked, labelOf, showSignsAtOnce, spinningControls } from '@/testing/signs'
+import { stopClock as stopClockOfPage } from '@/testing/stoppedClock'
 
 const server = setupApiServer(...notFoundAheadOfGathering)
 
@@ -701,6 +702,22 @@ describe('choice of members to invite', () => {
     expect(screen.getByRole('link', { name: 'Invite more members' })).toBeTruthy()
     expect(screen.queryByText('Every active member is invited.')).toBeNull()
     reload.answer(HttpResponse.json({ ...noResponses, rows: [hannahRow], leftToInvite: 1 }))
+  })
+
+  it('shows the choice together with its title once the lists have answered', async () => {
+    handlers({})
+    const lists = heldRequest('*/api/gatherings/5/invitations')
+    server.use(getOverviewMockHandler({ ...noResponses, leftToInvite: 3 }), lists.handler)
+    const { router } = renderApp('/gatherings/5')
+    const link = await screen.findByRole('link', { name: 'Invite members' })
+    stopClockOfPage()
+    await userEvent.click(link)
+    await lists.asked()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Invite members' })).toBeNull()
+    lists.answer(HttpResponse.json([]))
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    expect(rowBoxes()).toHaveLength(3)
+    expect(router.state.location.pathname).toBe('/gatherings/5/invite')
   })
 
   it('refetches the gathering and the gatherings of its projects after sending', async () => {

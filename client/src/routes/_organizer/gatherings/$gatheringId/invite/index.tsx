@@ -5,8 +5,12 @@ import {
   getGetGatheringCountsQueryKey,
   getGetGatheringQueryKey,
   getListGatheringsQueryKey,
+  getListGatheringsQueryOptions,
   getListInvitationsQueryKey,
+  getListInvitationsQueryOptions,
+  getListMembersQueryOptions,
   getListProjectsQueryKey,
+  getListSectionsQueryOptions,
   getOverviewQueryKey,
   invite,
   type listInvitationsResponse,
@@ -35,6 +39,7 @@ import { type Choice, ChoiceStep } from '@/participation/invite/ChoiceStep'
 import { useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
 import { changeCached } from '@/lib/changeCached'
 import { hasTimes } from '@/lib/dayOrTime'
+import { loadPage } from '@/lib/loadPage'
 import { activeMembers, gatheringOptions, shortSpan } from '@/participation/invite/choice'
 import { preselectionId } from '@/participation/invite/Preselection'
 import { useChoice } from '@/participation/invite/useChoice'
@@ -51,6 +56,15 @@ export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invite
     if (gathering && (gathering.cancelled || gathering.ended || gathering.projectIds.length > 0)) {
       throw redirect({ to: '/gatherings/$gatheringId', params: load.params })
     }
+    if (!gathering) return
+    const { queryClient } = load.context
+    const lists = [
+      queryClient.query(getListMembersQueryOptions()),
+      queryClient.query(getListSectionsQueryOptions()),
+      queryClient.query(getListInvitationsQueryOptions(gathering.id)),
+      queryClient.query(getListGatheringsQueryOptions()),
+    ]
+    await loadPage({ critical: Promise.resolve(gathering), secondary: lists })
   },
   remountDeps: ({ params }) => params,
   component: InvitePage,
