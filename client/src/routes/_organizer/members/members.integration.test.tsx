@@ -279,7 +279,7 @@ describe('member list', () => {
   it('names a failed load of the list instead of showing an empty list', async () => {
     server.use(getLegalLinksMockHandler({}), getCurrentSessionMockHandler(ada), getListOrganizersMockHandler([]), getListSectionsMockHandler([]), http.get('*/api/members', () => new HttpResponse(null, { status: 500 })))
     renderApp('/members')
-    const alert = (await screen.findByText('Adunata did not answer. Try again in a moment.')).closest('[data-slot="alert"]')!
+    const alert = (await screen.findByText('The server did not answer. Try again in a moment.')).closest('[data-slot="alert"]')!
     expect(alert.getAttribute('data-variant')).toBe('error')
     expect(screen.getByRole('heading', { level: 1, name: 'Members' })).toBeTruthy()
     expect(screen.getByRole('main').querySelector('ul')).toBeNull()
@@ -599,7 +599,7 @@ describe('member form', () => {
     expect(region.getAttribute('role')).toBe('alert')
     expect(region.textContent).toBe('')
     await userEvent.click(save)
-    const alert = await within(region as HTMLElement).findByText('Adunata did not answer. Try again in a moment.')
+    const alert = await within(region as HTMLElement).findByText('The server did not answer. Try again in a moment.')
     expect(alert.closest('[data-slot="alert"]')?.getAttribute('data-variant')).toBe('error')
   })
 
@@ -614,7 +614,7 @@ describe('member form', () => {
     sections.answer(new HttpResponse(null, { status: 500 }))
     const missing = await screen.findByRole('group', { name: 'Section' })
     expect(missing.closest('[role="alert"]')).toBeNull()
-    expect(screen.getByText('Section: Adunata did not answer. Try again in a moment.').innerHTML).toBe('Section: Adunata did not answer. Try again in a moment.')
+    expect(screen.getByText('Section: The server did not answer. Try again in a moment.').innerHTML).toBe('Section: The server did not answer. Try again in a moment.')
     expect(firstName.isConnected).toBe(true)
     expect(firstName.value).toBe('Augusta')
     expect(await violations(container)).toEqual([])
@@ -679,7 +679,7 @@ describe('member form', () => {
     await userEvent.type(screen.getByLabelText('Mail address'), 'augusta@example.org')
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
     await pressWithFocusOnBody(save)
-    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(await screen.findByText('The server did not answer. Try again in a moment.')).toBeTruthy()
     await waitFor(() => expect(isLocked(save)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
@@ -693,7 +693,7 @@ describe('member form', () => {
     await userEvent.type(firstName, 'Clementine')
     const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
     await pressWithFocusOnBody(save)
-    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(await screen.findByText('The server did not answer. Try again in a moment.')).toBeTruthy()
     await waitFor(() => expect(isLocked(save)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
@@ -706,7 +706,7 @@ describe('member form', () => {
     await userEvent.click(save)
     await pressSkipLink()
     await answer(new HttpResponse(null, { status: 500 }))
-    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(await screen.findByText('The server did not answer. Try again in a moment.')).toBeTruthy()
     await waitFor(() => expect(isLocked(save)).toBe(false))
     await act(resultRendered)
     expect(document.activeElement).toBe(screen.getByRole('main'))
@@ -733,7 +733,7 @@ describe('member form', () => {
     const save = await screen.findByRole<HTMLButtonElement>('button', { name: 'Save' })
     await pressSkipLink()
     fireEvent.click(save)
-    expect(await screen.findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(await screen.findByText('The server did not answer. Try again in a moment.')).toBeTruthy()
     await waitFor(() => expect(isLocked(save)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(save))
   })
@@ -783,8 +783,8 @@ describe('member form', () => {
 
   describe('export', () => {
     const texts = {
-      content: 'The data that Adunata stores about Clara Schumann, as a JSON file. Texts elsewhere that mention Clara Schumann are not in it.',
-      notice: 'The file holds personal data. Adunata does not delete it, so delete it once you no longer need it.',
+      content: 'The stored data about Clara Schumann, as a JSON file. Texts elsewhere that mention Clara Schumann are not in it.',
+      notice: 'The file holds personal data. It is not deleted automatically, so delete it once you no longer need it.',
     }
 
     it('describes the link to the file with both visible texts, before the deletion', async () => {
@@ -801,7 +801,7 @@ describe('member form', () => {
       expect(deutsch('member-export')).toBe('Daten exportieren')
       expect(deutsch('member-export-download')).toBe('JSON herunterladen')
       expect(deutsch('member-export-content', { name: 'Anna Bergmann' })).toBe(
-        'Die Daten, die Adunata über Anna Bergmann speichert, als JSON-Datei. Texte an anderer Stelle, die Anna Bergmann erwähnen, stehen nicht darin.',
+        'Die gespeicherten Daten über Anna Bergmann, als JSON-Datei. Texte an anderer Stelle, die Anna Bergmann erwähnen, stehen nicht darin.',
       )
     })
 
@@ -887,7 +887,7 @@ describe('member form', () => {
       await confirmQuestion('Delete member')
       await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
       expect(await screen.findByText('Clara Schumann was deleted.')).toBeTruthy()
-      expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
+      expect(screen.queryByText('The server did not answer. Try again in a moment.')).toBeNull()
     })
 
     it('keeps the question open when the member disappears from the list behind it', async () => {
@@ -1105,8 +1105,8 @@ describe('organizer role in the member form', () => {
     const { router } = renderApp('/members/2')
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Organizer' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('Adunata could not do this. If it happens again, tell the operator the error 0123456789abcdef.')).toBeTruthy()
-    expect(deutsch('error-failed', { id: 'x' })).toBe('Adunata konnte das nicht ausführen. Passiert es wieder, nenne dem Betreiber den Fehler x.')
+    expect(await screen.findByText('This did not work. If it happens again, tell the operator the error 0123456789abcdef.')).toBeTruthy()
+    expect(deutsch('error-failed', { id: 'x' })).toBe('Das hat nicht geklappt. Passiert es wieder, nenne dem Betreiber den Fehler x.')
     expect(requests).toEqual(['PUT /api/members/2', 'PUT /api/organizers/2'])
     expect(router.state.location.pathname).toBe('/members/2')
   })
@@ -1158,7 +1158,7 @@ describe('question about new links in the member form', () => {
     const { router } = renderApp('/members/2')
     const dialog = await openLinksQuestion()
     expect(descriptionOf(dialog)).toBe(
-      '3 links that went to the old address stop working. New links go out for gatherings and projects that Adunata can still send mail about. A sign-in link is not replaced.',
+      '3 links that went to the old address stop working. New links go out for gatherings and projects that can still get mail. A sign-in link is not replaced.',
     )
     await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Save and send new links' })))
     expect(await violations(dialog)).toEqual([])
@@ -1232,7 +1232,7 @@ describe('question about new links in the member form', () => {
     const dialog = await openLinksQuestion()
     const without = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Save without sending' })
     await userEvent.click(without)
-    await waitFor(() => expect(within(dialog).getByRole('alert').textContent).toBe('Adunata did not answer. Try again in a moment.'))
+    await waitFor(() => expect(within(dialog).getByRole('alert').textContent).toBe('The server did not answer. Try again in a moment.'))
     await waitFor(() => expect(document.activeElement).toBe(without))
     expect(without.disabled).toBe(false)
   })

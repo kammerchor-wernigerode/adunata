@@ -34,7 +34,7 @@ describe('page that does not load', () => {
     const heading = await screen.findByRole('heading', { level: 1, name: 'The page is not loading right now' })
     const section = heading.closest('section')!
     expect(section).toBeTruthy()
-    expect(within(section).getByRole('alert').textContent).toBe('Adunata did not answer. Try again in a moment.')
+    expect(within(section).getByRole('alert').textContent).toBe('The server did not answer. Try again in a moment.')
     expect(section.contains(screen.getByRole('button', { name: 'Try again' }))).toBe(true)
     expect(await violations(container)).toEqual([])
     answering = true
@@ -88,7 +88,7 @@ describe('page that does not load', () => {
     const heading = await screen.findByRole('heading', { level: 1, name: 'The page is not loading right now' })
     expect(heading.closest('section')).toBeNull()
     expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeTruthy()
-    const alert = screen.getByText('Adunata did not answer. Try again in a moment.')
+    const alert = screen.getByText('The server did not answer. Try again in a moment.')
     expect(alert.getAttribute('role')).toBe('alert')
     expect(alert.closest('section')?.contains(screen.getByRole('button', { name: 'Try again' }))).toBe(true)
     expect(await violations(container)).toEqual([])
@@ -142,10 +142,10 @@ describe('request or fault', () => {
     silenceProvokedErrors(messageOf(() => unreadableList.upcoming!.length))
     act(() => void router.navigate({ to: '/gatherings' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'This page cannot be shown' })).toBeTruthy()
-    expect(screen.getByText('Adunata ran into an error. If it happens again, tell the operator.').getAttribute('role')).toBe('alert')
+    expect(screen.getByText('An error occurred. If it happens again, tell the operator.').getAttribute('role')).toBe('alert')
     expect(screen.getByRole('button', { name: 'Reload page' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
-    expect(screen.queryByText(/Adunata did not answer/)).toBeNull()
+    expect(screen.queryByText(/The server did not answer/)).toBeNull()
     expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBe(navigation)
   })
 

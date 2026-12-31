@@ -383,7 +383,7 @@ async function headingOfLineUpView() {
   const heading = screen.getByRole('heading', { level: 1, name: 'Mia Zander in Weihnachtsoratorium' })
   expect(heading.nextElementSibling!.textContent).toBe('in the line-up')
   expect(screen.queryByRole('alertdialog')).toBeNull()
-  expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
+  expect(screen.queryByText('The server did not answer. Try again in a moment.')).toBeNull()
   return heading
 }
 
@@ -475,7 +475,7 @@ describe('page of an asked member in a project', () => {
     server.use(http.get('*/api/projects/7/gatherings', failure, { once: true }))
     renderApp('/projects/7/members/4')
     await screen.findByRole('button', { name: 'Try again' })
-    await waitFor(() => expect(within(linkSection()).getAllByRole('alert')[0]!.textContent).toBe('Link to the project: Adunata did not answer. Try again in a moment.'))
+    await waitFor(() => expect(within(linkSection()).getAllByRole('alert')[0]!.textContent).toBe('Link to the project: The server did not answer. Try again in a moment.'))
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await within(linkSection()).findByRole('button', { name: 'Invite again' })).toBeTruthy()
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2, name: 'Link to the project' })))
@@ -640,7 +640,7 @@ describe('page of an asked member in a project', () => {
     server.use(http.post('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 500 })))
     renderApp('/projects/7/members/4')
     await userEvent.click(await screen.findByRole('button', { name: 'Add to the line-up' }))
-    const error = await screen.findByText('Adunata did not answer. Try again in a moment.')
+    const error = await screen.findByText('The server did not answer. Try again in a moment.')
     expect(error.closest('[role="alert"]')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Stop asking' })).toBeTruthy()
   })
@@ -651,7 +651,7 @@ describe('page of an asked member in a project', () => {
     renderApp('/projects/7/members/4')
     const add = await screen.findByRole<HTMLButtonElement>('button', { name: 'Add to the line-up' })
     await pressWithFocusOnBody(add)
-    const error = await screen.findByText('Adunata did not answer. Try again in a moment.')
+    const error = await screen.findByText('The server did not answer. Try again in a moment.')
     expect(error.closest('[role="alert"]')!.classList.contains('max-w-reading')).toBe(true)
     await waitFor(() => expect(isLocked(add)).toBe(false))
     await waitFor(() => expect(document.activeElement).toBe(add))
@@ -663,7 +663,7 @@ describe('page of an asked member in a project', () => {
     renderApp('/projects/7/members/4')
     await expectFailureInQuestion('Invite again')
     await closeQuestion()
-    expect(within(linkSection()).queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
+    expect(within(linkSection()).queryByText('The server did not answer. Try again in a moment.')).toBeNull()
   })
 
   it('returns the focus to "Revoke link" after a failed request', async () => {
@@ -672,7 +672,7 @@ describe('page of an asked member in a project', () => {
     renderApp('/projects/7/members/4')
     const button = await within(await screen.findByRole('region', { name: 'Link to the project' })).findByRole<HTMLButtonElement>('button', { name: 'Revoke link' })
     await pressWithFocusOnBody(button)
-    expect(await within(linkSection()).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(await within(linkSection()).findByText('The server did not answer. Try again in a moment.')).toBeTruthy()
     await waitFor(() => expect(document.activeElement).toBe(within(linkSection()).getByRole('button', { name: 'Revoke link' })))
   })
 
@@ -693,7 +693,7 @@ describe('page of an asked member in a project', () => {
 
   it.each([
     ['answers 500', failure, failedText],
-    ['throws', () => HttpResponse.error(), 'Adunata did not answer. Try again in a moment.'],
+    ['throws', () => HttpResponse.error(), 'The server did not answer. Try again in a moment.'],
   ])('reads the member again and keeps the failure in the view of the line-up when the check after adding %s', async (_, firstRead, text) => {
     const requests = serveAsked()
     renderApp('/projects/7/members/4')
@@ -739,7 +739,7 @@ describe('page of an asked member in a project', () => {
       }),
     )
     await userEvent.click(add)
-    await screen.findByText('Adunata did not answer. Try again in a moment.')
+    await screen.findByText('The server did not answer. Try again in a moment.')
     expect(reads).toBe(1)
   })
 
@@ -752,7 +752,7 @@ describe('page of an asked member in a project', () => {
     server.use(http.post('*/api/projects/7/line-up', () => HttpResponse.error()))
     await userEvent.click(add)
     expect(await screen.findByRole('button', { name: 'Remove from the line-up' })).toBeTruthy()
-    expect((await within(lineUpSection()).findByText('Adunata did not answer. Try again in a moment.')).closest('[role="alert"]')).toBeTruthy()
+    expect((await within(lineUpSection()).findByText('The server did not answer. Try again in a moment.')).closest('[role="alert"]')).toBeTruthy()
   })
 
   it('opens no question in the view of the line-up until the failure of a saved addition shows', async () => {
@@ -768,7 +768,7 @@ describe('page of an asked member in a project', () => {
     expect(remove.matches(':disabled')).toBe(true)
     await reload.asked()
     reload.answer(HttpResponse.json({ upcoming: [], pastAndCancelled: [] }))
-    expect(await within(lineUpSection()).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(await within(lineUpSection()).findByText('The server did not answer. Try again in a moment.')).toBeTruthy()
     expect(remove.matches(':disabled')).toBe(false)
   })
 
@@ -821,10 +821,10 @@ describe('page of an asked member in a project', () => {
     server.use(http.post('*/api/projects/7/line-up', () => new HttpResponse(null, { status: 500 })))
     renderApp('/projects/7/members/4')
     await userEvent.click(await screen.findByRole('button', { name: 'Add to the line-up' }))
-    await screen.findByText('Adunata did not answer. Try again in a moment.')
+    await screen.findByText('The server did not answer. Try again in a moment.')
     await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Stop asking' }).disabled).toBe(false))
     await openQuestion('Stop asking')
-    expect(screen.queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
+    expect(screen.queryByText('The server did not answer. Try again in a moment.')).toBeNull()
   })
 
   it('shows the view of the line-up without an error when "Stop asking" finds the member there meanwhile', async () => {
@@ -945,7 +945,7 @@ describe('actions "Send invitation" and "Send reminder" of a member of the line-
     await expectFailureInQuestion('Send reminder')
     expect(reads).toBe(2)
     await closeQuestion()
-    expect(within(linkSection()).queryByText('Adunata did not answer. Try again in a moment.')).toBeNull()
+    expect(within(linkSection()).queryByText('The server did not answer. Try again in a moment.')).toBeNull()
   })
 
   it.each([
@@ -1035,7 +1035,7 @@ describe('actions "Send invitation" and "Send reminder" of a member of the line-
     )
     renderApp('/projects/7/members/2')
     const question = await confirmQuestion('Send invitation')
-    expect((await within(question).findByText('Adunata did not answer. Try again in a moment.')).closest('[role="alert"]')).toBeTruthy()
+    expect((await within(question).findByText('The server did not answer. Try again in a moment.')).closest('[role="alert"]')).toBeTruthy()
     await closeQuestion()
     expect(within(linkSection()).getAllByRole('button').map(labelOf)).toEqual(['Send reminder', 'Revoke link'])
     expect(screen.queryByText('Invitation sent to Clara Grün.')).toBeNull()

@@ -501,7 +501,7 @@ describe('saving from the step "Check the change"', () => {
     renderApp('/gatherings/1/edit')
     await join('Weihnachtsoratorium')
     await pressWithFocusOnBody(await screen.findByRole('button', { name: 'Save and add to the project' }))
-    const alert = await within(step()).findByText('Adunata did not answer. Try again in a moment.')
+    const alert = await within(step()).findByText('The server did not answer. Try again in a moment.')
     expect(alert.closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('error')
     expect(alert.closest('[role="alert"]')).toBeTruthy()
     expect(paragraphs()[1]).toBe('18 take part in Weihnachtsoratorium, because they accepted or accepted tentatively.')
@@ -531,7 +531,7 @@ describe('saving from the step "Check the change"', () => {
     renderApp('/gatherings/1/edit')
     await join('Weihnachtsoratorium')
     await userEvent.click(await screen.findByRole('button', { name: 'Save and add to the project' }))
-    expect(await within(step()).findByText('Adunata did not answer. Try again in a moment.')).toBeTruthy()
+    expect(await within(step()).findByText('The server did not answer. Try again in a moment.')).toBeTruthy()
   })
 
   it('shows the new outcome when it changed while the step was open', async () => {
@@ -682,7 +682,7 @@ describe('saving from the step "Check the change"', () => {
     await leaveForGatherings()
     await waitFor(() => expect(gatherings.length).toBeGreaterThan(0))
     for (const answer of saves) answer()
-    await within(step()).findByText('Adunata did not answer. Try again in a moment.')
+    await within(step()).findByText('The server did not answer. Try again in a moment.')
     act(() => router.history.back())
     await waitFor(() => expect(router.state.status).toBe('idle'))
     for (const answer of gatherings) answer()

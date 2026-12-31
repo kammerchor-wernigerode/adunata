@@ -191,10 +191,8 @@ reminder-mail-subject = Erinnerung: { $title }, { $span }
 reminder-mail-preheader = Von dir ist noch keine Antwort eingegangen.
 reminder-mail-pending = von dir ist noch keine Antwort eingegangen.
 reminder-mail-pending-deadline = bitte antworte bis einschließlich { $day }. Von dir ist noch keine Antwort eingegangen.
-reminder-mail-reply-button = Antworte über den Button. Eine Antwort auf diese Mail kommt bei Adunata nicht an.
-reminder-mail-reply-link = Antworte über den Link. Eine Antwort auf diese Mail kommt bei Adunata nicht an.
-reminder-mail-reply-button-ensemble = Antworte über den Button. Eine Antwort auf diese Mail kommt nicht an.
-reminder-mail-reply-link-ensemble = Antworte über den Link. Eine Antwort auf diese Mail kommt nicht an.
+reminder-mail-reply-button = Antworte über den Button. Eine Antwort auf diese Mail kommt nicht an.
+reminder-mail-reply-link = Antworte über den Link. Eine Antwort auf diese Mail kommt nicht an.
 reminder-mail-reply-button-contact = Antworte über den Button.
 reminder-mail-reply-link-contact = Antworte über den Link.
 
@@ -286,14 +284,11 @@ project-mail-calendar = { $count ->
        *[other] Die angehängte Datei trägt die Treffen in deinen Kalender ein. Damit hast du noch nicht geantwortet.
     }
 
-sign-in-mail-subject = Dein Anmeldelink für Adunata
+sign-in-mail-subject = Dein Anmeldelink
 sign-in-mail-preheader = Der Link gilt eine Stunde und funktioniert einmal.
-sign-in-mail-body = öffne diesen Link innerhalb einer Stunde, um dich bei Adunata anzumelden. Er funktioniert einmal. Öffne ihn auf dem Gerät, auf dem du arbeiten willst.
-sign-in-mail-button = Bei Adunata anmelden
+sign-in-mail-body = öffne diesen Link innerhalb einer Stunde, um dich anzumelden. Er funktioniert einmal. Öffne ihn auf dem Gerät, auf dem du arbeiten willst.
+sign-in-mail-button = Jetzt anmelden
 sign-in-mail-subject-ensemble = Dein Anmeldelink · { $ensemble }
-sign-in-mail-heading-ensemble = Dein Anmeldelink
-sign-in-mail-body-ensemble = öffne diesen Link innerhalb einer Stunde, um dich anzumelden. Er funktioniert einmal. Öffne ihn auf dem Gerät, auf dem du arbeiten willst.
-sign-in-mail-button-ensemble = Jetzt anmelden
 sign-in-mail-ignore = Wenn du keine Anmeldung angefordert hast, ignoriere diese Mail.
 
 nav-label = Hauptnavigation
@@ -407,7 +402,7 @@ error-start-time-missing = Gib auch den Beginn an oder leere das Ende.
 error-time-incomplete = Gib die Uhrzeit vollständig an, zum Beispiel 18:00.
 error-end-not-after-start = Das Ende muss nach dem Beginn liegen. Wähle eine spätere Uhrzeit oder einen späteren Tag.
 error-end-not-after-start-zones = Mit diesen Zeitzonen liegt das Ende nicht nach dem Beginn. Prüfe Uhrzeiten und Zeitzonen.
-error-time-zone-unknown = Adunata kennt diese Zeitzone nicht. Wähle eine andere.
+error-time-zone-unknown = Diese Zeitzone ist unbekannt. Wähle eine andere.
 gathering-deadline = Frist für Antworten (freiwillig)
 gathering-deadline-question = Wie lange vor dem ersten Tag endet die Frist?
 gathering-deadline-amount = Anzahl der Tage oder Wochen
@@ -620,7 +615,7 @@ overview-csv-free-seats = Freie Plätze
 overview-csv-seats-needed = Plätze gesucht
 overview-csv-comment = Kommentar
 overview-download = CSV herunterladen
-overview-download-notice = Die Datei enthält personenbezogene Daten. Adunata löscht sie nicht, also lösche sie, sobald du sie nicht mehr brauchst.
+overview-download-notice = Die Datei enthält personenbezogene Daten. Sie wird nicht automatisch gelöscht, also lösche sie, sobald du sie nicht mehr brauchst.
 gathering-ended = Das Treffen ist vorbei.
 overview-answered = { $answered } von { $total } haben geantwortet
 overview-mails-failed = { $count ->
@@ -867,7 +862,7 @@ member-edit-title = { $name } bearbeiten
 member-save = Speichern
 member-saved = Gespeichert.
 member-export = Daten exportieren
-member-export-content = Die Daten, die Adunata über { $name } speichert, als JSON-Datei. Texte an anderer Stelle, die { $name } erwähnen, stehen nicht darin.
+member-export-content = Die gespeicherten Daten über { $name }, als JSON-Datei. Texte an anderer Stelle, die { $name } erwähnen, stehen nicht darin.
 member-export-download = JSON herunterladen
 member-delete = Mitglied löschen
 member-delete-title = { $name } löschen?
@@ -875,8 +870,8 @@ member-delete-consequence = Das entfernt auch alle Einladungen, Rückmeldungen u
 member-cancel = Abbrechen
 member-links-title = Neue Links an { $mail } senden?
 member-links-text = { $count ->
-        [one] Ein Link, der an die alte Adresse ging, funktioniert dann nicht mehr. Neue Links gibt es für Treffen und Projekte, zu denen Adunata noch Mails senden kann. Ein Anmeldelink wird nicht ersetzt.
-       *[other] { $count } Links, die an die alte Adresse gingen, funktionieren dann nicht mehr. Neue Links gibt es für Treffen und Projekte, zu denen Adunata noch Mails senden kann. Ein Anmeldelink wird nicht ersetzt.
+        [one] Ein Link, der an die alte Adresse ging, funktioniert dann nicht mehr. Neue Links gibt es für Treffen und Projekte, zu denen noch Mails möglich sind. Ein Anmeldelink wird nicht ersetzt.
+       *[other] { $count } Links, die an die alte Adresse gingen, funktionieren dann nicht mehr. Neue Links gibt es für Treffen und Projekte, zu denen noch Mails möglich sind. Ein Anmeldelink wird nicht ersetzt.
     }
 member-links-send = Speichern und neue Links senden
 member-links-without = Speichern ohne zu senden
@@ -949,8 +944,8 @@ settings-smtp-username = Benutzername
 settings-smtp-password = Passwort
 settings-password-set = Ein Passwort ist gesetzt.
 settings-question-title = Daten früher löschen?
-settings-question-comments = Adunata löscht Kommentare zu vergangenen Treffen dann früher. Gelöschte Daten kommen nicht zurück.
-settings-question-responses = Adunata löscht Einladungen, Rückmeldungen und Kommentare vergangener Treffen dann früher, ebenso Vorgemerkte, Listen der Mitwirkenden, Links und Mails vergangener Projekte. Gelöschte Daten kommen nicht zurück.
+settings-question-comments = Kommentare zu vergangenen Treffen werden dann früher gelöscht. Gelöschte Daten kommen nicht zurück.
+settings-question-responses = Einladungen, Rückmeldungen und Kommentare vergangener Treffen werden dann früher gelöscht, ebenso Vorgemerkte, Listen der Mitwirkenden, Links und Mails vergangener Projekte. Gelöschte Daten kommen nicht zurück.
 settings-question-changed = Die Frist hat sich inzwischen geändert.
 error-setting-locked = Der Betreiber hat diesen Wert gesetzt. Er lässt sich hier nicht ändern.
 error-setting-mail = Gib eine Adresse wie orga@example.org ein, ohne Umlaute oder Akzente vor dem At-Zeichen.
@@ -959,7 +954,7 @@ error-setting-days = Gib eine ganze Zahl von 0 bis 4294967295 ein.
 
 sections-title = Register
 sections-add = Register hinzufügen
-sections-hint = Die Reihenfolge gilt überall, wo Adunata Register zeigt.
+sections-hint = Die Reihenfolge gilt überall, wo Register erscheinen.
 sections-empty-title = Noch keine Register
 sections-empty-text = Lege Einträge für Stimmgruppen oder Instrumente an.
 sections-move-up = { $name } nach oben
@@ -1334,13 +1329,13 @@ join-check-save = Speichern und ins Projekt hängen
 join-check-back = Zurück zum Formular
 join-check-changed = Am Treffen { $title } hat sich inzwischen etwas geändert. Prüfe die Änderung noch einmal.
 project-moved-gathering = { $title } gehört jetzt zum Projekt { $name }.
-error-unexpected = Adunata hat nicht geantwortet. Versuch es in einem Moment noch einmal.
-error-last-state = Adunata hat nicht geantwortet. Du siehst den letzten Stand.
-error-not-accepted = Adunata hat das nicht angenommen. Lade die Seite neu und versuch es noch einmal.
-error-not-accepted-in-form = Adunata hat das nicht angenommen. Notiere deine Eingaben und lade die Seite neu, denn dabei gehen sie verloren.
-error-failed = Adunata konnte das nicht ausführen. Passiert es wieder, nenne dem Betreiber den Fehler { $id }.
+error-unexpected = Der Server hat nicht geantwortet. Versuch es in einem Moment noch einmal.
+error-last-state = Der Server hat nicht geantwortet. Du siehst den letzten Stand.
+error-not-accepted = Das wurde nicht angenommen. Lade die Seite neu und versuch es noch einmal.
+error-not-accepted-in-form = Das wurde nicht angenommen. Notiere deine Eingaben und lade die Seite neu, denn dabei gehen sie verloren.
+error-failed = Das hat nicht geklappt. Passiert es wieder, nenne dem Betreiber den Fehler { $id }.
 error-after-save = Deine Änderung ist gespeichert, aber die nächste Seite ging nicht auf. Lade die Seite neu.
-error-wrong-address = Adunata nimmt von der Adresse dieser Seite nichts an. Sag dem Betreiber Bescheid.
+error-wrong-address = Von der Adresse dieser Seite wird nichts angenommen. Sag dem Betreiber Bescheid.
 error-signed-out = Du bist abgemeldet. Melde dich neu an.
 error-gone = Das gibt es nicht mehr. Lade die Seite neu.
 error-changed = Das hat sich inzwischen geändert. Lade die Seite neu.
@@ -1361,7 +1356,7 @@ error-language-unavailable = Diese Sprache gibt es hier nicht. Wähle eine ander
 error-page-title = Die Seite lädt gerade nicht
 error-retry = Erneut versuchen
 error-fault-title = Diese Seite lässt sich nicht anzeigen
-error-fault = In Adunata ist ein Fehler aufgetreten. Passiert es wieder, sag dem Betreiber Bescheid.
+error-fault = Ein Fehler ist aufgetreten. Passiert es wieder, sag dem Betreiber Bescheid.
 error-reload-page = Seite neu laden
 loading = Lädt …
 loading-page = Die Seite lädt.

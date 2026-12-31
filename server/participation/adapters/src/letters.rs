@@ -140,8 +140,6 @@ impl<T: Texts> Letters<T> {
     pub fn reply_variant(&self, id: &str) -> String {
         let suffix = if self.has_contact_mail {
             "-contact"
-        } else if self.ensemble_name.is_some() {
-            "-ensemble"
         } else {
             ""
         };

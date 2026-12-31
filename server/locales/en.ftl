@@ -115,10 +115,8 @@ reminder-mail-subject = Reminder: { $title }, { $span }
 reminder-mail-preheader = We have no answer from you yet.
 reminder-mail-pending = we have no answer from you yet.
 reminder-mail-pending-deadline = please answer by the end of { $day }. We have no answer from you yet.
-reminder-mail-reply-button = Answer with the button. A reply to this mail does not reach Adunata.
-reminder-mail-reply-link = Answer through the link. A reply to this mail does not reach Adunata.
-reminder-mail-reply-button-ensemble = Answer with the button. A reply to this mail does not arrive.
-reminder-mail-reply-link-ensemble = Answer through the link. A reply to this mail does not arrive.
+reminder-mail-reply-button = Answer with the button. A reply to this mail does not arrive.
+reminder-mail-reply-link = Answer through the link. A reply to this mail does not arrive.
 reminder-mail-reply-button-contact = Answer with the button.
 reminder-mail-reply-link-contact = Answer through the link.
 
@@ -206,14 +204,11 @@ project-mail-calendar = { $count ->
        *[other] The attached file adds the gatherings to your calendar. That does not answer the invitation yet.
     }
 
-sign-in-mail-subject = Your sign-in link for Adunata
+sign-in-mail-subject = Your sign-in link
 sign-in-mail-preheader = The link works for one hour and only once.
-sign-in-mail-body = open this link within one hour to sign in to Adunata. It works once. Open it on the device you want to work on.
-sign-in-mail-button = Sign in to Adunata
+sign-in-mail-body = open this link within one hour to sign in. It works once. Open it on the device you want to work on.
+sign-in-mail-button = Sign in now
 sign-in-mail-subject-ensemble = Your sign-in link · { $ensemble }
-sign-in-mail-heading-ensemble = Your sign-in link
-sign-in-mail-body-ensemble = open this link within one hour to sign in. It works once. Open it on the device you want to work on.
-sign-in-mail-button-ensemble = Sign in now
 sign-in-mail-ignore = If you did not ask to sign in, ignore this mail.
 
 nav-label = Main navigation
@@ -330,7 +325,7 @@ error-start-time-missing = Enter the start too, or clear the end.
 error-time-incomplete = Enter the full time, such as 18:00.
 error-end-not-after-start = The end must lie after the start. Choose a later time or a later day.
 error-end-not-after-start-zones = With these time zones the end does not lie after the start. Check the times and the time zones.
-error-time-zone-unknown = Adunata does not know this time zone. Choose another one.
+error-time-zone-unknown = This time zone is unknown. Choose another one.
 gathering-deadline = Deadline for responses (optional)
 gathering-deadline-question = How long before the first day does the deadline end?
 gathering-deadline-amount = Number of days or weeks
@@ -540,7 +535,7 @@ overview-csv-free-seats = Free seats
 overview-csv-seats-needed = Seats needed
 overview-csv-comment = Comment
 overview-download = Download CSV
-overview-download-notice = The file holds personal data. Adunata does not delete it, so delete it once you no longer need it.
+overview-download-notice = The file holds personal data. It is not deleted automatically, so delete it once you no longer need it.
 gathering-ended = This gathering is over.
 overview-answered = { $answered } of { $total } have answered
 overview-mails-failed = { $count ->
@@ -784,7 +779,7 @@ member-edit-title = Edit { $name }
 member-save = Save
 member-saved = Saved.
 member-export = Export data
-member-export-content = The data that Adunata stores about { $name }, as a JSON file. Texts elsewhere that mention { $name } are not in it.
+member-export-content = The stored data about { $name }, as a JSON file. Texts elsewhere that mention { $name } are not in it.
 member-export-download = Download JSON
 member-delete = Delete member
 member-delete-title = Delete { $name }?
@@ -792,8 +787,8 @@ member-delete-consequence = This also removes all invitations, responses and wai
 member-cancel = Cancel
 member-links-title = Send new links to { $mail }?
 member-links-text = { $count ->
-        [one] One link that went to the old address stops working. New links go out for gatherings and projects that Adunata can still send mail about. A sign-in link is not replaced.
-       *[other] { $count } links that went to the old address stop working. New links go out for gatherings and projects that Adunata can still send mail about. A sign-in link is not replaced.
+        [one] One link that went to the old address stops working. New links go out for gatherings and projects that can still get mail. A sign-in link is not replaced.
+       *[other] { $count } links that went to the old address stop working. New links go out for gatherings and projects that can still get mail. A sign-in link is not replaced.
     }
 member-links-send = Save and send new links
 member-links-without = Save without sending
@@ -866,8 +861,8 @@ settings-smtp-username = User name
 settings-smtp-password = Password
 settings-password-set = A password is set.
 settings-question-title = Delete data earlier?
-settings-question-comments = Adunata then deletes comments on past gatherings earlier. Deleted data does not come back.
-settings-question-responses = Adunata then deletes invitations, responses and comments of past gatherings earlier, and also shortlists, line-ups, links and mails of past projects. Deleted data does not come back.
+settings-question-comments = Comments on past gatherings are then deleted earlier. Deleted data does not come back.
+settings-question-responses = Invitations, responses and comments of past gatherings are then deleted earlier, and also shortlists, line-ups, links and mails of past projects. Deleted data does not come back.
 settings-question-changed = The period has changed in the meantime.
 error-setting-locked = The operator has set this value. It cannot be changed here.
 error-setting-mail = Enter an address such as orga@example.org, without umlauts or accents before the at sign.
@@ -876,7 +871,7 @@ error-setting-days = Enter a whole number from 0 to 4294967295.
 
 sections-title = Sections
 sections-add = Add section
-sections-hint = This order applies wherever Adunata shows sections.
+sections-hint = This order applies wherever sections appear.
 sections-empty-title = No sections yet
 sections-empty-text = Add entries for voice groups or instruments.
 sections-move-up = Move { $name } up
@@ -1233,13 +1228,13 @@ join-check-save = Save and add to the project
 join-check-back = Back to the form
 join-check-changed = Something changed at { $title } in the meantime. Check the change again.
 project-moved-gathering = { $title } now belongs to { $name }.
-error-unexpected = Adunata did not answer. Try again in a moment.
-error-last-state = Adunata did not answer. You see the last state.
-error-not-accepted = Adunata did not accept this. Reload the page and try again.
-error-not-accepted-in-form = Adunata did not accept this. Note your entries and reload the page, because it then loses them.
-error-failed = Adunata could not do this. If it happens again, tell the operator the error { $id }.
+error-unexpected = The server did not answer. Try again in a moment.
+error-last-state = The server did not answer. You see the last state.
+error-not-accepted = This was not accepted. Reload the page and try again.
+error-not-accepted-in-form = This was not accepted. Note your entries and reload the page, because it then loses them.
+error-failed = This did not work. If it happens again, tell the operator the error { $id }.
 error-after-save = Your change is saved, but the next page did not open. Reload the page.
-error-wrong-address = Adunata accepts nothing from the address of this page. Tell the operator.
+error-wrong-address = Nothing is accepted from the address of this page. Tell the operator.
 error-signed-out = You are signed out. Sign in again.
 error-gone = This no longer exists. Reload the page.
 error-changed = This changed in the meantime. Reload the page.
@@ -1260,7 +1255,7 @@ error-language-unavailable = This language is not available. Choose another one.
 error-page-title = The page is not loading right now
 error-retry = Try again
 error-fault-title = This page cannot be shown
-error-fault = Adunata ran into an error. If it happens again, tell the operator.
+error-fault = An error occurred. If it happens again, tell the operator.
 error-reload-page = Reload page
 loading = Loading …
 loading-page = The page is loading.

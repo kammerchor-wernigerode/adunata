@@ -20,7 +20,7 @@ const server = setupApiServer(...notFoundAheadOfGathering)
 const ada: Member = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true }
 const missing = 'This page does not exist'
 const notLoading = 'The page is not loading right now'
-const noAnswer = 'Adunata did not answer. Try again in a moment.'
+const noAnswer = 'The server did not answer. Try again in a moment.'
 
 function serve(...handlers: HttpHandler[]) {
   server.use(

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { expect } from 'vitest'
 
-export const lastStateText = 'Adunata did not answer. You see the last state.'
+export const lastStateText = 'The server did not answer. You see the last state.'
 
 export function lastStateWarnings(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>('main [data-slot="alert"][data-variant="warning"]')].filter((alert) => alert.textContent.includes(lastStateText))
