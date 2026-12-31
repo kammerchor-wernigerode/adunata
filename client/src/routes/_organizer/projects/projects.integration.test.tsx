@@ -2774,6 +2774,45 @@ describe('result of "Send invitations"', () => {
     expect(screen.getByRole('button', { name: 'Asked (2)' })).toBeTruthy()
   })
 
+  it('opens the page that waits for the same first read when the mails go out during the navigation', async () => {
+    withOpenGathering()
+    const answers: ((response: Response) => void)[] = []
+    const state = shortlistServer(shortlisted(2), () => new Promise((resolve) => answers.push(resolve)))
+    const firstRead: ((response: Response) => void)[] = []
+    const membersRead = vi.fn<() => Member[]>(() => [ada])
+    server.use(
+      getListProjectsMockHandler([oratorio]),
+      getListMembersMockHandler(membersRead),
+      http.get('*/api/projects/7/asked', () => (state.sent.length > 0 ? HttpResponse.json(state.asked) : new Promise<Response>((resolve) => firstRead.push(resolve)))),
+    )
+    const { router } = renderApp('/projects/7')
+    const dialog = await openShortlistDialog(2)
+    await waitFor(() => expect(firstRead).toHaveLength(1))
+    await pressSend(dialog)
+    await waitFor(() => expect(answers).toHaveLength(1))
+    act(() => void router.navigate({ to: '/projects/$projectId/shortlist', params: { projectId: '7' } }))
+    await waitFor(() => expect(membersRead).toHaveBeenCalled())
+    answers[0]!(HttpResponse.json({ count: 2 }, { status: 201 }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Shortlist members' })).toBeTruthy()
+  })
+
+  it('opens another project whose first read runs when the mails go out', async () => {
+    withOpenGathering()
+    const answers: ((response: Response) => void)[] = []
+    shortlistServer(shortlisted(2), () => new Promise((resolve) => answers.push(resolve)))
+    const openings: ((response: Response) => void)[] = []
+    server.use(http.get('*/api/projects/8', () => new Promise<Response>((resolve) => openings.push(resolve))))
+    const { router } = renderApp('/projects/7')
+    await pressSend(await openShortlistDialog(2))
+    await waitFor(() => expect(answers).toHaveLength(1))
+    act(() => void router.navigate({ to: '/projects/$projectId', params: { projectId: '8' } }))
+    await waitFor(() => expect(openings).toHaveLength(1))
+    answers[0]!(HttpResponse.json({ count: 2 }, { status: 201 }))
+    await headingBehind('Shortlisted (0)')
+    openings[0]!(HttpResponse.json({ ...oratorio, id: 8, name: 'Passion' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Passion' })).toBeTruthy()
+  })
+
   it('says that nobody was left when another organizer sent first', async () => {
     withOpenGathering()
     const state = shortlistServer(shortlisted(2))

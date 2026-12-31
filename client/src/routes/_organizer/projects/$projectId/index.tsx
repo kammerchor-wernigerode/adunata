@@ -80,15 +80,15 @@ function ProjectPage() {
     return invitationCount ? `${first} ${translate('line-up-gathering-saved', { count: invitationCount })}` : first
   }
 
-  async function readAgain() {
+  function readAgain() {
     const changedByMails = { predicate: ({ queryKey }: { queryKey: QueryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) }
-    await queryClient.cancelQueries(changedByMails)
+    void queryClient.cancelQueries({ ...changedByMails, type: 'active' }, { silent: true })
     void queryClient.invalidateQueries(changedByMails)
   }
 
   async function showSent(message: Message, changed: QueryKey[]) {
     setSent(undefined)
-    await readAgain()
+    readAgain()
     await Promise.all(changed.map((queryKey) => queryClient.refetchQueries({ queryKey }, { cancelRefetch: false })))
     setSent(message)
   }
@@ -137,9 +137,9 @@ function ProjectPage() {
               project={project}
               warnedAbove={warnedAbove}
               onSent={(message) => showSent(message, [getListShortlistQueryKey(project.id), getListAskedQueryKey(project.id)])}
-              onFailed={() => void readAgain()}
+              onFailed={readAgain}
             />
-            <ProjectLineUp project={project} warnedAbove={warnedAbove} onSent={(message) => showSent(message, [getListLineUpQueryKey(project.id)])} onFailed={() => void readAgain()} />
+            <ProjectLineUp project={project} warnedAbove={warnedAbove} onSent={(message) => showSent(message, [getListLineUpQueryKey(project.id)])} onFailed={readAgain} />
             <ProjectAsked projectId={project.id} warnedAbove={warnedAbove} />
           </>
         }
