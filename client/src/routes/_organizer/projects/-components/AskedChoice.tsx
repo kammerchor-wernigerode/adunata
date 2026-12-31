@@ -3,7 +3,7 @@ import type { AskedMember } from '@/api/generated/model'
 import { useTranslate } from '@/l10n/translate'
 import { MemberRow } from '@/participation/invite/MemberRow'
 
-const leastRoomInRem = 8
+const roundingInPixels = 2
 
 type AskedChoiceProps = { members: AskedMember[]; ticked: number[]; disabled: boolean; onTick: (memberId: number, ticked: boolean) => void }
 
@@ -30,7 +30,10 @@ function keepRowsWithoutRoom(list: HTMLUListElement | null) {
   const dialog = list?.parentElement
   if (!list || !dialog) return undefined
   const fit = () => {
-    list.style.flexShrink = roomForList(list, dialog) < leastRoomInRem * remInPixels() ? '0' : ''
+    const wasWhole = list.style.flexShrink === '0'
+    const isWhole = roomForList(list, dialog) < heightOfTallestRow(list) + (wasWhole ? roundingInPixels : 0)
+    if (isWhole === wasWhole) return
+    list.style.flexShrink = isWhole ? '0' : ''
   }
   const observer = new ResizeObserver(fit)
   for (const part of [dialog, ...dialog.children]) observer.observe(part)
@@ -44,6 +47,6 @@ function roomForList(list: HTMLElement, dialog: HTMLElement): number {
   return parseFloat(getComputedStyle(dialog).maxHeight) - borders - heightOfRest
 }
 
-function remInPixels(): number {
-  return parseFloat(getComputedStyle(document.documentElement).fontSize)
+function heightOfTallestRow(list: HTMLElement): number {
+  return Math.max(...Array.from(list.children, (row) => (row as HTMLElement).offsetHeight))
 }

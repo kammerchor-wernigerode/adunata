@@ -75,7 +75,7 @@ test('buttons of the question stay in view and the focused checkbox shows whole 
 })
 
 test('list of two asked members with long names scrolls instead of the question on a small screen', async ({ page }) => {
-  const names = ['L'.repeat(100), 'M'.repeat(100)] as const
+  const names = ['L'.repeat(100), 'N'.repeat(100)] as const
   const members = await namedMembers(page, [...names])
   await page.setViewportSize({ width: 320, height: 568 })
   const dialog = await openQuestion(page, `Vorhaben ${randomBytes(6).toString('hex')}`, members)
@@ -101,24 +101,50 @@ test('list of two asked members with long names scrolls instead of the question 
 })
 
 test('list of asked members stays readable where enlarged text leaves no room for it', async ({ page }) => {
-  for (const names of [['L'.repeat(100)], ['Adler', 'Zander'], ['L'.repeat(100), 'M'.repeat(100)], ['L'.repeat(100), 'M'.repeat(100), 'Zander']]) {
+  for (const names of [['L'.repeat(100)], ['Adler', 'Zander'], ['L'.repeat(100), 'N'.repeat(100)], ['L'.repeat(100), 'N'.repeat(100), 'Zander']]) {
     const dialog = await openQuestion(page, `Vorhaben ${randomBytes(6).toString('hex')}`, await namedMembers(page, names))
     const list = dialog.getByRole('list')
-    const last = dialog.getByRole('checkbox').last()
     const members = `with ${names.length} members`
     await resize(page, 390, '200%')
     expect(await hiddenHeight(dialog), `height that the dialog hides ${members}`).toBeGreaterThan(0)
     if (names.length <= 2) await expect.poll(() => hiddenHeight(list), `height that the list hides ${members}`).toBe(0)
-    else expect(await list.evaluate((element) => element.clientHeight), `height of the list ${members}`).toBe(8 * 32)
+    else {
+      expect(await list.evaluate((element) => element.clientHeight), `height of the list ${members}`).toBe(8 * 32)
+      expect(await hiddenHeight(list), `height that the list hides ${members}`).toBeGreaterThan(0)
+    }
 
-    await page.keyboard.press('Shift+Tab')
-    await expect(last).toBeFocused()
-    await expect(last).toBeInViewport({ ratio: 1 })
-    await expectWholeInList(last, `last checkbox ${members}`)
+    for (let index = names.length - 1; index >= 0; index -= 1) {
+      const checkbox = dialog.getByRole('checkbox').nth(index)
+      await page.keyboard.press('Shift+Tab')
+      await expect(checkbox).toBeFocused()
+      await expect(checkbox).toBeInViewport({ ratio: 1 })
+      await expectWholeInList(checkbox, `checkbox ${index + 1} ${members}`)
+    }
 
     await resize(page, 390, '')
     await expect.poll(() => hiddenHeight(dialog), `height that the dialog hides ${members} after the text is small again`).toBe(0)
   }
+})
+
+test('list of two asked members shows whole rows in a window too low for the tallest and scrolls again in a higher one', async ({ page }) => {
+  const members = await namedMembers(page, ['L'.repeat(100), 'N'.repeat(100)])
+  await page.setViewportSize({ width: 320, height: 568 })
+  const dialog = await openQuestion(page, `Vorhaben ${randomBytes(6).toString('hex')}`, members)
+  const list = dialog.getByRole('list')
+  await untilSettled(page)
+  const room = await list.evaluate((element) => element.clientHeight)
+  const row = await list.evaluate((element) => Math.max(...Array.from(element.children, (child) => child.clientHeight)))
+  const least = 8 * 16
+  expect(row, 'height of the tallest row').toBeGreaterThan(least + 8)
+  expect(room, 'height of the list that scrolls').toBeGreaterThan(row)
+
+  await page.setViewportSize({ width: 320, height: 568 - room + Math.round((least + row) / 2) })
+  await expect.poll(() => hiddenHeight(list), 'height that the list hides in the low window').toBe(0)
+  expect(await hiddenHeight(dialog), 'height that the dialog hides in the low window').toBeGreaterThan(0)
+
+  await page.setViewportSize({ width: 320, height: 568 })
+  await expect.poll(() => hiddenHeight(dialog), 'height that the dialog hides in the higher window').toBe(0)
+  expect(await hiddenHeight(list), 'height that the list hides in the higher window').toBeGreaterThan(0)
 })
 
 test('short list of asked members leaves no empty room below its last row', async ({ page }) => {
