@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 import { inviteFromShortlist, useListProjectGatherings, useListSections, useListShortlist } from '@/api/generated/api'
 import type { Project, ShortlistedMember } from '@/api/generated/model'
 import { ActionButton } from '@/components/ActionButton'
@@ -10,11 +10,11 @@ import { useDialogSubmission } from '@/hooks/useDialogSubmission'
 import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { type Message, useTranslate } from '@/l10n/translate'
 import { isAreaOutOfDate, loadedData } from '@/lib/source'
-import { focusButtonOrPage } from './focusButtonOrPage'
 import { MailDialog, type MailTexts } from './MailDialog'
 import { MembersBySection } from './MembersBySection'
 import { ShortlistNames } from './ShortlistNames'
 import { takesResponses } from './takesResponses'
+import { useHandOnFocus } from './useHandOnFocus'
 
 type ProjectShortlistProps = {
   project: Project
@@ -37,13 +37,7 @@ export function ProjectShortlist({ project, warnedAbove, onSent, onFailed }: Pro
   const recipients = members?.filter((member) => member.active && !member.takenOffEverywhere) ?? []
   const dialog = useDialogSubmission()
   const { triggerId } = dialog
-  const handOnFocus = useCallback(
-    (button: HTMLButtonElement) => () => {
-      if (button !== document.activeElement) return
-      queueMicrotask(() => focusButtonOrPage(triggerId))
-    },
-    [triggerId],
-  )
+  const handOnFocus = useHandOnFocus(triggerId)
   const [mail, setMail] = useState<{ recipients: ShortlistedMember[]; texts: MailTexts }>()
 
   function ask(gatheringCount: number) {
