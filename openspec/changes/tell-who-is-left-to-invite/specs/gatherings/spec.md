@@ -48,6 +48,21 @@ When the responses fail, a card with the heading "Responses", in German "Rückme
 - **WHEN** the organizer presses "Try again" in that card and the overview loads
 - **THEN** the responses show and the heading such as "18 of 24 have answered", in German "18 von 24 haben geantwortet", has the focus
 
+### Requirement: No failure after deleting a gathering
+From the success of the deletion of a gathering until the gathering list opens, no area of the page SHALL newly show a failure. When the client holds the gathering list already, it SHALL open as "Actions while the list of gatherings loads again" says. Otherwise it SHALL open once it has loaded.
+
+#### Scenario: Responses answer after the deletion
+- **WHEN** an organizer deletes a gathering whose responses still load, the deletion succeeds, the responses then answer with status 404 and the gathering list has never had an answer
+- **THEN** the page shows no failure, and the gathering list opens once it has loaded
+
+#### Scenario: Members or sections fail after the deletion
+- **WHEN** an organizer deletes an open gathering in a project while the sections still load, the deletion succeeds and that request then fails before the gathering list has had its first answer
+- **THEN** the section of the invitations keeps its skeleton and the page shows no failure
+
+#### Scenario: Responses are gone while the deletion shows its sign
+- **WHEN** the button of the deletion has just begun to show that it runs, the responses answer with status 404 and the deletion succeeds before that sign has stood for its shortest time
+- **THEN** the page shows no failure until the gathering list opens
+
 ## REMOVED Requirements
 
 ### Requirement: Failure of the invitations of a gathering
