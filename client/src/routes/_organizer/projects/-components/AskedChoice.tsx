@@ -3,6 +3,7 @@ import type { AskedMember } from '@/api/generated/model'
 import { useTranslate } from '@/l10n/translate'
 import { MemberRow } from '@/participation/invite/MemberRow'
 
+const heightOfLowestRowInRem = 2.75
 const roundingInPixels = 2
 
 type AskedChoiceProps = { members: AskedMember[]; ticked: number[]; disabled: boolean; onTick: (memberId: number, ticked: boolean) => void }
@@ -31,13 +32,13 @@ function keepRowsWithoutRoom(list: HTMLUListElement | null) {
   if (!list || !dialog) return undefined
   const fit = () => {
     const wasWhole = list.style.flexShrink === '0'
-    const isWhole = roomForList(list, dialog) < heightOfTallestRow(list) + (wasWhole ? roundingInPixels : 0)
+    const isWhole = roomForList(list, dialog) < heightOfLowestRow() + (wasWhole ? roundingInPixels : 0)
     if (isWhole === wasWhole) return
     list.style.flexShrink = isWhole ? '0' : ''
     if (isWhole && !list.contains(document.activeElement)) dialog.scrollTop = dialog.scrollHeight
   }
   const observer = new ResizeObserver(fit)
-  for (const part of [dialog, ...dialog.children]) observer.observe(part)
+  for (const part of [dialog, ...dialog.children]) if (part !== list) observer.observe(part)
   fit()
   return () => observer.disconnect()
 }
@@ -48,6 +49,6 @@ function roomForList(list: HTMLElement, dialog: HTMLElement): number {
   return parseFloat(getComputedStyle(dialog).maxHeight) - borders - heightOfRest
 }
 
-function heightOfTallestRow(list: HTMLElement): number {
-  return Math.max(...Array.from(list.children, (row) => (row as HTMLElement).offsetHeight))
+function heightOfLowestRow(): number {
+  return heightOfLowestRowInRem * parseFloat(getComputedStyle(document.documentElement).fontSize)
 }
