@@ -27,17 +27,14 @@
         else
           null;
 
-      serverManifest = fromTOML (builtins.readFile ./server/Cargo.toml);
-      inherit (serverManifest.workspace.package) version;
+      project = (fromTOML (builtins.readFile ./server/Cargo.toml)).workspace.package;
+      inherit (project) version;
 
-      nixpkgsOnlyLicenses = [
-        "GPL-2.0-only"
-        "GPL-2.0-or-later"
-        "GPL-3.0-or-later"
-        "LGPL-2.0-or-later"
-        "LGPL-3.0-or-later"
-        "PostgreSQL"
-      ];
+      linuxPkgsOf =
+        pkgs:
+        nixpkgs.legacyPackages.${
+          builtins.replaceStrings [ "darwin" ] [ "linux" ] pkgs.stdenv.hostPlatform.system
+        };
 
       toolchainOf = pkgs: import ./nix/toolchain.nix { inherit pkgs; };
       toolsOf = pkgs: (toolchainOf pkgs).tools;
@@ -57,93 +54,24 @@
             ]
           );
 
-          cargoAbout =
-            suffix: arguments: file:
-            craneLib.mkCargoDerivation {
-              src = pkgs.lib.fileset.toSource {
-                root = ./server;
-                fileset = pkgs.lib.fileset.unions [
-                  (pkgs.lib.fileset.fileFilter (file: file.name == "Cargo.toml") ./server)
-                  ./server/Cargo.lock
-                  ./server/about.toml
-                  ./server/about.hbs
-                ];
-              };
-              postPatch = ''
-                mkdir src && touch src/main.rs
-                for manifest in */Cargo.toml */*/Cargo.toml; do
-                  mkdir -p "''${manifest%Cargo.toml}src" && touch "''${manifest%Cargo.toml}src/lib.rs"
-                done
-              '';
-              pnameSuffix = suffix;
-              cargoArtifacts = null;
-              doInstallCargoArtifacts = false;
-              nativeBuildInputs = [ tools.cargo-about ];
-              buildPhaseCargoCommand = "cargo about generate --frozen --fail ${arguments} --output-file ${file}";
-              installPhaseCommand = "install -D ${file} $out/${file}";
-            };
-
-          crateNotices = cargoAbout "-crate-notices" "about.hbs" "licenses.txt";
-          crateList =
-            cargoAbout "-crate-list" "--format json --target ${pkgs.stdenv.hostPlatform.rust.rustcTarget}"
-              "crates.json";
-
-          clientPackageList =
-            pkgs.runCommand "adunata-client-package-list" { nativeBuildInputs = [ tools.pnpm ]; }
-              ''
-                cp ${./client/package.json} package.json
-                cp ${./client/pnpm-lock.yaml} pnpm-lock.yaml
-                cp ${./client/pnpm-workspace.yaml} pnpm-workspace.yaml
-                export HOME=$TMPDIR
-                pnpm sbom --lockfile-only --sbom-format cyclonedx --sbom-spec-version 1.6 > $out
-              '';
-
-          sbomWith =
-            arguments:
-            pkgs.runCommand "adunata-sbom" { nativeBuildInputs = [ tools.python3 ]; } ''
-              python3 ${./dev/sbom.py} --version ${version} --license ${serverManifest.workspace.package.license} --crates ${crateList}/crates.json --client ${clientPackageList} --bundled ${client.bundledPackages} ${arguments} > $out
-            '';
-          archiveSbom = sbomWith "";
-          imageSbom = sbomWith "--image-packages ${
-            pkgs.writeText "adunata-image-packages.json" (
-              builtins.toJSON (
-                map (entry: {
-                  inherit (entry) name;
-                  version = versionOf entry;
-                  licenses = licenseIdsOf entry;
-                  cpe = entry.cpe or (entry.package.meta.identifiers.cpe or null);
-                }) imagePackages
-              )
-            )
-          }";
-
-          sbom =
-            pkgs.runCommand "check-sbom"
-              {
-                nativeBuildInputs = [
-                  (tools.python3.withPackages (
-                    _:
-                    [
-                      tools.cyclonedx-python-lib
-                    ]
-                    ++ tools.cyclonedx-python-lib.optional-dependencies.json-validation
-                  ))
-                ];
-              }
-              ''
-                python3 ${./dev/validate_sbom.py} ${archiveSbom} ${imageSbom}
-                touch $out
-              '';
-
-          clientWithNotices = pkgs.runCommand "adunata-client-with-notices" { } ''
-            cp -r ${client} $out
-            chmod -R u+w $out
-            cat ${crateNotices}/licenses.txt >> $out/licenses.txt
-            printf '\nThe binary was built with Rust %s. licenses-rust.html next to this file holds the copyright notices of its standard library.\n' ${tools.rustc.version} >> $out/licenses.txt
-            cp ${rustStandardLibraryNotices} $out/licenses-rust.html
-          '';
-
-          rustStandardLibraryNotices = "${tools.rustc-prebuilt.unwrapped}/share/doc/rust/COPYRIGHT-library.html";
+          compliance = import ./nix/compliance.nix {
+            inherit
+              pkgs
+              craneLib
+              tools
+              project
+              client
+              ;
+            linuxImagePackages = (build (linuxPkgsOf pkgs)).imagePackages;
+            nixpkgsRevision = nixpkgs.rev;
+          };
+          inherit (compliance)
+            archiveSbom
+            clientWithNotices
+            imageNotices
+            imagePackages
+            versionOf
+            ;
 
           serverSource = pkgs.lib.fileset.toSource {
             root = ./server;
@@ -384,104 +312,6 @@
                 touch $out
               '';
 
-          imagePackages = [
-            {
-              name = "glibc";
-              package = pkgs.glibc;
-              licenseFiles = [
-                "LGPL-2.1.txt"
-                "GPL-2.0.txt"
-                "glibc-LICENSES.txt"
-              ];
-            }
-            {
-              name = "gcc";
-              package = pkgs.stdenv.cc.cc;
-              license = "GPL-3.0-or-later WITH GCC-exception-3.1";
-              licenseFiles = [
-                "GPL-3.0.txt"
-                "GCC-exception-3.1.txt"
-              ];
-            }
-            {
-              name = "xgcc";
-              package = pkgs.stdenv.cc.cc;
-              cpe = null;
-              license = "GPL-3.0-or-later WITH GCC-exception-3.1";
-              licenseFiles = [
-                "GPL-3.0.txt"
-                "GCC-exception-3.1.txt"
-              ];
-            }
-            {
-              name = "libidn2";
-              package = pkgs.libidn2;
-              licenseFiles = [
-                "LGPL-3.0.txt"
-                "GPL-3.0.txt"
-                "GPL-2.0.txt"
-              ];
-              source = {
-                version = "2.3.8";
-                url = "https://ftp.gnu.org/gnu/libidn/libidn2-2.3.8.tar.gz";
-                outputHash = "sha256-9VeRG/YXFiHh9y/zX1sYJbs1tS7UUyXc3ukx5dPAeHo=";
-              };
-            }
-            {
-              name = "libunistring";
-              package = pkgs.libunistring;
-              licenseFiles = [
-                "LGPL-3.0.txt"
-                "GPL-3.0.txt"
-              ];
-            }
-            {
-              name = "nss-cacert";
-              package = pkgs.cacert;
-              licenseFiles = [ "MPL-2.0.txt" ];
-            }
-          ];
-
-          versionOf = entry: (builtins.parseDrvName entry.package.name).version;
-          licenseIdsOf =
-            entry:
-            if entry ? license then
-              [ entry.license ]
-            else
-              map pkgs.lib.licenses.toSPDX (pkgs.lib.toList entry.package.meta.license);
-
-          imagePackageNotice =
-            entry:
-            let
-              source = entry.source or entry.package.src;
-              url = source.url or (builtins.head source.urls);
-            in
-            assert pkgs.lib.assertMsg ((source.version or (versionOf entry)) == versionOf entry)
-              "The source of ${entry.name} in imagePackages names version ${source.version or ""}, but the image contains ${versionOf entry}. Update url, outputHash and version of the source.";
-            ''
-              mkdir -p "$dir/${entry.name}"
-              ${pkgs.lib.concatMapStrings (file: ''
-                cp ${./nix/licenses}/${file} "$dir/${entry.name}/"
-              '') entry.licenseFiles}
-              cat > "$dir/${entry.name}/SOURCE" <<'EOF'
-              Package: ${entry.name} ${versionOf entry}
-              Licenses: ${pkgs.lib.concatStringsSep ", " (licenseIdsOf entry)}
-              Built by nixpkgs revision ${nixpkgs.rev} from the source
-              ${url}
-              with the hash ${source.outputHash}.
-              The revision of nixpkgs names every patch applied to that source.
-              EOF
-            '';
-
-          imageNotices = pkgs.runCommand "adunata-image-notices" { } ''
-            dir=$out/share/licenses
-            mkdir -p "$dir"
-            cp ${clientWithNotices}/licenses.txt ${clientWithNotices}/licenses-rust.html "$dir/"
-            cp ${./LICENSE} "$dir/LICENSE"
-            cp ${imageSbom} "$dir/sbom.cdx.json"
-            ${pkgs.lib.concatMapStrings imagePackageNotice imagePackages}
-          '';
-
           imageRoots = [
             server
             pkgs.cacert
@@ -498,7 +328,7 @@
                   | grep --invert-match '^adunata-' | sort --unique > actual
                 printf '%s' "$expected" | sort --unique > expected
                 if ! diff expected actual; then
-                  echo "The packages from nixpkgs in the image differ from imagePackages in flake.nix. Lines with > are in the image without an entry, lines with < are entries that the image no longer contains."
+                  echo "The packages from nixpkgs in the image differ from imagePackages in nix/compliance.nix. Lines with > are in the image without an entry, lines with < are entries that the image no longer contains."
                   exit 1
                 fi
                 touch $out
@@ -537,11 +367,15 @@
             image
             imageClosure
             imagePackages
-            imageSbom
-            sbom
             planning
             testsOnSchema
             nextSchema
+            ;
+          inherit (compliance)
+            crateNoticeLicenses
+            imageSbom
+            sbom
+            toolLicenses
             ;
 
           clippy = craneLib.cargoClippy (
@@ -621,11 +455,6 @@
         pkgs:
         let
           built = build pkgs;
-          builtForLinux =
-            build
-              nixpkgs.legacyPackages.${
-                builtins.replaceStrings [ "darwin" ] [ "linux" ] pkgs.stdenv.hostPlatform.system
-              };
           tools = toolsOf pkgs;
         in
         let
@@ -647,6 +476,7 @@
               rustToolchain
               ;
 
+            inherit (built) crateNoticeLicenses toolLicenses;
             inherit (built) clientLicenses clientPeers;
 
             projectVersion =
@@ -695,60 +525,6 @@
                   node --test ${./.github}/scripts/*.test.mjs
                   touch $out
                 '';
-
-            crateNoticeLicenses =
-              let
-                allowed =
-                  file: key:
-                  pkgs.lib.sort pkgs.lib.lessThan (pkgs.lib.attrByPath key [ ] (fromTOML (builtins.readFile file)));
-              in
-              pkgs.runCommand "check-crate-notice-licenses" { } (
-                if
-                  allowed ./server/about.toml [ "accepted" ] == allowed ./server/deny.toml [
-                    "licenses"
-                    "allow"
-                  ]
-                then
-                  "touch $out"
-                else
-                  ''
-                    echo "accepted in server/about.toml differs from licenses.allow in server/deny.toml. Keep both lists equal."
-                    exit 1
-                  ''
-              );
-
-            toolLicenses =
-              let
-                allowed = (fromTOML (builtins.readFile ./server/deny.toml)).licenses.allow ++ nixpkgsOnlyLicenses;
-                packages = builtins.attrValues tools ++ map (entry: entry.package) builtForLinux.imagePackages;
-                isAllowed = license: builtins.elem (license.spdxId or null) allowed;
-                problemsOf =
-                  package:
-                  let
-                    licenses = pkgs.lib.toList (package.meta.license or [ ]);
-                  in
-                  if licenses == [ ] then
-                    [ "${package.name} declares no license" ]
-                  else
-                    pkgs.lib.concatMap (
-                      license:
-                      if pkgs.lib.licenses.evaluateProperty isAllowed true license then
-                        [ ]
-                      else
-                        [ "${package.name} is under ${pkgs.lib.licenses.toSPDX license}, which no allowed list names" ]
-                    ) licenses;
-                problems = pkgs.lib.concatMap problemsOf packages;
-              in
-              pkgs.runCommand "check-tool-licenses" { } (
-                if problems == [ ] then
-                  "touch $out"
-                else
-                  ''
-                    printf '%s\n' ${pkgs.lib.escapeShellArgs problems}
-                    echo "Every tool from nixpkgs needs a license from server/deny.toml or from nixpkgsOnlyLicenses in flake.nix."
-                    exit 1
-                  ''
-              );
 
             nixFormatting = pkgs.runCommand "check-nix-formatting" { nativeBuildInputs = [ tools.nixfmt ]; } ''
               find ${self} -name '*.nix' -exec nixfmt --check {} +
@@ -879,9 +655,7 @@
         pkgs:
         let
           system = pkgs.stdenv.hostPlatform.system;
-          builtForLinux =
-            build
-              nixpkgs.legacyPackages.${builtins.replaceStrings [ "darwin" ] [ "linux" ] system};
+          builtForLinux = build (linuxPkgsOf pkgs);
           inherit (self.checks.${system}) integration;
         in
         pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
