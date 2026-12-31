@@ -33,7 +33,7 @@ export function ProjectAsked({ project, warnedAbove, onSent, onFailed }: Project
   const sections = useListSections()
   const projectGatherings = useListProjectGatherings(projectId)
   const [chosen, setChosen] = useState<boolean>()
-  const dialog = useDialogSubmission()
+  const dialog = useDialogSubmission(`projects/${projectId}/invite-again`)
   const handOnFocus = useHandOnFocus(dialog.triggerId)
   const [choice, setChoice] = useState<{ members: AskedMember[]; ticked: number[] }>()
   const lineUpFailed = failedToLoad(lineUp)

@@ -3052,6 +3052,24 @@ describe('dialog "Invite asked members again?"', () => {
     answers[0]!(accepted(2)())
     await expectNoticeInFocus('2 members invited.')
   })
+
+  it('invites nobody a second time when the organizer leaves the page during the send and comes back', async () => {
+    const answers: ((response: Response) => void)[] = []
+    const state = askedServer(askedMembers(2), () => new Promise((resolve) => answers.push(resolve)))
+    const { router } = renderApp('/projects/7')
+    await userEvent.click(sendAgain(await openAskedDialog()))
+    await waitFor(() => expect(answers).toHaveLength(1))
+    await act(() => router.navigate({ to: '/projects/$projectId/edit', params: { projectId: '7' } }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    act(() => router.history.back())
+    const button = await screen.findByRole('button', { name: 'Invite again' })
+    expect(isLocked(button)).toBe(true)
+    await userEvent.click(button)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    answers[0]!(accepted(2)())
+    await waitFor(() => expect(isLocked(screen.getByRole('button', { name: 'Invite again' }))).toBe(false))
+    expect(state.sent).toHaveLength(1)
+  })
 })
 
 describe('result of "Invite again" for several asked members', () => {
