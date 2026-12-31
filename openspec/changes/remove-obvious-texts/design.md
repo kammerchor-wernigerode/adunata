@@ -25,7 +25,11 @@ See `proposal.md` for the motivation and the specs for the behavior. These facts
 
 ### Decisions of the issue
 
-These are settled and the specs carry them: all texts of the table go without a replacement, also for screen readers. The deadline keeps its legend and its question. The staffing block keeps its boxes, their groups of five and its legend. "Active" and "Organizer" still appear only when an organizer edits a member. The list of members of a section keeps its legend, its search and its status line. The page of a gathering keeps "Last day to answer" with its day. Empty states and their calls to action stay.
+These are settled and the specs carry them: all texts of the table go without a replacement, also for screen readers. The accessible names of the two checkboxes for the marks are the one exception, as the next decision says. The deadline keeps its legend and its question. The staffing block keeps its boxes, their groups of five and its legend. "Active" and "Organizer" still appear only when an organizer edits a member. The list of members of a section keeps its legend, its search and its status line. The page of a gathering keeps "Last day to answer" with its day. Empty states and their calls to action stay.
+
+### Accessible names that tell the checkboxes for the marks apart
+
+Without their hints, both checkboxes for the marks would have the name "Not fixed yet" in English, and in German names that differ only in the ending of the first word. Each gets an `aria-label` from a catalog key of its own that says what it covers. The name starts with the visible label, so that voice control finds the checkbox by the words on screen. The visible label stays, and no hint comes back. A hidden description was rejected, because voice control does not use it and the issue rules it out. A group around the places and their checkbox was rejected too, because a list of the form controls would still show the same name twice.
 
 ### A description only while there is one
 
@@ -49,6 +53,6 @@ No section of `docs/arc42/` changes, because none names these texts. No decision
 
 ## Risks / Trade-offs
 
-- [In English both checkboxes for the marks have the name "Not fixed yet", and without the hints a screen reader tells them apart only by their place.] → Accepted, because the issue rules out a hidden description. Each stands directly after the fields it belongs to, and the German names differ.
-- [Tests find these two checkboxes by their description.] → They find them by their order in the form instead.
+- [The accessible name of a checkbox for a mark and its visible label are two texts that can drift apart.] → Both keys stand next to each other in the catalogs, and the tests compare the start of the name with the visible label in both languages.
+- [Tests find these two checkboxes by their description.] → They find them by their accessible names instead.
 - [The skeleton of the staffing block keeps the height of the old line and the page moves once it has loaded.] → The line goes from the skeleton too.

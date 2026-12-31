@@ -61,11 +61,15 @@ The form of a gathering SHALL show a time field "Start (optional)", in German "B
 - **THEN** the last day follows as before and both times stay
 
 ### Requirement: Checkboxes for the marks in the form
-The form of a gathering SHALL show the checkbox "Not fixed yet", in German "Stehen noch nicht fest", directly below the field of the places, and the checkbox "Not fixed yet", in German "Steht noch nicht fest", below start and end and above the day strip. Neither SHALL carry a hint or an accessible description.
+The form of a gathering SHALL show the checkbox "Not fixed yet", in German "Stehen noch nicht fest", directly below the field of the places, and the checkbox "Not fixed yet", in German "Steht noch nicht fest", below start and end and above the day strip. Neither SHALL carry a hint or an accessible description. The accessible name of the first SHALL be "Not fixed yet: places", in German "Stehen noch nicht fest: Orte", and that of the second "Not fixed yet: start and end", in German "Steht noch nicht fest: Beginn und Ende".
 
 #### Scenario: New gathering
 - **WHEN** an organizer opens the form for a new gathering
 - **THEN** both checkboxes have no tick, no `aria-describedby` and no text below them that explains them
+
+#### Scenario: Names that differ
+- **WHEN** a person who uses a screen reader lists the checkboxes of the form
+- **THEN** the list holds "Not fixed yet: places" and "Not fixed yet: start and end", in German "Stehen noch nicht fest: Orte" and "Steht noch nicht fest: Beginn und Ende", while the visible labels hold no place, start or end
 
 #### Scenario: Stored marks
 - **WHEN** an organizer opens the form of a gathering whose days are marked and whose places are not

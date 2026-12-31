@@ -14,7 +14,7 @@ Several pages explain what people already see: a hint repeats the name of its ch
 - The page that confirms a sign-in loses the sentence about the button.
 - The response page of an ended gathering loses the sentence that the response can no longer change. After the deadline, the response page and the card of a project lose the sentence that only a decline is left.
 
-No other text, placeholder, tooltip or hidden description replaces them. The names and the behavior of all fields stay.
+No other text on screen, placeholder, tooltip or hidden description replaces them. The two checkboxes "Not fixed yet" keep their visible labels and get accessible names of their own, "Not fixed yet: places" and "Not fixed yet: start and end", because without the hints people who use a screen reader or voice control could not tell them apart. The names of all other fields and the behavior of all fields stay.
 
 ## Capabilities
 
