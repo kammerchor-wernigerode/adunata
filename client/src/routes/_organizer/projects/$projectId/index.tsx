@@ -84,6 +84,10 @@ function ProjectPage() {
     const changedByMails = { predicate: ({ queryKey }: { queryKey: QueryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) }
     void queryClient.cancelQueries({ ...changedByMails, type: 'active' }, { silent: true })
     void queryClient.invalidateQueries(changedByMails)
+    for (const unshown of queryClient.getQueryCache().findAll({ ...changedByMails, type: 'inactive', fetchStatus: 'fetching' })) {
+      void unshown.cancel({ silent: true })
+      unshown.fetch().catch(() => undefined)
+    }
   }
 
   async function showSent(message: Message, changed: QueryKey[]) {

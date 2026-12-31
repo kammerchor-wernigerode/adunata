@@ -7,9 +7,11 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { getListLineUpQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringCountsMockHandler,
+  getGetGatheringMockHandler,
   getGetLineUpEntryMockHandler,
   getLegalLinksMockHandler,
   getListInvitationsMockHandler,
@@ -23,7 +25,7 @@ import {
   getListShortlistMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
-import type { AskedMember, Gathering, LineUpMember, ListedProject, Member, ProjectGathering, ProjectGatherings, Section, ShortlistedMember } from '@/api/generated/model'
+import type { AskedMember, Gathering, GatheringLineUpMember, LineUpMember, ListedProject, Member, ProjectGathering, ProjectGatherings, Section, ShortlistedMember } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { hasFailed } from '@/lib/source'
 import type { Translate } from '@/l10n/translate'
@@ -2064,6 +2066,31 @@ describe('action "Notify line-up" of a project', () => {
     expect(heldReads).toHaveLength(1)
     heldReads.forEach((answer) => answer(HttpResponse.json(gatherings)))
   })
+
+  it('shows the notified members at a gathering whose first read of the line-up started before the send', async () => {
+    signedIn([spanned(1)])
+    const answers: ((response: Response) => void)[] = []
+    notificationCalls(notifiableMembers(2), () => new Promise((resolve) => answers.push(resolve)))
+    const ben: GatheringLineUpMember = { invitationId: 42, memberId: 2, firstName: 'Ben', lastName: 'Adler', sectionId: null, active: true, status: 'pending', notified: false, takenOut: false }
+    const reads: ((response: Response) => void)[] = []
+    server.use(
+      getGetGatheringMockHandler(rehearsal),
+      http.get('*/api/gatherings/31/line-up', () =>
+        reads.length > 0 ? HttpResponse.json([{ ...ben, notified: true }]) : new Promise<Response>((resolve) => reads.push(resolve)),
+      ),
+    )
+    const { router, queryClient } = renderApp('/projects/7')
+    const dialog = await openNotification(2)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Notify' }))
+    await waitFor(() => expect(answers).toHaveLength(1))
+    act(() => void router.navigate({ to: '/gatherings/$gatheringId/line-up', params: { gatheringId: '31' } }))
+    await waitFor(() => expect(reads).toHaveLength(1))
+    answers[0]!(HttpResponse.json({ count: 2 }, { status: 201 }))
+    await waitFor(() => expect(queryClient.getQueryData(getListLineUpQueryKey(7))).toMatchObject({ data: [{ notifiable: false }, { notifiable: false }] }))
+    reads[0]!(HttpResponse.json([ben]))
+    await screen.findByRole('heading', { level: 1, name: 'Line-up at Probe' })
+    expect(screen.getByRole('checkbox', { name: /Ben Adler/ }).closest('li')!.textContent).not.toContain('not notified yet')
+  })
 })
 
 const sessionExpired = () => new HttpResponse(null, { status: 401 })
@@ -2930,7 +2957,8 @@ describe('result of "Send invitations"', () => {
     await waitFor(() => expect(openings).toHaveLength(1))
     answers[0]!(HttpResponse.json({ count: 2 }, { status: 201 }))
     await headingBehind('Shortlisted (0)')
-    openings[0]!(HttpResponse.json({ ...oratorio, id: 8, name: 'Passion' }))
+    await waitFor(() => expect(openings).toHaveLength(2))
+    openings[1]!(HttpResponse.json({ ...oratorio, id: 8, name: 'Passion' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Passion' })).toBeTruthy()
   })
 
