@@ -59,15 +59,15 @@ An organizer SHALL sign in by entering a mail address and opening the link that 
 - **THEN** Adunata starts no session and offers "Request a new link", in German "Neuen Link anfordern", which shows the request with its heading "Sign in", in German "Anmelden", in keyboard focus
 
 ### Requirement: Sign-in mail
-The sign-in mail SHALL be written in the language of the organizer. Its HTML part SHALL show the subject as a heading, the greeting, the sentence that the link works once within one hour followed by the sentence of the sent state to open it on the device the organizer wants to work on, the button "Sign in to Adunata", in German "Bei Adunata anmelden", with the sign-in link and the sentence to ignore the mail when no sign-in was requested. It SHALL show no place and no day strip.
+The sign-in mail SHALL use the language of the organizer. Its HTML part SHALL show the heading "Your sign-in link", in German "Dein Anmeldelink", the greeting, the sentence that the link works once within one hour followed by the sentence of the sent state to open it on the device the organizer wants to work on, the button "Sign in now", in German "Jetzt anmelden", with the sign-in link and the sentence to ignore the mail when no sign-in was requested. It SHALL show no place and no day strip.
 
 #### Scenario: Content of the sign-in mail
 - **WHEN** an organizer whose language is German requests a sign-in link and the operator set no name of the ensemble
-- **THEN** the HTML part shows the heading "Your sign-in link for Adunata", in German "Dein Anmeldelink für Adunata", reads "open this link within one hour to sign in to Adunata. It works once. Open it on the device you want to work on.", in German "öffne diesen Link innerhalb einer Stunde, um dich bei Adunata anzumelden. Er funktioniert einmal. Öffne ihn auf dem Gerät, auf dem du arbeiten willst.", and "If you did not ask to sign in, ignore this mail.", in German "Wenn du keine Anmeldung angefordert hast, ignoriere diese Mail.", holds a link with the label "Sign in to Adunata", in German "Bei Adunata anmelden", whose target is the sign-in link and holds no day strip
+- **THEN** the HTML part shows the heading "Your sign-in link", in German "Dein Anmeldelink", reads "open this link within one hour to sign in. It works once. Open it on the device you want to work on.", in German "öffne diesen Link innerhalb einer Stunde, um dich anzumelden. Er funktioniert einmal. Öffne ihn auf dem Gerät, auf dem du arbeiten willst.", and "If you did not ask to sign in, ignore this mail.", in German "Wenn du keine Anmeldung angefordert hast, ignoriere diese Mail.", holds a link with the label "Sign in now", in German "Jetzt anmelden", whose target is the sign-in link and holds no day strip
 
 #### Scenario: Sign-in mail with the name of the ensemble
 - **WHEN** the operator set the name of the ensemble and an organizer requests a sign-in link
-- **THEN** the subject, heading, sentence and button of the mail follow the requirements on the sign-in mail with the name in the capability `mail-delivery`
+- **THEN** the subject, heading, sentence and button of the mail follow the requirements on the subject, heading, sentence and button of the sign-in mail in the capability `mail-delivery`
 
 #### Scenario: Legal links in the sign-in mail
 - **WHEN** the operator set the address of a privacy notice and of an imprint and an organizer whose language is English requests a sign-in link
@@ -183,7 +183,7 @@ When sign-out fails, the client SHALL name the failure directly above the trigge
 
 #### Scenario: Sign-out fails
 - **WHEN** an organizer chooses sign-out and the server answers with status 500
-- **THEN** the menu closes, the organizer stays on the page, "Adunata could not do this. If it happens again, tell the operator the error {id}." stands directly above the trigger and the trigger has the focus
+- **THEN** the menu closes, the organizer stays on the page, "This did not work. If it happens again, tell the operator the error {id}." stands directly above the trigger and the trigger has the focus
 
 #### Scenario: Sign-out fails in the dialog
 - **WHEN** an organizer chooses sign-out in the dialog "Menu", the server answers with an error and the window then widens from 390 px to 1280 px
@@ -191,7 +191,7 @@ When sign-out fails, the client SHALL name the failure directly above the trigge
 
 #### Scenario: Sign-out fails after the dialog was closed
 - **WHEN** an organizer chooses sign-out in the dialog "Menu" at 390 px, closes the dialog and the server then answers with status 500
-- **THEN** the header shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and the button "Menu" keeps the focus
+- **THEN** the header shows "This did not work. If it happens again, tell the operator the error {id}." and the button "Menu" keeps the focus
 
 ### Requirement: Role saved after the member
 The form of a member SHALL save the fields of the member first and the organizer role after them, and the role only when its checkbox changed. When Adunata refuses the role, the saved fields SHALL stay and the form SHALL stay open, SHALL show the reason at the checkbox of the role as its description and SHALL move the keyboard focus to it. The form SHALL send nothing when the checkbox of the role is on while the checkbox "Active", in German "Aktiv", is off.
@@ -214,7 +214,7 @@ The form of a member SHALL save the fields of the member first and the organizer
 
 #### Scenario: Request for the role fails
 - **WHEN** an organizer saves a member with a changed role and the server answers the request for the role with status 500
-- **THEN** the fields of the member are saved, the form stays open and shows "Adunata could not do this. If it happens again, tell the operator the error {id}.", in German "Adunata konnte das nicht ausführen. Passiert es wieder, nenne dem Betreiber den Fehler {id}.", where it shows that text for a save that failed
+- **THEN** the fields of the member are saved, the form stays open and shows "This did not work. If it happens again, tell the operator the error {id}.", in German "Das hat nicht geklappt. Passiert es wieder, nenne dem Betreiber den Fehler {id}.", where it shows that text for a save that failed
 
 ### Requirement: Roles in the member list
 The member list SHALL read who holds the organizer role apart from the members and SHALL show the label of the role for each member who holds it. When the roles cannot be read, the member list and the form of a member SHALL show the error that they show when the members cannot be read.
@@ -532,3 +532,37 @@ The remembered address SHALL go once a sign-in has used it and when the organize
 #### Scenario: Failed confirmation
 - **WHEN** a person confirms an expired sign-in link, requests a new one and signs in with it in the same browser
 - **THEN** the remembered page opens
+
+### Requirement: Grant only by a current organizer
+A grant of the organizer role SHALL take effect only if the acting organizer still holds the role when the grant takes effect. A grant that arrives while the acting organizer is losing the role SHALL wait for the outcome. If the acting organizer lost the role, Adunata SHALL store no role and SHALL answer with status 401, whatever the state of the member who was to get the role.
+
+#### Scenario: Own role during a revocation
+- **WHEN** the revocation of an organizer's role waits for a sign-in mail of that organizer in delivery, the organizer sends a grant of the role to themselves and the delivery then ends
+- **THEN** the revocation succeeds, the grant is answered with status 401 and the member does not hold the role
+
+#### Scenario: Role for another member during a revocation
+- **WHEN** an organizer sends a grant of the role to another active member while a revocation of the organizer's own role has not finished, and the revocation then succeeds
+- **THEN** the grant is answered with status 401 and neither of the two holds the role
+
+#### Scenario: Acting organizer deactivated
+- **WHEN** an organizer sends a grant of the role, once to themselves and once to another active member, while a deactivation of the organizer has not finished, and the deactivation then succeeds
+- **THEN** each grant is answered with status 401 and stores no role
+
+#### Scenario: Acting organizer deleted
+- **WHEN** an organizer sends a grant of the role, once to themselves and once to another active member, while the deletion of the organizer has not finished, and the deletion then succeeds
+- **THEN** each grant is answered with status 401 and stores no role
+
+#### Scenario: Revocation that fails
+- **WHEN** an organizer sends a grant of the role to an active member while a revocation of the organizer's own role has not finished, and the revocation fails and is rolled back
+- **THEN** the grant succeeds and both hold the role
+
+#### Scenario: Grant by an organizer who keeps the role
+- **WHEN** an organizer sends a grant of the role to an active member while the revocation of another organizer's role has not finished, and the revocation then succeeds
+- **THEN** the grant succeeds, the member holds the role and the other organizer does not
+
+### Requirement: Confirmation of a sign-in link
+A sign-in link SHALL open a section with the heading "Confirm sign-in", in German "Anmeldung bestätigen", and the button "Sign in", in German "Anmelden", without a sentence between them. The button SHALL have the focus and the heading as its accessible description.
+
+#### Scenario: Open a sign-in link
+- **WHEN** someone opens a sign-in link
+- **THEN** the section holds only the heading "Confirm sign-in" and the button "Sign in", the button has the focus, and a screen reader reads "Confirm sign-in" as its description

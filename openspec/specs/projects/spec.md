@@ -143,7 +143,7 @@ A save that fails for a reason that no field explains SHALL show the text that "
 
 #### Scenario: Unexpected failure
 - **WHEN** the server answers a save with status 500
-- **THEN** the alert region shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and both fields keep their values
+- **THEN** the alert region shows "This did not work. If it happens again, tell the operator the error {id}." and both fields keep their values
 
 ### Requirement: Alert after saving a project
 "Save" SHALL open the page of the project with a success alert "Weihnachtsoratorium was saved.", in German "Weihnachtsoratorium ist gespeichert.", that carries `data-arrival-focus` and so gets the focus. The name SHALL travel in the state of the navigation, never in the address of the page. Opening the page of a project any other way SHALL show no such alert.
@@ -161,7 +161,7 @@ A save that fails for a reason that no field explains SHALL show the text that "
 - **THEN** the page of the project shows no alert about a saved project
 
 ### Requirement: Deleting a project
-Deleting a project SHALL delete its line-up, its asked members with their stored declines, every link to it and every mail of the project, and keep every invitation. It SHALL delete all of them and the project in one action or nothing at all. After the confirmation of the question Adunata SHALL delete the project and open the gathering list with its notice.
+Deleting a project SHALL delete its shortlist, its line-up, its asked members with their stored declines, every link to it and every mail of the project, and keep every invitation. It SHALL delete all of them and the project in one action or nothing at all. After the confirmation of the question Adunata SHALL delete the project and open the gathering list with its notice.
 
 #### Scenario: Delete
 - **WHEN** an organizer presses "Delete project" in the form of the project Weihnachtsoratorium and confirms the question
@@ -175,34 +175,38 @@ Deleting a project SHALL delete its line-up, its asked members with their stored
 - **WHEN** an organizer deletes a project with an asked member who declined one of its gatherings
 - **THEN** the asked member, the stored decline and the link to the project are gone and the outbox of mails holds no new mail
 
+#### Scenario: Deleting removes the shortlist
+- **WHEN** an organizer deletes a project that shortlists two members
+- **THEN** the project and its shortlist are gone and both members stay
+
 #### Scenario: Deleting removes the mails of the project
 - **WHEN** an organizer deletes a project with a sent mail and a waiting mail of the project
 - **THEN** both mails are gone and the gatherings of the project stay
 
 #### Scenario: Database fails in the middle of a deletion
 - **WHEN** an organizer deletes a project and the database fails after the line-up is removed
-- **THEN** Adunata answers with status 500, and the project, its line-up, its asked members, its links and its mails are all still there
+- **THEN** Adunata answers with status 500, and the project, its shortlist, its line-up, its asked members, its links and its mails are all still there
 
 ### Requirement: Failed deletion of a project
 A failed deletion of a project SHALL show the text that "Text of a failed action" of `user-interface` gives in the open question, and the project SHALL stay.
 
 #### Scenario: Deletion fails
 - **WHEN** the server answers the deletion with status 500
-- **THEN** the question stays open and shows "Adunata could not do this. If it happens again, tell the operator the error {id}.", and the form stays behind it
+- **THEN** the question stays open and shows "This did not work. If it happens again, tell the operator the error {id}.", and the form stays behind it
 
 ### Requirement: Sentence of consequence of deleting a project
-The section "Delete project", in German "Projekt löschen", SHALL show one sentence of consequence below its heading. It SHALL start with "This also removes the line-up, the asked members and the links to the project.", in German "Das entfernt auch Mitwirkende, Angefragte und die Links zum Projekt.".
+The section "Delete project", in German "Projekt löschen", SHALL show one sentence of consequence below its heading. It SHALL start with "This also removes the shortlist, the line-up, the asked members and the links to the project.", in German "Das entfernt auch Vorgemerkte, Mitwirkende, Angefragte und die Links zum Projekt.".
 
 #### Scenario: Sentence without a gathering
 - **WHEN** an organizer opens the form of a project without a gathering
-- **THEN** the section "Delete project" reads "This also removes the line-up, the asked members and the links to the project."
+- **THEN** the section "Delete project" reads "This also removes the shortlist, the line-up, the asked members and the links to the project."
 
 ### Requirement: Gatherings in the sentence of consequence
 For a project with several gatherings the sentence of consequence SHALL then read "The 4 gatherings stay with everyone who stands at them.", in German "Die 4 Treffen bleiben mit allen, die daran stehen.", with the number of gatherings. For a project with one gathering the sentence of consequence SHALL then read "The gathering stays with everyone who stands at it.", in German "Das Treffen bleibt mit allen, die daran stehen.".
 
 #### Scenario: Sentence of consequence
 - **WHEN** an organizer opens the form of a project with 4 gatherings, then of a project with one gathering and then of a project without a gathering
-- **THEN** the section "Delete project" reads "This also removes the line-up, the asked members and the links to the project. The 4 gatherings stay with everyone who stands at them.", then "This also removes the line-up, the asked members and the links to the project. The gathering stays with everyone who stands at it." and then "This also removes the line-up, the asked members and the links to the project."
+- **THEN** the section "Delete project" reads "This also removes the shortlist, the line-up, the asked members and the links to the project. The 4 gatherings stay with everyone who stands at them.", then "This also removes the shortlist, the line-up, the asked members and the links to the project. The gathering stays with everyone who stands at it." and then "This also removes the shortlist, the line-up, the asked members and the links to the project."
 
 ### Requirement: Page of a project
 The page SHALL live at `/projects/<id>` in the whole frame, beyond which only its two groups reach, and SHALL have no tiles and no key figures. Its head SHALL show the name as `h1` and directly below it, muted, the span and the number of gatherings as one block with the name, such as "Fri, December 4 – Sun, December 20, 2026, 4 gatherings", in German "Fr., 4. – So., 20. Dezember 2026, 4 Treffen", with the span as `gathering-saved` writes it and the number as `gatherings-count` writes it.
@@ -316,11 +320,11 @@ Past and cancelled gatherings SHALL stand in a collapsed area "Past and cancelle
 - **THEN** three rows stand open, "More upcoming gatherings (2)" and "Past and cancelled (3)" are collapsed, and expanding the second shows the three rows
 
 ### Requirement: Page of a project without a gathering
-Without a gathering the section SHALL show "No gatherings yet. Create one or tick this project in the form of an existing gathering.", in German "Noch keine Treffen. Lege eines an oder hake dieses Projekt im Formular eines vorhandenen Treffens an.", and "Create gathering" SHALL be the one action of the page with the variant `primary`.
+Without a gathering the section SHALL show "No gatherings yet. Create one or tick this project in the form of an existing gathering.", in German "Noch keine Treffen. Lege eines an oder hake dieses Projekt im Formular eines vorhandenen Treffens an.", and "Create gathering" SHALL have the variant `outline`, because "Shortlist members" is the primary button of the page.
 
 #### Scenario: No gathering
 - **WHEN** an organizer opens the page of a project without a gathering
-- **THEN** the section "Gatherings" shows "No gatherings yet. Create one or tick this project in the form of an existing gathering." and "Create gathering" with the variant `primary`
+- **THEN** the section "Gatherings" shows "No gatherings yet. Create one or tick this project in the form of an existing gathering." and "Create gathering" with the variant `outline`
 
 ### Requirement: Failed load of the gatherings of a project
 A failed load of the gatherings SHALL show the failure of a load with a way to try again.
@@ -523,11 +527,11 @@ On the update to this version, each active member who enters a line-up SHALL get
 - **THEN** the member is in the line-up of the project and has no invitation at the further gathering
 
 ### Requirement: Section "Line-up" on the page of a project
-Below the section "Gatherings" the page of a project SHALL show the section "Line-up". Its heading SHALL be an `h2` with the count, "Line-up (25)", in German "Mitwirkende (25)", counting inactive members. Below the heading, muted and only while the line-up has an inactive member, the section SHALL read "one of them inactive", in German "davon eines inaktiv", or "2 of them inactive", in German "davon 2 inaktiv".
+Below the section "Shortlisted" the page of a project SHALL show the section "Line-up". Its heading SHALL be an `h2` with the count, "Line-up (25)", in German "Mitwirkende (25)", counting inactive members. Below the heading, muted and only while the line-up has an inactive member, the section SHALL read "one of them inactive", in German "davon eines inaktiv", or "2 of them inactive", in German "davon 2 inaktiv".
 
 #### Scenario: Count with inactive members
 - **WHEN** an organizer opens the page of a project whose line-up holds 25 members, 2 of them inactive
-- **THEN** the section reads "Line-up (25)" as `h2`, "2 of them inactive" muted below it and offers "Invite members" and then "Set line-up"
+- **THEN** the section reads "Line-up (25)" as `h2`, "2 of them inactive" muted below it and offers "Set line-up"
 
 #### Scenario: One inactive member
 - **WHEN** the line-up holds 5 members and one of them is inactive
@@ -538,18 +542,22 @@ Below the section "Gatherings" the page of a project SHALL show the section "Lin
 - **THEN** the section shows no line about inactive members
 
 ### Requirement: Actions of the section "Line-up"
-After its heading and the line about inactive members the section "Line-up" SHALL show its actions. First SHALL stand "Invite members", in German "Mitglieder einladen", with the primary variant as "Action "Invite members" in the section "Line-up"" describes. Last SHALL stand "Set line-up", in German "Mitwirkende festlegen", with the variant `outline`, which opens the page "Set line-up".
+After its heading and the line about inactive members the section "Line-up" SHALL show its actions. Last SHALL stand "Set line-up", in German "Mitwirkende festlegen", with the variant `outline`, which opens the page "Set line-up". The section SHALL offer no action that invites members, because the section "Shortlisted" does.
 
 #### Scenario: Order of the actions
 - **WHEN** an organizer opens the page of a project without a recipient of the notification or of the reminder
-- **THEN** the section "Line-up" offers "Invite members" with the primary variant and then "Set line-up" with the variant `outline`, which opens the page "Set line-up"
+- **THEN** the section "Line-up" offers only "Set line-up", which opens the page "Set line-up", with the variant `outline`
+
+#### Scenario: No gathering takes responses
+- **WHEN** an organizer opens the page of a project without a gathering and with nobody shortlisted
+- **THEN** the page shows neither "Invite members" nor "Create an upcoming gathering first."
 
 ### Requirement: Place of "Remind line-up" among the actions of the section "Line-up"
-While the project has a recipient of the reminder, "Remind line-up ({count})" SHALL stand between "Invite members" and "Set line-up" with the variant `outline`, as "Action "Remind line-up" in the section "Line-up"" describes.
+While the project has a recipient of the reminder, "Remind line-up ({count})" SHALL stand before "Set line-up" with the variant `outline`, as "Action "Remind line-up" in the section "Line-up"" describes.
 
 #### Scenario: Order with a recipient of the reminder
 - **WHEN** an organizer opens the page of a project with 3 recipients of the reminder
-- **THEN** the section "Line-up" offers "Invite members", "Remind line-up (3)" and "Set line-up" in this order
+- **THEN** the section "Line-up" offers "Remind line-up (3)" and then "Set line-up"
 
 ### Requirement: Members in the section "Line-up"
 The section SHALL list the members in groups by section, in the order of the sections, with "No section ({count})", in German "Ohne Register ({count})", last. Each group SHALL have an `h3` with name and count, such as "Alto (6)", in German "Alt (6)", followed by the names as a `ul`, alphabetical by last name. Without any section in the ensemble the names SHALL stand as one list without groups.
@@ -792,7 +800,7 @@ A failed save of the line-up SHALL show the text that "Text of a failed action" 
 
 #### Scenario: Failed save
 - **WHEN** the server answers "Save" with status 500
-- **THEN** the region of the bar shows "Adunata could not do this. If it happens again, tell the operator the error {id}.", every tick stays, and ticking another row hides the error
+- **THEN** the region of the bar shows "This did not work. If it happens again, tell the operator the error {id}.", every tick stays, and ticking another row hides the error
 
 ### Requirement: Narrow page "Set line-up"
 A name of 100 characters on the page "Set line-up" SHALL break and never be cut. At 320 px and at 390 px with text at 200 % the page SHALL scroll only vertically.
@@ -816,7 +824,7 @@ The first mail of the project to a member outside its line-up SHALL make the mem
 - **THEN** the member is asked, has no invitation at either gathering, is not in the line-up of the project and the outbox of mails holds one mail of the project to the member
 
 ### Requirement: Ending the asking and listing asked members
-A member SHALL stop being asked by joining the line-up, through "Stop asking" and when an organizer takes the member out of the line-up. The selection of members for a project, the section "Asked" of the page of the project and the page of one member in the project SHALL show asked members.
+A member SHALL stop being asked by joining the line-up, through "Stop asking" and when an organizer takes the member out of the line-up. The page "Shortlist members", the section "Asked" of the page of the project and the page of one member in the project SHALL show asked members.
 
 #### Scenario: Asked members listed
 - **WHEN** an organizer reads `GET /api/projects/{id}/asked` after Mia Zander was invited to the project and declined one gathering
@@ -1093,7 +1101,7 @@ After the first Yes or Maybe of an asked member, the card where the member saved
 - **THEN** the third card reads "Your response: Yes, without a car. With it you are now in the line-up." and the paragraph at the top reads the text for a member of the line-up
 
 ### Requirement: Closed cards
-After the deadline a card SHALL show an asked member `response-deadline-passed-title` and `response-deadline-passed` without a form, and a member of the line-up `response-deadline-passed`, `response-decline-only` and the form that only declines. A begun gathering SHALL show `invitation-closed-begun-title` and `invitation-closed-begun`, with `response-yours` when a response is stored. A cancelled gathering SHALL be a flat card with `invitation-state-cancelled` and no form.
+After the deadline a card SHALL show an asked member `response-deadline-passed-title` and `response-deadline-passed` without a form, and a member of the line-up `response-deadline-passed` and the form that only declines. A begun gathering SHALL show `invitation-closed-begun-title` and `invitation-closed-begun`, with `response-yours` when a response is stored. A cancelled gathering SHALL be a flat card with `invitation-state-cancelled` and no form.
 
 #### Scenario: Deadline passed for an asked member
 - **WHEN** an asked member opens the link while the deadline of a gathering has passed
@@ -1101,7 +1109,7 @@ After the deadline a card SHALL show an asked member `response-deadline-passed-t
 
 #### Scenario: Deadline passed for a member of the line-up
 - **WHEN** a member of the line-up opens the link while the deadline of a gathering has passed
-- **THEN** its card reads "You can only decline now." and offers only "I decline"
+- **THEN** its card reads "The deadline has passed" and "Responses were possible until the end of {day}." without a further sentence in that paragraph, and offers only "I decline"
 
 #### Scenario: Begun
 - **WHEN** a member who accepted without a car opens the link after the first day of a gathering has begun
@@ -1116,7 +1124,7 @@ A failed save that no field explains SHALL show the text that "Text of a failed 
 
 #### Scenario: Server fails
 - **WHEN** the server answers the save of a card with status 500
-- **THEN** the card shows "Adunata could not do this. If it happens again, tell the operator the error {id}." in its alert region and keeps every entered value
+- **THEN** the card shows "This did not work. If it happens again, tell the operator the error {id}." in its alert region and keeps every entered value
 
 ### Requirement: Cards save on their own
 Each card SHALL save on its own with its own "Save response". Several cards SHALL be open at once. A card SHALL keep its entries when another card saves.
@@ -1127,7 +1135,7 @@ Each card SHALL save on its own with its own "Save response". Several cards SHAL
 
 #### Scenario: Reload fails after a save
 - **WHEN** a member enters a comment on the first card, saves the second and the page then fails to load again
-- **THEN** every card stays with the comment on the first card and a warning above the first section says "Adunata did not answer. You see the last state." with "Try again"
+- **THEN** every card stays with the comment on the first card and a warning above the first section says "The server did not answer. You see the last state." with "Try again"
 
 #### Scenario: Warning below an open card
 - **WHEN** that warning stands and the form of the first card is open
@@ -1606,20 +1614,6 @@ A gathering SHALL take responses while it is not cancelled, has not begun and it
 - **WHEN** a project has one upcoming gathering whose deadline passed yesterday and one cancelled upcoming gathering
 - **THEN** the project has no gathering that takes responses
 
-### Requirement: Action "Invite members" in the section "Line-up"
-The section "Line-up" of the page of a project SHALL offer "Invite members", in German "Mitglieder einladen", as its first action, as a button with the primary variant that opens the selection of members for this project at `/projects/<id>/invite`.
-
-#### Scenario: Button opens the selection
-- **WHEN** an organizer opens the page of a project with an upcoming gathering whose deadline has not passed and chooses "Invite members"
-- **THEN** the page `/projects/<id>/invite` opens
-
-### Requirement: Button "Invite members" without an open gathering
-Without a gathering of the project that takes responses the button SHALL be disabled with `aria-disabled="true"`, SHALL stay focusable, SHALL open nothing when pressed and SHALL have the sentence "Create an upcoming gathering first.", in German "Lege zuerst ein kommendes Treffen an.", below it as its `aria-describedby`.
-
-#### Scenario: Button disabled with its reason
-- **WHEN** an organizer opens the page of a project whose only gatherings are cancelled, have begun or have a passed deadline
-- **THEN** "Invite members" carries `aria-disabled="true"`, can take the focus, has the paragraph "Create an upcoming gathering first." below it as its description and pressing it leaves the page as it is
-
 ### Requirement: No mail on creating a project or a gathering
 Creating a project or a gathering SHALL send no mail.
 
@@ -1627,130 +1621,12 @@ Creating a project or a gathering SHALL send no mail.
 - **WHEN** an organizer creates a project and then a gathering in it
 - **THEN** the outbox of mails holds no new mail
 
-### Requirement: Selection of members for a project
-The page at `/projects/<id>/invite` SHALL be the selection of members of a gathering with its steps "Choice" and "Check", the preselection, the search, the view, the status line and the history of the steps as "Invite active members" and the requirements after it in `invitations` describe them, with the differences this requirement names. Opening the page while no gathering of the project takes responses SHALL lead to the page of the project.
-
-#### Scenario: No gathering takes responses
-- **WHEN** an organizer opens `/projects/<id>/invite` for a project whose only upcoming gathering has a passed deadline
-- **THEN** the page of the project opens
-
-### Requirement: Heading line of the selection of members for a project
-Below the heading "Invite members", in German "Mitglieder einladen", the step "Choice" SHALL say in muted text "to {name} with {count} upcoming gatherings", in German "zum Projekt {name} mit {count} kommenden Treffen", and for one gathering "to {name} with one upcoming gathering", in German "zum Projekt {name} mit einem kommenden Treffen", where `{count}` counts the gatherings of the project that have neither ended nor been cancelled.
-
-#### Scenario: One upcoming gathering
-- **WHEN** an organizer opens the selection of Weihnachtsoratorium with one upcoming gathering
-- **THEN** the page shows "Invite members" and below it, muted, "to Weihnachtsoratorium with one upcoming gathering"
-
-### Requirement: Rows of members in the selection for a project
-A member of the line-up SHALL have no check box and carry "in the line-up", in German "wirkt mit". An asked member SHALL have a check box and carry "asked", in German "angefragt", as "Asked members in the selection for a project" describes. Inactive members SHALL be missing.
-
-#### Scenario: Rows of the choice
-- **WHEN** an organizer opens the selection of Weihnachtsoratorium with 3 upcoming gatherings while Clara is in its line-up, Ben is asked, Mia is active and neither and Tom is inactive
-- **THEN** the page shows "Invite members", "to Weihnachtsoratorium with 3 upcoming gatherings" muted below it, Clara's row reads "in the line-up" without a check box, Ben's row has an unticked check box and reads "asked", Mia's row has a check box and Tom has no row
-
-### Requirement: Preselection of the selection for a project
-The preselection "Line-up of a project" SHALL not offer the own project.
-
-#### Scenario: Own project not offered
-- **WHEN** an organizer opens the selection of Weihnachtsoratorium
-- **THEN** the preselection "Line-up of a project" does not offer Weihnachtsoratorium
-
-### Requirement: Preselection on the selection for a project
-A preselection SHALL never tick a member who is asked or in the line-up. When it skipped asked members, the status line SHALL add after the sentence of the applied members "{skipped} asked members stay unticked.", in German "{skipped} angefragte Mitglieder bleiben ohne Häkchen.", and for one "One asked member stays unticked.", in German "Ein angefragtes Mitglied bleibt ohne Häkchen."
-
-#### Scenario: All active members with asked members
-- **WHEN** an organizer applies "All active members (5)" while 1 of the 5 is in the line-up and 2 are asked
-- **THEN** the 2 other members are ticked and the status line reads "2 applied. 2 asked members stay unticked." followed by the count of selected members
-
-#### Scenario: One asked member
-- **WHEN** an organizer applies the invitees of a gathering, one of whom is asked
-- **THEN** the status line contains "One asked member stays unticked."
-
-### Requirement: Count of asked members that a preselection skips
-The count of skipped asked members in the status line SHALL use the same list of asked members as the ticks of the preselection, also when the asked members load again while the preselection reads its members.
-
-#### Scenario: Asked members load again during a preselection
-- **WHEN** an organizer applies the invitees of a gathering, Ben and Mia, while Mia is asked, and before the invitees arrive the list of asked members loads again with Mia and Ben asked
-- **THEN** neither Ben nor Mia is ticked and the status line contains "2 asked members stay unticked."
-
-### Requirement: Step "Check" of the selection for a project
-The step "Check the invitation", in German "Einladung prüfen", SHALL read "{count} members receive an invitation to {name}. The mail names these {gatherings} gatherings.", in German "{count} Mitglieder bekommen eine Einladung zum Projekt {name}. Die Mail nennt diese {gatherings} Treffen."
-
-#### Scenario: Two members and three gatherings
-- **WHEN** an organizer ticks two members on the selection of Weihnachtsoratorium with 3 upcoming gatherings and presses "Continue"
-- **THEN** the step reads "2 members receive an invitation to Weihnachtsoratorium. The mail names these 3 gatherings.", lists the 3 gatherings with title and days by first day and offers "Send 2 invitations"
-
-### Requirement: Step "Check" for one member of the selection for a project
-For one member the step "Check the invitation" SHALL read "One member receives an invitation to {name}. The mail names these {gatherings} gatherings.", in German "Ein Mitglied bekommt eine Einladung zum Projekt {name}. Die Mail nennt diese {gatherings} Treffen."
-
-#### Scenario: One member and three gatherings
-
-- **WHEN** an organizer ticks one member on the selection of Weihnachtsoratorium with 3 upcoming gatherings and presses "Continue"
-- **THEN** the step reads "One member receives an invitation to Weihnachtsoratorium. The mail names these 3 gatherings."
-
-### Requirement: Second sentence of the step "Check" with one gathering
-With one gathering the second sentence SHALL read "The mail names this gathering.", in German "Die Mail nennt dieses Treffen."
-
-#### Scenario: One member and one gathering
-- **WHEN** an organizer ticks one member on the selection of a project with one upcoming gathering and presses "Continue"
-- **THEN** the step reads "One member receives an invitation to {name}. The mail names this gathering."
-
-### Requirement: Asked members in the step "Check" of the selection for a project
-When asked members are ticked, the step SHALL add "{count} of them are asked already and receive a new link. Their old link stops working then.", in German "{count} davon sind schon angefragt und bekommen einen neuen Link. Ihr alter Link funktioniert dann nicht mehr.", and for one "One of them is asked already and receives a new link. Their old link stops working then.", in German "Eines davon ist schon angefragt und bekommt einen neuen Link. Sein alter Link funktioniert dann nicht mehr."
-
-#### Scenario: Asked members among the chosen
-- **WHEN** an organizer ticks three members, two of them asked, and presses "Continue"
-- **THEN** the step contains "2 of them are asked already and receive a new link. Their old link stops working then."
-
-### Requirement: List of gatherings in the step "Check" of the selection for a project
-A list of the gatherings that have neither ended nor been cancelled SHALL follow, each with title and days, by first day.
-
-#### Scenario: List of the gatherings
-- **WHEN** an organizer ticks two members on the selection of Weihnachtsoratorium with 3 upcoming gatherings and presses "Continue"
-- **THEN** the step lists the 3 gatherings with title and days by first day
-
-### Requirement: Parts of the step "Check" that stay as in the selection of a gathering
-The names per section, the warning, the button "Send {count} invitations", "Back to the choice" and the error alert SHALL stay as the selection of a gathering has them. The sentence "These are all active members who are not invited yet." SHALL not appear.
-
-#### Scenario: Buttons and sentence
-- **WHEN** an organizer ticks two members on the selection of Weihnachtsoratorium and presses "Continue"
-- **THEN** the step offers "Send 2 invitations" and "Back to the choice" and does not hold "These are all active members who are not invited yet."
-
-### Requirement: Sending the invitation to a project
-After "Send {count} invitations" the page of the project SHALL open with the success alert `invitations-sent`, such as "12 members invited.", in German "12 Mitglieder eingeladen.", which takes the focus through `data-arrival-focus`.
-
-#### Scenario: Sent
-- **WHEN** an organizer sends the invitation to 2 chosen members
-- **THEN** the client sends `POST /api/projects/{id}/invitations` with exactly those two `memberIds` and the page of the project opens with "2 members invited." in a success alert that has the focus
-
-### Requirement: Failed send of the invitation to a project
-When sending the invitation to a project fails, the step "Check" SHALL stay with every tick and show the text that "Text of a failed action" of `user-interface` gives as an error alert in the region of the step. Without a usable answer, as "Request without a usable answer" of `user-interface` describes it, it SHALL show "The invitations were not sent. Try again." instead.
-
-#### Scenario: Sending fails
-- **WHEN** the server answers the invitation with status 500
-- **THEN** the step "Check" stays with every tick and shows "Adunata could not do this. If it happens again, tell the operator the error {id}."
-
-#### Scenario: No gathering takes responses any more
-- **WHEN** the server answers the invitation with status 422 and the code `noOpenGathering`
-- **THEN** the step "Check" stays with every tick and shows "No gathering of this project takes responses at the moment.", in German "Zurzeit nimmt kein Treffen dieses Projekts Antworten an."
-
 ### Requirement: State after sending an invitation
 After a send every page of a project and of a gathering SHALL show the state after the send, also for a project that shares a gathering with this one.
 
 #### Scenario: Line-up of another project after a send
 - **WHEN** Mia stands at "Konzert" through the line-up of Passion, not notified yet, an organizer opened the page of Mia in Passion, which shows "not notified yet" at "Konzert", then invites Mia to Weihnachtsoratorium, in which "Konzert" lies too, and opens the page of Mia in Passion again within the same session
 - **THEN** the page shows "Konzert" without "not notified yet", and the client marked every cached query under `/api/projects` and `/api/gatherings` stale after the send
-
-### Requirement: Back after sending the invitation to a project
-After a send, going back in the history from the page of the project SHALL show the step "Choice" without the ticks of the members just invited, so "Continue" and "Send" cannot mail them again. The only exception is the one that the requirement "Steps of a sent invitation to a project in the history" names for a reload while the browser refuses to write to the session storage.
-
-#### Scenario: Back after a send
-- **WHEN** an organizer ticks Mia and Ben, presses "Continue", sends the invitation and then goes back in the browser from the page of the project
-- **THEN** the step "Choice" opens with neither Mia nor Ben ticked and the outbox holds one mail of the project to each of them, not two
-
-#### Scenario: Back after "Invite again"
-- **WHEN** an organizer presses "Invite again" in the section "Asked", sends the invitation to the two active asked members and then goes back in the browser from the page of the project
-- **THEN** the step "Choice" opens with no member ticked
 
 ### Requirement: Route that invites members to a project
 `POST /api/projects/{id}/invitations` SHALL take `memberIds` and invite the chosen members in one transaction. It SHALL skip a member who is inactive or in the line-up, and a member for whom the mail would name no gathering. For each other chosen member it SHALL store the hash of a new secret of the link to the project in place of an old one, record each gathering the mail names for the member and queue one mail.
@@ -1933,10 +1809,17 @@ The attachment SHALL be named `gathering.ics` as for every mail with a calendar 
 - **THEN** the calendar file is attached as `gathering.ics`
 
 ### Requirement: Sentence about the calendar file in the mail of a project
-The sentence about the calendar file SHALL be one catalog text with a selector on the number of named gatherings: with one gathering it SHALL read as `invitation-mail-calendar`, with several "The attached file adds the gatherings to your calendar. That does not answer the invitation yet.", in German "Die angehängte Datei trägt die Treffen in deinen Kalender ein. Damit hast du noch nicht geantwortet." The mail about a single gathering SHALL keep `invitation-mail-calendar`.
+The sentence about the calendar file SHALL be one catalog text with a selector on the number of named gatherings: with one gathering it SHALL read as `invitation-mail-calendar`, with several "The attached file adds the gatherings to your calendar. That does not answer the invitation yet.", in German "Die angehängte Datei trägt die Treffen in deinen Kalender ein. Damit hast du noch nicht geantwortet."
 
 #### Scenario: Sentence with one gathering
 - **WHEN** Adunata sends the mail of a project with one named gathering in English
+- **THEN** the sentence about the calendar file reads "The attached file adds the gathering to your calendar. That does not answer the invitation yet."
+
+### Requirement: Mails with another sentence about the calendar file
+The mail about a single gathering SHALL keep `invitation-mail-calendar`. A mail "Notify line-up" that names only begun gatherings SHALL hold the sentence of "Preheader and calendar sentence of the mail "Notify line-up" that names only begun gatherings" instead of the one in "Sentence about the calendar file in the mail of a project".
+
+#### Scenario: Invitation to a single gathering
+- **WHEN** Adunata sends the invitation to a gathering that takes responses and lies in no project in English
 - **THEN** the sentence about the calendar file reads "The attached file adds the gathering to your calendar. That does not answer the invitation yet."
 
 ### Requirement: A mail of the project notifies
@@ -2051,26 +1934,26 @@ When the asked members cannot load once the line-up and the sections have loaded
 
 #### Scenario: Asked members fail to load
 - **WHEN** the server answers the list of asked members with status 500 and then, after "Try again", with the asked member Mia Zander
-- **THEN** the section "Asked" first shows the heading "Asked" and below it "Adunata did not answer. Try again in a moment." with the button "Try again", and then the trigger "Asked (1)" and the name "Mia Zander"
+- **THEN** the section "Asked" first shows the heading "Asked" and below it "The server did not answer. Try again in a moment." with the button "Try again", and then the trigger "Asked (1)" and the name "Mia Zander"
 
 #### Scenario: Nothing while the sections load
 - **WHEN** the line-up loads, the server answers the list of asked members with status 500 and the sections have not answered yet
-- **THEN** the page shows no heading "Asked" and no "Adunata did not answer. Try again in a moment."
+- **THEN** the page shows no heading "Asked" and no "The server did not answer. Try again in a moment."
 
 ### Requirement: Error of the sections "Asked" and "Line-up" together on the page of a project
 When the asked members cannot load while the section "Line-up" shows its error, because the line-up or the sections cannot load, the page SHALL show one alert with one "Try again" in the section "Line-up", SHALL leave the section "Asked" out, and "Try again" SHALL load the failed lists and the asked members again. The page SHALL never show two alerts for one failed load, not even for a moment.
 
 #### Scenario: Asked members and line-up fail to load
 - **WHEN** the server answers the list of asked members and the line-up with status 500 and then, after "Try again", with one asked member and an empty line-up
-- **THEN** the page first shows exactly one "Adunata did not answer. Try again in a moment." and one button "Try again", both in the section "Line-up", and no heading "Asked", and then the empty line-up and the open trigger "Asked (1)"
+- **THEN** the page first shows exactly one "The server did not answer. Try again in a moment." and one button "Try again", both in the section "Line-up", and no heading "Asked", and then the empty line-up and the open trigger "Asked (1)"
 
 #### Scenario: Asked members and sections fail to load
 - **WHEN** the line-up loads and the server answers the list of asked members and the sections with status 500
-- **THEN** the page shows exactly one "Adunata did not answer. Try again in a moment." and one button "Try again", both in the section "Line-up", and no heading "Asked"
+- **THEN** the page shows exactly one "The server did not answer. Try again in a moment." and one button "Try again", both in the section "Line-up", and no heading "Asked"
 
 #### Scenario: Sections fail after the asked members
 - **WHEN** the line-up loads, the server answers the list of asked members with status 500 and only then answers the sections with status 500
-- **THEN** at no moment does the page show more than one "Adunata did not answer. Try again in a moment.", and in the end the one alert stands in the section "Line-up"
+- **THEN** at no moment does the page show more than one "The server did not answer. Try again in a moment.", and in the end the one alert stands in the section "Line-up"
 
 #### Scenario: "Try again" after the asked members and the sections failed
 - **WHEN** the line-up loads empty, the server answers the list of asked members and the sections with status 500 and then, after "Try again" in the section "Line-up", with one asked member and the sections
@@ -2117,32 +2000,6 @@ A name of 100 characters in the section "Asked" SHALL break inside its row throu
 - **WHEN** an organizer opens the page of a project without an asked member at 320 px and at 390 px with text at 200 %
 - **THEN** the page has no trigger "Asked" and no horizontal scrollbar
 
-### Requirement: "Invite again" from the section "Asked"
-"Invite again" in the section "Asked" SHALL open the selection of members for the project with every active asked member ticked, no other member ticked and the view "Selected", so the list shows only them.
-
-#### Scenario: Open the selection with the asked members
-- **WHEN** a project has the active asked members Mia and Ben and the inactive asked member Tom, and an organizer presses "Invite again"
-- **THEN** the page `/projects/<id>/invite` opens with "Selected" chosen in "Show", the rows of Mia and Ben ticked and reading "invited again", and no other row
-
-### Requirement: Asked members in the selection for a project
-In the selection of members for a project an active asked member SHALL have a check box and carry "asked", in German "angefragt", and once ticked "invited again", in German "wird erneut eingeladen". The change between the two texts SHALL move no row. Only a tick by hand, on the row or through the checkbox in the head of the list, and "Invite again" SHALL tick an asked member. A preselection SHALL never tick one, as "Preselection on the selection for a project" states.
-
-#### Scenario: Tick an asked member by hand
-- **WHEN** an organizer ticks the asked member Ben in the selection of a project
-- **THEN** Ben's row reads "invited again" and the status line counts him as selected
-
-#### Scenario: Tick an asked member through the head of the list
-- **WHEN** Clara is in the line-up, Ben is asked, Mia is neither and an organizer presses the empty checkbox "Select all shown", in German "Alle angezeigten auswählen"
-- **THEN** Ben and Mia are ticked, Ben's row reads "invited again", Clara's row stays without a check box and the checkbox in the head is ticked
-
-#### Scenario: Longer text moves no row
-- **WHEN** an organizer presses the checkbox "Select all shown" at 390 px while asked members with short and long names show
-- **THEN** each of their rows reads "invited again" and the head and every row keep their position on the page
-
-#### Scenario: Shortcut leaves asked members unticked
-- **WHEN** an organizer applies "All active members (5)" while 2 of the 5 are asked
-- **THEN** neither asked member is ticked and the status line contains "2 asked members stay unticked."
-
 ### Requirement: Mail "Invite again"
 An asked member whom an organizer invites again SHALL receive the mail "Invite again" in the language of the member. It SHALL name the gatherings that the first mail of the project would name at the moment of sending, as "Gatherings a mail of the project names" states, with the same lines of the deadline.
 
@@ -2169,14 +2026,11 @@ The request of the mail "Invite again" SHALL read "we are asking once more wheth
 - **THEN** the plain text part holds the German form of the request "we are asking once more whether you take part in {name}. Tell us for each gathering below whether you come.", in German "wir fragen dich noch einmal, ob du im Projekt {name} mitwirkst. Sag uns zu jedem Treffen unten, ob du kommst.", and the German forms of `project-mail-join` and `reminder-mail-reply-link`, the full link in place of the button, `---` in place of the rule and not the preheader
 
 ### Requirement: Reply sentence of the mail "Invite again"
-When the operator set neither the name of the ensemble nor a contact mail address, the HTML part SHALL use `reminder-mail-reply-button`, "Answer with the button. A reply to this mail does not reach Adunata.", and the plain text part SHALL use `reminder-mail-reply-link`, "Answer through the link. A reply to this mail does not reach Adunata.". With a contact mail address, both parts SHALL follow the requirement on the reply lines with a contact mail address in the capability `mail-delivery`.
+When the operator set no contact mail address, the HTML part SHALL use `reminder-mail-reply-button`, "Answer with the button. A reply to this mail does not arrive.", and the plain text part SHALL use `reminder-mail-reply-link`, "Answer through the link. A reply to this mail does not arrive.". With a contact mail address, both parts SHALL follow the requirement on the reply lines with a contact mail address in the capability `mail-delivery`.
 
 #### Scenario: Reply sentence with a contact mail address
 - **WHEN** Adunata sends the mail "Invite again" to an English-speaking member on an instance with a contact mail address
 - **THEN** the paragraph before the button reads "If you answer Yes or Maybe for a gathering, you join the line-up. If you do not take part, there is nothing to do. Answer with the button." and the plain text part holds the same sentences with "Answer through the link." at the end
-
-### Requirement: Reply sentence of the mail "Invite again" with the name of the ensemble
-When the operator set the name of the ensemble and no contact mail address, the HTML part and the plain text part SHALL use the variants `-ensemble`, "Answer with the button. A reply to this mail does not arrive." and "Answer through the link. A reply to this mail does not arrive.".
 
 #### Scenario: HTML part with the name of the ensemble
 - **WHEN** Adunata sends the mail "Invite again" of Weihnachtsoratorium 2027 to an English-speaking member on an instance with the name of the ensemble and without a contact mail address
@@ -2241,10 +2095,10 @@ The section "Link to the project" SHALL show the state of the link as `invitatio
 - **THEN** the section reads "link revoked" followed by the state of the newest mail
 
 ### Requirement: Member of the line-up without a link to the project in the section "Link to the project"
-A member of the line-up who never had a link to the project SHALL show `notify-not-notified`, "not notified yet", in German "noch nicht benachrichtigt", in place of the state of the link, as the page of an invitation that is not notified does.
+A member of the line-up who never had a link to the project and does not count as notified in the project, as "Member notified in a project" defines, SHALL show `notify-not-notified`, "not notified yet", in German "noch nicht benachrichtigt", in place of the state of the link, as the page of an invitation that is not notified does.
 
 #### Scenario: Member of the line-up added by hand
-- **WHEN** an organizer opens the page of Ben, whom an organizer added to the line-up by hand, who never had a link to the project and who stands at no gathering that is neither cancelled nor ended
+- **WHEN** an organizer opens the page of Ben, whom an organizer added to the line-up by hand, who never had a link to the project, is notified at none of its gatherings and stands at no gathering that is neither cancelled nor ended
 - **THEN** the section "Link to the project" reads "not notified yet" and offers none of "Revoke link", "Invite again", "Send invitation" and "Send reminder"
 
 #### Scenario: Member added by hand with an open gathering
@@ -2324,11 +2178,11 @@ After the action "Add to the line-up" the page SHALL read the member again on ev
 
 #### Scenario: Check after the save fails
 - **WHEN** an organizer presses "Add to the line-up" on the page of Mia Zander, the server saves the line-up, answers the first read of the member afterwards with status 500 and the next read with Mia in the line-up
-- **THEN** the page shows "Adunata could not do this. If it happens again, tell the operator the error {id}." in the region with `role="alert"` of the section "Line-up", together with "in the line-up" below the heading and the view of a member of the line-up, without a reload
+- **THEN** the page shows "This did not work. If it happens again, tell the operator the error {id}." in the region with `role="alert"` of the section "Line-up", together with "in the line-up" below the heading and the view of a member of the line-up, without a reload
 
 #### Scenario: Check after the save throws
 - **WHEN** the first read of the member after the save fails with a network error and the next read returns Mia in the line-up
-- **THEN** the page shows "Adunata did not answer. Try again in a moment." together with the view of a member of the line-up, without a reload
+- **THEN** the page shows "The server did not answer. Try again in a moment." together with the view of a member of the line-up, without a reload
 
 ### Requirement: Buttons while the member is read again
 Until the read of the member after the action "Add to the line-up" ends, "Add to the line-up" and "Stop asking" SHALL stay disabled. "Remove from the line-up" SHALL stay disabled as long when the page already shows the view of a member of the line-up. Once the read ends, also when it fails or throws, the buttons SHALL be usable again.
@@ -2350,13 +2204,13 @@ The text of a failure of the action "Add to the line-up" SHALL show once the rea
 
 #### Scenario: Answer to the save is lost
 - **WHEN** an organizer presses "Add to the line-up" on the page of Mia Zander, the server saves the line-up, its answer does not arrive and the next read returns Mia in the line-up
-- **THEN** the page shows "Adunata did not answer. Try again in a moment." together with the view of a member of the line-up, without a reload
+- **THEN** the page shows "The server did not answer. Try again in a moment." together with the view of a member of the line-up, without a reload
 
 ### Requirement: Invitation after "Stop asking"
-After "Stop asking" the member SHALL be neither asked nor in the line-up and MAY be invited again through the selection.
+After "Stop asking" the member SHALL be neither asked nor in the line-up and MAY be invited again through the shortlist.
 
 #### Scenario: Invite after stop asking
-- **WHEN** an organizer stopped asking Mia and then ticks her in the selection of the project and sends
+- **WHEN** an organizer stopped asking Mia and then shortlists her and sends the invitations from the shortlist
 - **THEN** Mia gets the first mail of the project with a new link and is asked again
 
 ### Requirement: Failed "Stop asking"
@@ -2364,7 +2218,7 @@ A failed action SHALL show the text that "Text of a failed action" of `user-inte
 
 #### Scenario: Stop asking fails
 - **WHEN** the server answers "Stop asking" with status 500
-- **THEN** the question stays open, shows "Adunata could not do this. If it happens again, tell the operator the error {id}." inside the dialog and Mia stays asked
+- **THEN** the question stays open, shows "This did not work. If it happens again, tell the operator the error {id}." inside the dialog and Mia stays asked
 
 ### Requirement: Reading the member again after a failed "Stop asking"
 After a failed "Stop asking" the page SHALL read the member again. When that read answers with status 404, the page and the question SHALL stay open with "{name} no longer belongs to this project.", in German "{name} gehört nicht mehr zu diesem Projekt.", or with "This project no longer exists." when the project is gone too.
@@ -2775,7 +2629,7 @@ A save that fails without an answer of the server or with an unexpected status S
 
 #### Scenario: Failed save
 - **WHEN** the server answers the save from the step with status 500
-- **THEN** the region with `role="alert"` shows "Adunata could not do this. If it happens again, tell the operator the error {id}." as an `Alert` of the kind error and the step stays open with every value
+- **THEN** the region with `role="alert"` shows "This did not work. If it happens again, tell the operator the error {id}." as an `Alert` of the kind error and the step stays open with every value
 
 ### Requirement: Refused save from the step
 A refusal with `changed` SHALL load the check again, show the new numbers and names in the open step and show "Something changed at {title} in the meantime. Check the change again.", in German "Am Treffen {title} hat sich inzwischen etwas geändert. Prüfe die Änderung noch einmal.", as an `Alert` of the kind error in that region. Every other refusal SHALL close the step and show the form as a refused "Save" shows it.
@@ -2866,15 +2720,18 @@ A recipient SHALL count whether or not the invitation at an open gathering is no
 - **THEN** the button reads "Remind line-up (2)", the dialog names Ben and Clara, the outbox holds two new mails, to Ben and Clara, and the notice reads "2 reminders sent."
 
 ### Requirement: Route that reminds the line-up of a project
-`POST /api/projects/{id}/reminders` with the body `{}` SHALL queue the reminder of the project for every recipient in one transaction and answer 201 with `{"count": n}`, the number of queued reminders. The body MAY hold `memberIds`, and then the route SHALL remind only the recipients among those members. With nobody to remind it SHALL queue nothing and answer 201 with `{"count": 0}`. It SHALL answer 401 without an organizer session and 404 for an unknown project.
-
-#### Scenario: Nobody to remind
-- **WHEN** an organizer sends `POST /api/projects/{id}/reminders` with `{}` for a project whose line-up has answered every gathering that takes responses
-- **THEN** Adunata answers with status 201 and `{"count":0}` and the outbox of mails holds no new mail
+`POST /api/projects/{id}/reminders` with the body `{}` SHALL queue one mail for every recipient of the reminder of the project in one transaction and answer 201 with `{"count": n}`, the number of queued mails. The mail SHALL be the reminder of the project, or the mail "Notify line-up" where "Reminder of a project while an earlier mail has not arrived" puts it in place of the reminder. The body MAY hold `memberIds`, and then the route SHALL remind only the recipients among those members.
 
 #### Scenario: One member
 - **WHEN** an organizer sends `POST /api/projects/{id}/reminders` with `{"memberIds":[<Ben>]}` and both Ben and Clara are recipients
 - **THEN** Adunata answers with status 201 and `{"count":1}` and the outbox holds one new mail, to Ben
+
+### Requirement: Reminder route with nobody to remind or without access
+With nobody to remind `POST /api/projects/{id}/reminders` SHALL queue nothing and answer 201 with `{"count": 0}`. It SHALL answer 401 without an organizer session and 404 for an unknown project.
+
+#### Scenario: Nobody to remind
+- **WHEN** an organizer sends `POST /api/projects/{id}/reminders` with `{}` for a project whose line-up has answered every gathering that takes responses
+- **THEN** Adunata answers with status 201 and `{"count":0}` and the outbox of mails holds no new mail
 
 #### Scenario: Without a session
 - **WHEN** the request comes without a valid organizer session
@@ -2899,11 +2756,14 @@ The reminder SHALL never make a member asked. It SHALL be no mail of the project
 - **THEN** Ben has a working link to the project, stays in the line-up and is not listed in the section "Asked"
 
 ### Requirement: Gatherings the reminder of a project names
-The reminder SHALL name the open gatherings of its member and no other gathering, ordered by first day. Its calendar file SHALL hold one `VEVENT` per named gathering, as "Calendar file of the mail of a project" and "Time zones in the calendar file of the mail of a project" describe. After the reminder is queued each invitation of the member at a named gathering SHALL be notified, as a mail of the project notifies, so "not notified yet" disappears there.
+The reminder SHALL name the open gatherings of its member and no other gathering, ordered by first day. "Reminder of a project while an earlier mail has not arrived" says when the member gets another mail in its place. Its calendar file SHALL hold one `VEVENT` per named gathering, as "Calendar file of the mail of a project" and "Time zones in the calendar file of the mail of a project" describe.
 
 #### Scenario: Only open gatherings
 - **WHEN** Ben stands at "Probe", without a response, at "Konzert", with the response Yes, and at "Stimmprobe", without a response but cancelled, and an organizer reminds the line-up
 - **THEN** Ben's reminder names only "Probe" and its calendar file holds one `VEVENT` with the `UID` of "Probe"
+
+### Requirement: Invitations notified by the reminder of a project
+After the reminder of a project is queued each invitation of the member at a named gathering SHALL be notified, as a mail of the project notifies, so "not notified yet" disappears there.
 
 #### Scenario: Notified afterwards
 - **WHEN** Ben is notified at "Konzert", his invitation at "Probe" is not notified yet and an organizer reminds the line-up
@@ -2959,11 +2819,11 @@ Below the button the HTML part SHALL show `invitation-mail-personal` in muted te
 - **THEN** the button is followed, in this order, by the personal note, an `hr`, the two gatherings by first day with their titles in 18 px inside a `strong` and "The attached file adds the gatherings to your calendar. That does not answer the invitation yet."
 
 ### Requirement: Sentence before the button of the reminder of a project
-The sentence before the button SHALL be `reminder-mail-reply-button`, or `reminder-mail-reply-button-ensemble` when the operator set the name of the ensemble. When the operator set a contact mail address, the sentence SHALL instead be "Answer with the button.", in German "Antworte über den Button.".
+The sentence before the button SHALL be `reminder-mail-reply-button`, with and without the name of the ensemble. When the operator set a contact mail address, the sentence SHALL instead be "Answer with the button.", in German "Antworte über den Button.".
 
 #### Scenario: Without the name of the ensemble
 - **WHEN** Adunata sends the reminder on an instance without the name of the ensemble and without a contact mail address
-- **THEN** the sentence before the button reads "Answer with the button. A reply to this mail does not reach Adunata."
+- **THEN** the sentence before the button reads "Answer with the button. A reply to this mail does not arrive."
 
 #### Scenario: With a contact mail address
 - **WHEN** Adunata sends the reminder on an instance with a contact mail address
@@ -2974,14 +2834,14 @@ The plain text part SHALL follow the order of the HTML part without the preheade
 
 #### Scenario: English plain text with one gathering
 - **WHEN** Adunata sends the reminder of Weihnachtsoratorium 2027 naming only "Generalprobe" in St. Sylvestri on Friday, December 17, 2027 with the last day to answer December 1, 2027 to the English-speaking member Clara on an instance without the name of the ensemble and without a contact mail address
-- **THEN** the plain text part reads, line by line: "Weihnachtsoratorium 2027", "one open gathering", "", "Hello Clara,", "", "you are in the line-up of Weihnachtsoratorium 2027. Tell us for the gatherings below whether you come.", "", "Answer through the link. A reply to this mail does not reach Adunata.", "", "https://<public URL>/project#<secret>", "", "This link is personal. Please do not forward this mail, because it works without a password.", "", "---", "", "St. Sylvestri, December 2027", "Generalprobe", "Friday, December 17, 2027", "Answers until the end of December 1, 2027", "", "The attached file adds the gathering to your calendar. That does not answer the invitation yet.", followed by the footer
+- **THEN** the plain text part reads, line by line: "Weihnachtsoratorium 2027", "one open gathering", "", "Hello Clara,", "", "you are in the line-up of Weihnachtsoratorium 2027. Tell us for the gatherings below whether you come.", "", "Answer through the link. A reply to this mail does not arrive.", "", "https://<public URL>/project#<secret>", "", "This link is personal. Please do not forward this mail, because it works without a password.", "", "---", "", "St. Sylvestri, December 2027", "Generalprobe", "Friday, December 17, 2027", "Answers until the end of December 1, 2027", "", "The attached file adds the gathering to your calendar. That does not answer the invitation yet.", followed by the footer
 
 #### Scenario: German plain text with the name of the ensemble
 - **WHEN** Adunata sends the same reminder to a German-speaking member on an instance with the name of the ensemble and without a contact mail address
 - **THEN** the plain text part starts with the name of the ensemble and an empty line, then holds "Weihnachtsoratorium 2027", "one open gathering", in German "ein offenes Treffen", the request in German and "Answer through the link. A reply to this mail does not arrive.", in German "Antworte über den Link. Eine Antwort auf diese Mail kommt nicht an.", before the link
 
 ### Requirement: Sentence before the link of the reminder of a project
-The sentence before the link in the plain text part SHALL be `reminder-mail-reply-link`, or `reminder-mail-reply-link-ensemble` when the operator set the name of the ensemble. When the operator set a contact mail address, the sentence SHALL instead be "Answer through the link.", in German "Antworte über den Link.".
+The sentence before the link in the plain text part SHALL be `reminder-mail-reply-link`, with and without the name of the ensemble. When the operator set a contact mail address, the sentence SHALL instead be "Answer through the link.", in German "Antworte über den Link.".
 
 #### Scenario: Plain text with a contact mail address
 - **WHEN** Adunata sends the reminder on an instance with a contact mail address
@@ -3007,7 +2867,7 @@ While the project has a recipient of the reminder, the section "Line-up" SHALL o
 
 #### Scenario: Failed send
 - **WHEN** the server answers the reminder with status 500
-- **THEN** the dialog stays open and shows "Adunata could not do this. If it happens again, tell the operator the error {id}." in its region with `role="alert"`
+- **THEN** the dialog stays open and shows "This did not work. If it happens again, tell the operator the error {id}." in its region with `role="alert"`
 
 ### Requirement: Closing the dialog "Remind the line-up?" without a send
 While no send runs the dialog "Remind the line-up?" SHALL close on Escape, on "Back" and on a click outside it, and such a close SHALL return the focus to the button "Remind line-up". On opening, the focus SHALL rest on "Back", so Enter sends nothing.
@@ -3033,7 +2893,7 @@ While the send runs, Escape, "Back" and a click outside the dialog SHALL leave i
 
 #### Scenario: Failed send after a close attempt
 - **WHEN** an organizer presses "Send reminders", then Escape before the server answers, and the server answers with status 500
-- **THEN** the dialog is still open and shows "Adunata could not do this. If it happens again, tell the operator the error {id}." in its region with `role="alert"`, and "Back" then closes it and returns the focus to "Remind line-up"
+- **THEN** the dialog is still open and shows "This did not work. If it happens again, tell the operator the error {id}." in its region with `role="alert"`, and "Back" then closes it and returns the focus to "Remind line-up"
 
 #### Scenario: Button during the send
 - **WHEN** the send runs
@@ -3105,11 +2965,11 @@ After a "Send invitation" or "Send reminder" that reaches nobody and after every
 
 #### Scenario: Reminder fails
 - **WHEN** the server answers "Send reminder" on the page of Clara Grün with status 500
-- **THEN** the question stays open with "Adunata could not do this. If it happens again, tell the operator the error {id}." and the section reads Clara again
+- **THEN** the question stays open with "This did not work. If it happens again, tell the operator the error {id}." and the section reads Clara again
 
 #### Scenario: Answer is lost
 - **WHEN** the server sends the mail after "Send invitation" on the page of Clara Grün and its answer never arrives
-- **THEN** the question stays open with "Adunata did not answer. Try again in a moment." and the section behind it shows the state of the new link and mail
+- **THEN** the question stays open with "The server did not answer. Try again in a moment." and the section behind it shows the state of the new link and mail
 
 ### Requirement: Recipients in the reads of the line-up
 Each member of `GET /api/projects/{id}/line-up` and the member of `GET /api/projects/{id}/line-up/{memberId}` SHALL carry `remindable`, which SHALL be true exactly when the member is a recipient of the reminder of the project at the moment of the read.
@@ -3149,7 +3009,7 @@ An answer that arrives while the form of a gathering is left SHALL still show in
 
 #### Scenario: Back after the step failed while away
 - **WHEN** an organizer chooses "Save and add to the project" in the step, chooses "Gatherings" in the header while the save has not answered yet, the save answers 500 and the organizer goes back before the list of gatherings opened
-- **THEN** the step shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and "Save and add to the project" is enabled
+- **THEN** the step shows "This did not work. If it happens again, tell the operator the error {id}." and "Save and add to the project" is enabled
 
 #### Scenario: Back after the step opened while away
 - **WHEN** an organizer ticks Weihnachtsoratorium in the form of a gathering with invited members and chooses "Save", chooses "Gatherings" in the header while the check of the join has not answered yet, the check answers with members who enter and the organizer goes back before the list of gatherings opened
@@ -3182,7 +3042,7 @@ When a save from the step ends and the step stays open with an error in its regi
 
 #### Scenario: Focus after a failed save from the step
 - **WHEN** the server answers the save from the step with status 500
-- **THEN** the step stays open, its region with `role="alert"` shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and "Save and add to the project" is enabled and has the focus
+- **THEN** the step stays open, its region with `role="alert"` shows "This did not work. If it happens again, tell the operator the error {id}." and "Save and add to the project" is enabled and has the focus
 
 ### Requirement: State of the link in the reads of the line-up
 The member of `GET /api/projects/{id}/line-up/{memberId}` SHALL carry the state of the link to the project as `link.state` with the value `active`, `revoked` or `expired`, and `link` SHALL be null for a member who never had a link. A link without a secret SHALL be `revoked`. A link with a secret SHALL be `expired` when it fails by "Expiry of a link to a project" at the moment of the read, and `active` otherwise.
@@ -3263,71 +3123,20 @@ Adunata SHALL refuse a project whose description, after trimming, holds a contro
 - **WHEN** an organizer saves a project whose description holds U+0007 between two words
 - **THEN** Adunata answers with status 422 and the code `invalid` at the field `description`
 
-### Requirement: History after sending the invitation to a project
-When the send succeeds, the invite page SHALL go back in the history only while its step "Check" is still the current page at the moment the server answers. While its step "Choice" is the current page then, it SHALL clear the ticks of that entry and open the page of the project as a new entry. While another page is current, also a step of another invitation, it SHALL open the page of the project as a new entry and change no other entry.
-
-#### Scenario: Back of the browser while sending
-- **WHEN** an organizer opens the page of the project, presses "Invite members", ticks Mia and Ben, presses "Continue", presses "Send 2 invitations" and presses "Back" of the browser before the server answers with status 201
-- **THEN** the page of the project opens with "2 members invited.", going back once shows the step "Choice" with neither Mia nor Ben ticked, and going back once more shows the page of the project that was open before "Invite members"
-
-#### Scenario: Another page while sending
-- **WHEN** an organizer presses "Send 2 invitations" and, before the server answers with status 201, goes back in the history past the invite page to the page of the project
-- **THEN** the page of the project shows "2 members invited." in a success alert that has the focus and the entries of the history before it are the same as before the send, and going back once shows the page of the project that was open before without the alert
-
-#### Scenario: Another invitation while sending
-- **WHEN** an organizer presses "Send 2 invitations", goes back in the history past the invite page to the page of the project, presses "Invite members" and ticks Lea before the server answers with status 201
-- **THEN** the page of the project opens with "2 members invited.", and going back once shows the step "Choice" with Lea still ticked
-
-### Requirement: Steps of a sent invitation to a project in the history
-An entry of the steps "Choice" and "Check" of a sent invitation to a project that the history shows again after the send SHALL show the step "Choice" without ticks. The only exception is an entry that the send could not replace, once the page was reloaded while the browser refuses to write to the session storage. Changes made there afterwards SHALL take effect as in a new invitation, however many invitations were sent from that entry before.
-
-#### Scenario: Back to the steps after a send that ended on another page
-- **WHEN** an organizer presses "Send 2 invitations" from the step "Check" reached through "Continue", opens another page before the server answers with status 201 and then goes back from the page of the project past that other page
-- **THEN** both the entry of the step "Check" and the entry of the step "Choice" show the step "Choice" with neither Mia nor Ben ticked
-
-#### Scenario: Reload after a send that ended on another page
-- **WHEN** an organizer presses "Send 2 invitations" from the step "Check" reached through "Continue", opens another page before the server answers with status 201, reloads the page of the project and then goes back past that other page
-- **THEN** the entry of the step "Check" shows the step "Choice" with neither Mia nor Ben ticked
-
-#### Scenario: Choice changed after "Continue"
-- **WHEN** an organizer ticks Mia, presses "Continue", presses "Back to the choice", ticks Ben, goes forward in the history to the step "Check" and presses "Send invitation", and the going back after the answer with status 201 does nothing
-- **THEN** the page of the project shows "One member invited.", and going back once shows the step "Choice" with neither Mia nor Ben ticked
-
-#### Scenario: Going back lands after the wait
-- **WHEN** an organizer sends the invitation to 2 chosen members from the step "Check" reached through "Continue", the server answers with status 201 and the going back in the history lands only after the page has stopped waiting for it
-- **THEN** the page of the project shows "2 members invited.", and the step "Choice" the going back lands on shows neither Mia nor Ben ticked
-
-#### Scenario: Going back after a second send
-- **WHEN** an organizer sends an invitation, goes back to the step "Choice", ticks Lea, sends a second invitation, goes back to the step "Choice" again and ticks Ben
-- **THEN** the step "Choice" first shows no tick and then shows Ben ticked, and the status line counts one selected member
-
-### Requirement: Ticks of an entry that the send could not replace
-An entry that the send could not replace, for example because it ended on another page, MAY show its ticks again once the page was reloaded while the browser refuses to write to the session storage. In the step "Choice" the row of each ticked member just invited SHALL then say "invited again", in German "wird erneut eingeladen".
-
-#### Scenario: Reload without session storage after a send that ended on another page
-- **WHEN** the browser refuses to write to the session storage, an organizer sends the invitation to Mia and Ben, opens another page before the server answers with status 201, reloads the page of the project and then goes back to the entry of the step "Choice"
-- **THEN** the rows of Mia and Ben say "invited again" if they are ticked
-
-### Requirement: Step "Check" of an entry that the send could not replace
-An entry of the step "Check" that the send could not replace MAY show the step "Check" again after a reload while the browser refuses to write to the session storage. The step SHALL then count the members just invited as asked already.
-
-#### Scenario: Step "Check" after a reload without session storage
-- **WHEN** the browser refuses to write to the session storage, an organizer sends the invitation to Mia and Ben, opens another page before the server answers with status 201, reloads the page of the project and then goes back to the entry of the step "Check"
-- **THEN** the page says "2 of them are asked already and receive a new link." if it shows the step "Check"
-
-### Requirement: Outcome of the cleanup after sending the invitation to a project
-The cleanup of the history after a successful send SHALL never turn the send into a failure. When going back to the step "Choice" brings no change of the history, for example with no entry behind, the page of the project SHALL still open with the success alert, and "Send" SHALL never stay disabled after the send.
-
-#### Scenario: Going back brings no change of the history
-- **WHEN** an organizer sends the invitation to 2 chosen members from the step "Check" reached through "Continue", the server answers with status 201 and going back in the history does nothing
-- **THEN** the page of the project opens with "2 members invited." and the page never shows "The invitations were not sent. Try again."
-
 ### Requirement: Expiry of the line-up of a project
-Once the last day of the last gathering of a project, counting cancelled gatherings, lies further back than the retention period for whole responses, the retention SHALL delete the line-up of the project, its asked members with their stored declines, every link to the project and the record of every mail of the project. The project SHALL stay with its name, its description and its gatherings. A project without a gathering SHALL keep all of it. Adunata SHALL send no mail.
+Once the last day of the last gathering of a project, counting cancelled gatherings, lies further back than the retention period for whole responses, the retention SHALL delete the shortlist and the line-up of the project, its asked members with their stored declines, every link to the project and the record of every mail of the project. The project SHALL stay with its name, its description and its gatherings. A project without a gathering SHALL keep all of it. Adunata SHALL send no mail.
 
 #### Scenario: Project past the period
 - **WHEN** the operator configured the default periods, the last gathering of Weihnachtsoratorium ended 366 days ago, Clara is in its line-up, Mia is asked with a link to the project and the retention runs
 - **THEN** the line-up of Weihnachtsoratorium and its asked members are empty, Mia's link to the project opens the page of an invalid link, the project keeps its name, its description and its gatherings and the outbox of mails holds no new mail
+
+#### Scenario: Project with only a shortlist past the period
+- **WHEN** the operator configured the default periods, the last gathering of Sommer ended 366 days ago, Sommer shortlists Ben, has no line-up, no asked member and no mail and the retention runs
+- **THEN** the shortlist of Sommer is empty
+
+#### Scenario: Shortlist within the period or without a gathering
+- **WHEN** the operator configured the default periods, a project whose last gathering ended 365 days ago and a project without a gathering shortlist Ben and the retention runs
+- **THEN** Ben stays on both shortlists
 
 #### Scenario: Project within the period
 - **WHEN** the operator configured the default periods, the last gathering of Weihnachtsoratorium ended 365 days ago and the retention runs
@@ -3362,11 +3171,11 @@ After a save of the form of a project that fails and shows its text in the alert
 
 #### Scenario: Failed save
 - **WHEN** an organizer enters the name "Sommer" in the form of a new project, presses "Save" and the server answers `POST /api/projects` with status 500
-- **THEN** the alert region shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and "Save" is enabled and has the focus
+- **THEN** the alert region shows "This did not work. If it happens again, tell the operator the error {id}." and "Save" is enabled and has the focus
 
 #### Scenario: Refusal without a field of the form
 - **WHEN** an organizer presses "Save" in the form of a new project and the server answers with 422 and an empty list of errors
-- **THEN** the alert region shows "Adunata did not accept this. Note your entries and reload the page, because it then loses them." and "Save" is enabled and has the focus
+- **THEN** the alert region shows "This was not accepted. Note your entries and reload the page, because it then loses them." and "Save" is enabled and has the focus
 
 #### Scenario: Refused field keeps the focus
 - **WHEN** the server refuses a save of the form of a new project with 422 for the field "Name"
@@ -3421,7 +3230,7 @@ The section's button "Delete project", in German "Projekt löschen", SHALL open 
 
 #### Scenario: Question
 - **WHEN** an organizer presses "Delete project" in the form of the project Weihnachtsoratorium, which has no gathering
-- **THEN** no request to delete goes out and the question "Delete Weihnachtsoratorium?", in German "Weihnachtsoratorium löschen?", shows "This also removes the line-up, the asked members and the links to the project." and the buttons "Back", in German "Zurück", and "Delete project"
+- **THEN** no request to delete goes out and the question "Delete Weihnachtsoratorium?", in German "Weihnachtsoratorium löschen?", shows "This also removes the shortlist, the line-up, the asked members and the links to the project." and the buttons "Back", in German "Zurück", and "Delete project"
 
 #### Scenario: Back
 - **WHEN** the organizer presses "Back" in the question
@@ -3447,7 +3256,7 @@ A failed removal SHALL show the text that "Text of a failed action" of `user-int
 
 #### Scenario: Removal fails
 - **WHEN** the server answers the removal with status 500
-- **THEN** the question stays open, shows "Adunata could not do this. If it happens again, tell the operator the error {id}." inside the dialog and Clara stays in the line-up
+- **THEN** the question stays open, shows "This did not work. If it happens again, tell the operator the error {id}." inside the dialog and Clara stays in the line-up
 
 ### Requirement: Outcome of a confirmed "Stop asking"
 Once the question is confirmed, Adunata SHALL end the asked state of the member, make the link to the project invalid, delete the declines the member stored as an asked member of this project and send no mail. A mail of the project that still waits in the outbox SHALL go out and carry the link that no longer works. The page of the project SHALL open with "{name} is no longer asked.", in German "{name} ist nicht mehr angefragt.", as an `Alert` of the kind success with `data-arrival-focus`.
@@ -3527,12 +3336,12 @@ When the organizer chose to send new links, a member of the line-up who is a rec
 - **THEN** the outbox holds one mail "Notify line-up" for each of the two projects to the new address, and both links open their project
 
 ### Requirement: Two groups on the page of a project
-From a window of 108rem the page of a project SHALL show the section "Gatherings" at the left and the sections "Line-up" and "Asked" below each other at the right, 2rem apart, as "Pages with two groups" of `user-interface` describes. Notice and description SHALL stay above both groups. The right group SHALL reach beyond the frame of the organizer area, and the heading row and the footer SHALL end at its right edge.
+From a window of 108rem the page of a project SHALL show the section "Gatherings" at the left and the sections "Shortlisted", "Line-up" and "Asked" below each other at the right, 2rem apart, as "Pages with two groups" of `user-interface` describes. Notice and description SHALL stay above both groups. The right group SHALL reach beyond the frame of the organizer area, and the heading row and the footer SHALL end at its right edge.
 
 #### Scenario: Both sides of the threshold
 - **WHEN** an organizer opens the page of a project at 1728 px and at 1727 px, in a browser whose scroll bar takes no room
-- **THEN** at 1728 px "Line-up" stands right of "Gatherings" with its heading at the same height
-- **AND** at 1727 px "Line-up" stands below "Gatherings" and the footer is 62rem wide
+- **THEN** at 1728 px "Shortlisted" stands right of "Gatherings" with its heading at the same height
+- **AND** at 1727 px "Shortlisted" stands below "Gatherings" and the footer is 62rem wide
 
 #### Scenario: Place on a wide screen
 - **WHEN** an organizer opens the page of a project at 1920 px and at 2560 px, in the same browser
@@ -3544,8 +3353,8 @@ From a window of 108rem the page of a project SHALL show the section "Gatherings
 - **THEN** the counts of the gathering stand in a column at the right of its row, and the two groups of the line-up stand side by side without a fold
 
 #### Scenario: Project without content
-- **WHEN** an organizer opens the page of a project without a gathering and without a line-up at 1920 px
-- **THEN** the text about no gatherings stands at the left and the section "Line-up" with its text and its actions at the right
+- **WHEN** an organizer opens the page of a project without a gathering, a shortlist and a line-up at 1920 px
+- **THEN** the text about no gatherings stands at the left and the sections "Shortlisted" and "Line-up" with their texts and their actions at the right
 
 ### Requirement: Gatherings of a project stay in view
 While the page of a project shows two groups, the left group SHALL stay in view 1rem below the top of the window while the page scrolls, as long as it fits the window with 1rem above and below. A higher group SHALL scroll with the page. When opening a fold makes the group too high, the pressed fold SHALL keep its place in the window. Below each other, no group SHALL stay in view.
@@ -3719,7 +3528,7 @@ The notification of a project SHALL go to each active member of its line-up who 
 - **THEN** Ben is a recipient of the notification
 
 ### Requirement: Notification or reminder of a project
-No member SHALL be a recipient of the notification and of the reminder of the same project at the same time. The button "Notify line-up", its dialog, its notice, "Send invitation" on the page of a member, the route and the mail SHALL all follow "Recipients of the notification of a project".
+No member SHALL be a recipient of both the notification and the reminder of a project at the same time. The button "Notify line-up", its dialog, its notice, "Send invitation" on the page of a member and the route that notifies the line-up SHALL all follow "Recipients of the notification of a project". The mail "Notify line-up" SHALL go to these recipients and to the recipients of the reminder for whom "Reminder of a project while an earlier mail has not arrived" puts it in place of the reminder.
 
 #### Scenario: Line-up with both kinds
 - **WHEN** a project has one upcoming gathering that takes responses, 3 members of the line-up who are not notified yet and 2 notified members without a response
@@ -3771,7 +3580,7 @@ The mail "Notify line-up" SHALL be a mail of the project, so it replaces the lin
 - **THEN** Ben stands at "Generalprobe", not notified yet, is no recipient of the notification of the project and the page of "Generalprobe" offers "Notify line-up (1)"
 
 ### Requirement: Gatherings the mail "Notify line-up" names
-The mail "Notify line-up" SHALL name the gatherings that "Gatherings a mail of the project names" gives, so each gathering of the project that has neither ended nor been cancelled and where the member is not taken out, by first day. Its calendar file SHALL hold one `VEVENT` per named gathering, as "Calendar file of the mail of a project" describes.
+The mail "Notify line-up" SHALL name the gatherings that "Gatherings a mail of the project names" gives, each gathering of the project that has neither ended nor been cancelled and where the member is not taken out, by first day. When it takes the place of a reminder, it SHALL name only the gatherings that "Reminder of a project while an earlier mail has not arrived" gives. Its calendar file SHALL hold one `VEVENT` per gathering, as "Calendar file of the mail of a project" describes.
 
 #### Scenario: Gatherings of the mail
 - **WHEN** a project has an ended, a cancelled, a begun and two upcoming gatherings, Ben is taken out at one of the upcoming ones, and an organizer notifies the line-up
@@ -3785,7 +3594,7 @@ The mail "Notify line-up" SHALL go to its member in the language of the member, 
 - **THEN** the subjects read "Invitation: Weihnachtsoratorium 2027, one gathering" and "Invitation: Weihnachtsoratorium 2027, 2 gatherings", in German "Einladung: Weihnachtsoratorium 2027, ein Treffen" and "Einladung: Weihnachtsoratorium 2027, 2 Treffen"
 
 ### Requirement: Preheader and request of the mail "Notify line-up"
-The preheader SHALL be the one of "Preheader of the reminder of a project". The request SHALL read "you are in the line-up of {name}. Tell us for the gatherings below whether you come.", in German "du wirkst im Projekt {name} mit. Sag uns zu den Treffen unten, ob du kommst.".
+While one or more gatherings that the mail names have not begun, the preheader SHALL be the one of "Preheader of the reminder of a project". The request SHALL then read "you are in the line-up of {name}. Tell us for the gatherings below whether you come.", in German "du wirkst im Projekt {name} mit. Sag uns zu den Treffen unten, ob du kommst.".
 
 #### Scenario: Preheader with two gatherings
 - **WHEN** Adunata sends the mail "Notify line-up" naming "Probenwochenende Frühjahr" and "Generalprobe"
@@ -3799,11 +3608,11 @@ The mail "Notify line-up" SHALL hold no sentence about joining and no descriptio
 - **THEN** neither part holds "Will you take part?", "whether you take part", "you join the line-up", "once more", "Reminder" or "no answer", in German "Wirkst du mit?", "ob du im Projekt", "wirkst du mit.", "noch einmal", "Erinnerung" or "keine Antwort"
 
 ### Requirement: Parts of the mail "Notify line-up"
-Both parts of the mail "Notify line-up" SHALL follow the order of the mail of a project. In place of the sentence about joining the HTML part SHALL hold the sentence of "Sentence before the button of the reminder of a project" and the plain text part the one of "Sentence before the link of the reminder of a project".
+Both parts of the mail "Notify line-up" SHALL follow the order of the mail of a project. While one or more gatherings that the mail names have not begun, in place of the sentence about joining the HTML part SHALL hold the sentence of "Sentence before the button of the reminder of a project" and the plain text part the one of "Sentence before the link of the reminder of a project".
 
 #### Scenario: English plain text with two gatherings
 - **WHEN** Adunata sends the mail "Notify line-up" of Weihnachtsoratorium 2027 to the English-speaking member Mehmet on an instance without the name of the ensemble and without a contact mail address, naming "Probenwochenende Frühjahr" in Kloster Drübeck from Friday, March 12 to Sunday, March 14, 2027 with the last day to answer February 25, 2027 and "Generalprobe" in St. Sylvestri on Friday, December 17, 2027 with the last day to answer December 1, 2027
-- **THEN** the plain text part reads, line by line: "Weihnachtsoratorium 2027", "March 12 – December 17, 2027, 2 gatherings", "", "Hello Mehmet,", "", "you are in the line-up of Weihnachtsoratorium 2027. Tell us for the gatherings below whether you come.", "", "Answer through the link. A reply to this mail does not reach Adunata.", "", "https://<public URL>/project#<secret>", "", "This link is personal. Please do not forward this mail, because it works without a password.", "", "---", "", "Kloster Drübeck, March 2027", "Probenwochenende Frühjahr", "Friday, March 12 to Sunday, March 14, 2027", "Answers until the end of February 25, 2027", "", "St. Sylvestri, December 2027", "Generalprobe", "Friday, December 17, 2027", "Answers until the end of December 1, 2027", "", "The attached file adds the gatherings to your calendar. That does not answer the invitation yet.", followed by the footer
+- **THEN** the plain text part reads, line by line: "Weihnachtsoratorium 2027", "March 12 – December 17, 2027, 2 gatherings", "", "Hello Mehmet,", "", "you are in the line-up of Weihnachtsoratorium 2027. Tell us for the gatherings below whether you come.", "", "Answer through the link. A reply to this mail does not arrive.", "", "https://<public URL>/project#<secret>", "", "This link is personal. Please do not forward this mail, because it works without a password.", "", "---", "", "Kloster Drübeck, March 2027", "Probenwochenende Frühjahr", "Friday, March 12 to Sunday, March 14, 2027", "Answers until the end of February 25, 2027", "", "St. Sylvestri, December 2027", "Generalprobe", "Friday, December 17, 2027", "Answers until the end of December 1, 2027", "", "The attached file adds the gatherings to your calendar. That does not answer the invitation yet.", followed by the footer
 
 #### Scenario: Order of the HTML part
 - **WHEN** Adunata sends the same mail on an instance with the name of the ensemble
@@ -3826,14 +3635,7 @@ While the project has a recipient of the notification, the section "Line-up" SHA
 
 #### Scenario: No gathering that takes responses
 - **WHEN** the only gathering of the project has begun and one active member stands there, not notified yet
-- **THEN** "Invite members" is disabled, and "Notify line-up (1)" is enabled and opens its dialog
-
-### Requirement: Place of "Notify line-up" among the actions of the section "Line-up"
-"Notify line-up ({count})" SHALL stand right after "Invite members", before "Remind line-up ({count})" and "Set line-up". "Invite members" SHALL stay the one action of the section with the primary variant.
-
-#### Scenario: Order with all four actions
-- **WHEN** an organizer opens the page of a project with 3 recipients of the notification and 2 recipients of the reminder
-- **THEN** the section offers "Invite members", "Notify line-up (3)", "Remind line-up (2)" and "Set line-up" in this order, and only "Invite members" has the primary variant
+- **THEN** "Notify line-up (1)" is enabled and opens its dialog
 
 ### Requirement: Dialog of "Notify line-up" on the page of a project
 "Notify line-up" SHALL open a `Dialog` titled "Notify the line-up?", in German "Mitwirkende benachrichtigen?", with "{count} members of the line-up each receive one invitation to the whole project {name} by mail.", in German "{count} Mitwirkende bekommen per Mail je eine Einladung zum ganzen Projekt {name}.". It SHALL show the names as "Names in the dialog "Remind the line-up?"" describes and offer "Back", in German "Zurück", and "Notify", in German "Benachrichtigen".
@@ -3863,7 +3665,7 @@ The dialog SHALL place the focus and close as the dialog "Remind the line-up?" d
 
 #### Scenario: Failed send
 - **WHEN** the server answers with status 500
-- **THEN** the dialog stays open, shows "Adunata could not do this. If it happens again, tell the operator the error {id}." in its region with `role="alert"`, and "Notify" is enabled and has the focus
+- **THEN** the dialog stays open, shows "This did not work. If it happens again, tell the operator the error {id}." in its region with `role="alert"`, and "Notify" is enabled and has the focus
 
 ### Requirement: Notice after notifying the line-up of a project
 After a successful send the dialog SHALL close and the page of the project SHALL show "{count} members of the line-up notified.", in German "{count} Mitwirkende benachrichtigt.", or "One member of the line-up notified.", in German "Ein Mitwirkender benachrichtigt.", at the place and in the form of "Notice after reminding the line-up", with the count of the server. The notice SHALL take the focus, and the section "Line-up" SHALL show the state after the send.
@@ -4011,3 +3813,874 @@ The entry of a gathering in every mail of a project SHALL show marked places in 
 - **WHEN** Adunata sends the mail of a project with a gathering at "Harz" from 12 to 14 March 2027 without times and with both marks
 - **THEN** its entry reads "March 2027, probably Harz", the title and "Probably Friday, March 12 to Sunday, March 14, 2027" in both parts, in German "März 2027, voraussichtlich Harz" and "Voraussichtlich Freitag, 12. bis Sonntag, 14. März 2027"
 - **AND** the line below the name of the project names March 12–14, 2027 without "probably"
+
+### Requirement: Shortlist of a project
+A project SHALL have a shortlist of members, "Shortlisted", in German "Vorgemerkt". It SHALL hold each member at most once, and every organizer SHALL read and change the same one. A shortlisted member SHALL be neither asked nor in the line-up and SHALL stand at no gathering through the shortlist. A project without gatherings MAY have a shortlist.
+
+#### Scenario: Shortlist without gatherings
+- **WHEN** an organizer adds two active members to the shortlist of a project without gatherings and another organizer opens the page of the project
+- **THEN** the other organizer sees both members on the shortlist
+
+#### Scenario: Shortlisted member stands nowhere
+- **WHEN** an organizer shortlists Mia for a project with two upcoming gatherings
+- **THEN** Mia has no invitation at either gathering, is missing from `GET /api/projects/{id}/line-up` and `GET /api/projects/{id}/asked` and the outbox of mails holds no new mail
+
+#### Scenario: New gathering in the project
+- **WHEN** an organizer creates a gathering in a project that shortlists Mia
+- **THEN** Mia has no invitation at the gathering and stays on the shortlist
+
+### Requirement: Routes of the shortlist
+`GET /api/projects/{id}/shortlist` SHALL list the members on the shortlist by last name, then first name, each with `memberId`, `firstName`, `lastName`, `sectionId`, `active` and `takenOffEverywhere`. `POST /api/projects/{id}/shortlist` SHALL take the added members as `memberIds` and the removed ones as `removedMemberIds` and answer with status 204. Both SHALL need an organizer session.
+
+#### Scenario: Read the shortlist
+- **WHEN** an organizer reads the shortlist of a project that holds the active Mia Zander and the inactive Ben Adler
+- **THEN** the answer lists Ben with `"active": false` and then Mia with `"active": true`
+
+#### Scenario: No organizer session
+- **WHEN** a request without a valid organizer session reads or changes the shortlist, also one that carries the secret of a personal link
+- **THEN** Adunata answers with status 401 and changes nothing
+
+#### Scenario: Unknown project
+- **WHEN** an organizer reads or changes the shortlist of a project id that no project has
+- **THEN** Adunata answers with status 404 and changes nothing
+
+### Requirement: Shortlisted member taken off every gathering
+In the answer of `GET /api/projects/{id}/shortlist` `takenOffEverywhere` SHALL be true when the project has a gathering that is neither cancelled nor ended and an organizer took the member off each of these by hand.
+
+#### Scenario: Member taken off every gathering
+- **WHEN** a project has two upcoming gatherings and a past one, and an organizer took Mia off both upcoming ones and Ben off one of them by hand
+- **THEN** the answer holds `"takenOffEverywhere": true` for Mia and `false` for Ben
+
+#### Scenario: New gathering after the member was taken off
+- **WHEN** an organizer then creates another upcoming gathering in the project
+- **THEN** the answer holds `"takenOffEverywhere": false` for Mia
+
+#### Scenario: No gathering that a mail would name
+- **WHEN** an organizer reads the shortlist of a project without a gathering, and another time of a project whose only gathering, which Mia was taken off, is cancelled
+- **THEN** the answer holds `"takenOffEverywhere": false` for every member
+
+### Requirement: Changing the shortlist
+A change of the shortlist SHALL add the members in `memberIds` and take out those in `removedMemberIds` in one step and SHALL leave every other member as it is. It SHALL do neither with a member in both lists. A member already on the shortlist SHALL stay on it once, and taking out a member who is not on it SHALL change nothing. A change SHALL send no mail.
+
+#### Scenario: Two organizers save one after the other
+- **WHEN** two organizers open the page "Shortlist members" of a project that shortlists Anton, the first adds Pia and saves, and the second, whose page still shows the old list, takes Anton out, adds Theo and saves
+- **THEN** the shortlist holds Pia and Theo
+
+#### Scenario: Both add the same member
+- **WHEN** two organizers add Pia at the same moment
+- **THEN** both requests get status 204 and the shortlist holds Pia once
+
+#### Scenario: Member in both lists
+- **WHEN** a request names Anton, who is on the shortlist, and Pia, who is not, in `memberIds` and in `removedMemberIds`
+- **THEN** Anton stays on the shortlist and Pia stays off it
+
+### Requirement: Members who can be shortlisted
+A change SHALL add only active members who are neither asked for the project nor in its line-up. It SHALL leave out every other member and every id that no member has without a refusal and SHALL store the rest of the change.
+
+#### Scenario: Inactive member
+- **WHEN** a request adds an active and an inactive member
+- **THEN** only the active member is on the shortlist
+
+#### Scenario: Member asked meanwhile
+- **WHEN** an organizer ticks Mia and Pia on the page "Shortlist members", another organizer sends Mia the invitation to the project and the first one saves
+- **THEN** the shortlist holds Pia and not Mia, and Mia stays asked
+
+#### Scenario: Member of the line-up
+- **WHEN** a request adds a member of the line-up of the project
+- **THEN** the member stays in the line-up and is not on the shortlist
+
+#### Scenario: Member taken out of the line-up
+- **WHEN** an organizer takes Clara out of the line-up, or stops asking her, and then shortlists her
+- **THEN** the shortlist holds Clara
+
+### Requirement: End of the state "Shortlisted"
+A member who becomes asked for the project or joins its line-up in any way SHALL leave the shortlist in the same step. The shortlists of other projects SHALL keep the member. Ending the asking or leaving the line-up SHALL not put the member back on the shortlist.
+
+#### Scenario: Invitation to the project
+- **WHEN** an organizer sends the invitation to a project that shortlists Mia and Ben to Mia
+- **THEN** Mia is asked and off the shortlist, and Ben stays on it
+
+#### Scenario: Invitation that skips a member
+- **WHEN** an organizer invites the shortlisted Mia, whom an organizer took off by hand at every gathering the mail would name
+- **THEN** Mia gets no mail, is not asked and stays on the shortlist
+
+#### Scenario: "Set line-up"
+- **WHEN** an organizer adds the shortlisted Mia through the page "Set line-up"
+- **THEN** Mia is in the line-up and off the shortlist
+
+#### Scenario: Gathering with invited members joins the project
+- **WHEN** the project shortlists Clara, who declined "Adventssingen", Jakob, who never answered it, and Mia, who accepted it, no line-up holds them, and "Adventssingen" joins the project
+- **THEN** Clara and Jakob are asked, Mia is in the line-up and the shortlist holds none of them
+
+#### Scenario: Shortlist of another project
+- **WHEN** Weihnachtsoratorium and Passion both shortlist Mia and she becomes asked for Weihnachtsoratorium
+- **THEN** Mia stays on the shortlist of Passion
+
+#### Scenario: Asking ends
+- **WHEN** an organizer presses "Stop asking" for Mia, who was on the shortlist before she was asked
+- **THEN** Mia is neither asked nor on the shortlist
+
+#### Scenario: Save and invitation at the same moment
+- **WHEN** one organizer saves Mia on the shortlist while another sends her the invitation to the project
+- **THEN** in the end Mia is asked and not on the shortlist, whichever request came first
+
+### Requirement: Inactive members of the shortlist
+A shortlisted member who is deactivated SHALL stay on the shortlist, and an organizer SHALL be able to take the member out.
+
+#### Scenario: Deactivated member
+- **WHEN** an organizer deactivates the shortlisted Ben and then takes him out on the page "Shortlist members"
+- **THEN** Ben is on the shortlist after the deactivation and off it after the save
+
+### Requirement: Deleting a member and the shortlist
+Deleting a member SHALL remove the member from every shortlist.
+
+#### Scenario: Deleted member
+- **WHEN** an organizer deletes a member whom two projects shortlist
+- **THEN** the deletion succeeds and neither shortlist holds the member
+
+### Requirement: Section "Shortlisted" on the page of a project
+Between the section "Gatherings" and the section "Line-up" the page of a project SHALL show the section "Shortlisted". Its heading SHALL be an `h2` with the count, "Shortlisted (21)", in German "Vorgemerkt (21)", counting inactive members. Below it SHALL stand "Shortlist members", in German "Mitglieder vormerken", which opens the page `/projects/<id>/shortlist` and is never disabled.
+
+#### Scenario: Order of the sections
+- **WHEN** an organizer opens the page of a project with a gathering and an asked member
+- **THEN** the sections "Gatherings", "Shortlisted", "Line-up" and "Asked" follow each other in this order
+
+#### Scenario: Project without a gathering
+- **WHEN** an organizer opens the page of a project without a gathering and chooses "Shortlist members"
+- **THEN** the page `/projects/<id>/shortlist` opens
+
+### Requirement: Members in the section "Shortlisted"
+With shortlisted members the section SHALL show a box with the text "Not invited yet", in German "Noch nicht eingeladen", and below it the names in the groups, the headings and the order that "Members in the section "Line-up"" describes. A name SHALL be text and no link.
+
+#### Scenario: Names by section
+- **WHEN** the shortlist holds 2 members of "Soprano", 1 of "Alto" and 1 without a section
+- **THEN** the box shows "Not invited yet", then "Soprano (2)", "Alto (1)" and "No section (1)" as `h3` in the order of the sections, each followed by its names sorted by last name, and no name is a link
+
+#### Scenario: Ensemble without sections
+- **WHEN** the ensemble has no section and the shortlist holds 5 members
+- **THEN** the box shows the 5 names as one list without `h3`
+
+### Requirement: Notes after a name in the section "Shortlisted"
+In the section "Shortlisted" an inactive member SHALL show "Inactive", in German "Inaktiv", after the name. A member with `takenOffEverywhere` SHALL show "taken off every gathering", in German "von allen Treffen genommen", muted after the name. A member with both SHALL show both, joined by a comma.
+
+#### Scenario: Inactive member
+- **WHEN** the shortlist holds the inactive Ben Adler
+- **THEN** his entry reads "Ben Adler" followed by "Inactive"
+
+#### Scenario: Member taken off every gathering
+- **WHEN** the shortlist holds the active Mia Zander, whom an organizer took off every upcoming gathering of the project
+- **THEN** her entry reads "Mia Zander" followed by "taken off every gathering"
+
+#### Scenario: Inactive member taken off every gathering
+- **WHEN** Mia Zander is also inactive
+- **THEN** her entry reads "Mia Zander" followed by "Inactive, taken off every gathering"
+
+### Requirement: Empty section "Shortlisted"
+Without a shortlisted member the section SHALL read "Nobody shortlisted.", in German "Niemand vorgemerkt.", and SHALL show no box.
+
+#### Scenario: Nobody shortlisted
+- **WHEN** an organizer opens the page of a project without a shortlisted member
+- **THEN** the section reads "Shortlisted (0)", offers "Shortlist members" and reads "Nobody shortlisted." without "Not invited yet"
+
+### Requirement: Folded groups of the section "Shortlisted"
+The groups of the section "Shortlisted" SHALL fold under the rule of "Folded groups of the section "Line-up"", with the number of shortlisted members in place of that of the line-up. A trigger SHALL read such as "Alto, 6 shortlisted", in German "Alt, 6 vorgemerkt", and "No section, 2 shortlisted", in German "Ohne Register, 2 vorgemerkt".
+
+#### Scenario: Narrow container from 24 members on
+- **WHEN** the page of a project that shortlists 24 members in two sections and has 5 members in the line-up is shown at 390 px without a remembered choice
+- **THEN** the groups of the section "Shortlisted" show only their triggers, and the groups of the section "Line-up" show their names
+
+#### Scenario: Below 24 members
+- **WHEN** a project that shortlists 23 members in two sections is shown at 390 px
+- **THEN** the groups of the section "Shortlisted" show their names without a trigger
+
+#### Scenario: Wide container
+- **WHEN** a project that shortlists 60 members in three sections is shown at 1280 px
+- **THEN** the groups stand side by side with their names and without a trigger
+
+### Requirement: Remembered fold in the section "Shortlisted"
+The device SHALL remember the fold of each group of the shortlist as it does for the line-up, across projects and tabs, but apart from the choices of the line-up.
+
+#### Scenario: Same section in both lists
+- **WHEN** the shortlist and the line-up of a project hold 30 members each, both folded at 390 px, and an organizer opens "Alto" in the section "Shortlisted"
+- **THEN** "Alto" stands open there and stays folded in the section "Line-up"
+
+#### Scenario: Remembered after a reload
+- **WHEN** the organizer then reloads the page
+- **THEN** "Alto" stands open in the section "Shortlisted" and every other group is folded
+
+### Requirement: Size of the section "Shortlisted"
+A name of 100 characters in the section "Shortlisted" SHALL break and never be cut. At 320 px and at 390 px with text at 200 % the page SHALL scroll only vertically.
+
+#### Scenario: Long name on a narrow screen
+- **WHEN** a project that shortlists a member with a last name of 100 characters without spaces is shown at 390 px with text at 200 %
+- **THEN** the whole name is visible and the page has no horizontal scrollbar
+
+### Requirement: Failed load of the section "Shortlisted"
+When the shortlist cannot load, the section SHALL keep its heading without a count and "Shortlist members" and SHALL show "The server did not answer. Try again in a moment." with "Try again", which loads the shortlist again. When only the sections of the ensemble cannot load, the section SHALL show the names as one list without groups and no failure, because the section "Line-up" shows it.
+
+#### Scenario: Shortlist fails
+- **WHEN** the server answers the shortlist with status 500 and then, after "Try again", with one member
+- **THEN** the section first reads "Shortlisted" with "Shortlist members" and the failure, while the section "Line-up" shows its members, and then "Shortlisted (1)" with the name
+
+#### Scenario: Sections of the ensemble fail
+- **WHEN** the shortlist loads with 3 members and the server answers the sections with status 500
+- **THEN** the section "Shortlisted" shows the 3 names as one list, and the page shows exactly one "The server did not answer. Try again in a moment.", in the section "Line-up"
+
+### Requirement: Page "Shortlist members"
+The page SHALL live at `/projects/<id>/shortlist`. Its browser tab and its `h1` SHALL read "Shortlist members", in German "Mitglieder vormerken", and below the `h1`, muted, SHALL stand "for the project {name}", in German "für das Projekt {name}". It SHALL open for every project, also without a gathering. An unknown project SHALL show the page for a missing record, and a failed load the error of the route.
+
+#### Scenario: Project without gatherings
+- **WHEN** an organizer opens the page for Weihnachtsoratorium, which has no gathering
+- **THEN** the page shows "Shortlist members" and "for the project Weihnachtsoratorium"
+
+#### Scenario: Unknown project
+- **WHEN** an organizer opens the page for an id that no project has
+- **THEN** the page reads "Perhaps the project was deleted." and the address stays
+
+#### Scenario: Failed load
+- **WHEN** the server answers the shortlist with status 500 while the page loads
+- **THEN** the page shows the error of the route
+
+### Requirement: Parts of the page "Shortlist members"
+From top the page SHALL show "Apply a preselection", the list with the `legend` "Members", in German "Mitglieder", the search field, the choice "Show" with "All" and "Shortlisted", in German "Alle" and "Vorgemerkte", the status line, the checkbox "Select all shown", the rows and the bar with "Save" as `primary` and "Cancel". Search and bar SHALL behave as on the page "Set line-up".
+
+#### Scenario: Order of the parts
+- **WHEN** an organizer opens the page of a project with active members
+- **THEN** the parts follow each other in this order, "All" is chosen and "Save" and "Cancel" stand in the bar
+
+#### Scenario: Search without a match
+- **WHEN** an organizer enters "xyz", which no listed member has, and chooses "Reset search and filters"
+- **THEN** the page first shows "No member matches the search “xyz”.", in German "Kein Mitglied passt auf die Suche „xyz“.", without "Select all shown", and then every row with the focus on the search field
+
+### Requirement: Rows of the page "Shortlist members"
+The page SHALL list every active member and every inactive shortlisted member by last name with name and section. Shortlisted members SHALL be ticked at first. A row SHALL say to the right, muted, "shortlisted", in German "vorgemerkt", for a shortlisted member with a tick, "is added", in German "kommt dazu", for a new tick and "is removed", in German "wird herausgenommen", for a cleared one. A shortlisted inactive member SHALL also show "Inactive".
+
+#### Scenario: State of each row
+- **WHEN** a project shortlists Anton and Theo, and an organizer opens the page, ticks Pia and clears the tick of Theo
+- **THEN** the row of Anton is ticked and reads "shortlisted", that of Pia is ticked and reads "is added", that of Theo is not ticked and reads "is removed", and a row without a tick from the start shows no text
+
+#### Scenario: Tick taken back
+- **WHEN** the organizer then clears Pia and ticks Theo again
+- **THEN** the row of Pia shows no text and that of Theo reads "shortlisted"
+
+#### Scenario: Inactive members
+- **WHEN** the inactive Ben is shortlisted and the inactive Dora is not
+- **THEN** the row of Ben has a ticked checkbox and reads "shortlisted, Inactive", and Dora has no row
+
+### Requirement: Members without a checkbox on the page "Shortlist members"
+The row of an active member who is asked or in the line-up SHALL have no checkbox and SHALL read "asked", in German "angefragt", or "in the line-up", in German "wirkt mit". A changed tick of a member who becomes asked or joins the line-up while the page is open SHALL be dropped and SHALL not come back when that state ends. No preselection and no press on "Select all shown" SHALL tick such a member.
+
+#### Scenario: Asked member and member of the line-up
+- **WHEN** Hugo is asked for the project, Clara is in its line-up and an organizer applies "All active members ({count})"
+- **THEN** the rows of Hugo and Clara have no checkbox and read "asked" and "in the line-up", and every other active member is ticked
+
+#### Scenario: Member asked for a while
+- **WHEN** an organizer ticks Pia, the page then shows her as "asked" after another organizer invited her, and later shows her with a checkbox again because the asking ended
+- **THEN** Pia is not ticked and "Save" does not send her
+
+### Requirement: Preselection on the page "Shortlist members"
+"Apply a preselection", in German "Vorauswahl übernehmen", SHALL offer what the choice of members for a gathering offers, without the line-up of the own project. It SHALL tick each member with a checkbox among the active members of the choice and never remove a tick. Its running load, its failed load and the failed load of the projects SHALL behave as in the step "Choice" of an invitation. While the members of a chosen preselection load, "Save" SHALL be locked too, so no save leaves them out.
+
+#### Scenario: Line-up of another project
+- **WHEN** an organizer applies the line-up of Passion, which holds Anton, who is shortlisted, Pia, who is not, and Hugo, who is asked for this project
+- **THEN** Anton reads "shortlisted", Pia reads "is added", Hugo has no checkbox and the status line starts with "2 applied, 1 of them were ticked already.", in German "2 übernommen, 1 davon waren schon angehakt."
+
+#### Scenario: Inactive member in the choice
+- **WHEN** an organizer clears the tick of Ben, who is inactive and shortlisted, and applies a gathering that invited Ben and Pia
+- **THEN** Pia reads "is added", Ben keeps the cleared tick and the status line starts with "1 applied."
+
+#### Scenario: Save while a preselection loads
+- **WHEN** an organizer applies the line-up of Passion and the server has not answered yet
+- **THEN** "Save" is locked, ticking a member by hand still works, and "Save" is free once the members of Passion are ticked
+
+#### Scenario: Own project not offered
+- **WHEN** an organizer opens "Choose a preselection" on the page of Weihnachtsoratorium
+- **THEN** the group "Line-up of a project" does not offer Weihnachtsoratorium
+
+#### Scenario: Failed load of a preselection
+- **WHEN** the server answers the line-up of the chosen project with status 500
+- **THEN** the bar shows the error alert of the step "Choice" and every tick stays
+
+### Requirement: Checkbox in the head of the page "Shortlist members"
+While a row shows, "Select all shown", in German "Alle angezeigten auswählen", SHALL stand directly above the rows and behave as "State of the checkbox in the head" and "Press on the checkbox in the head" of `invitations` describe. A tick SHALL move neither the head nor a row.
+
+#### Scenario: Search and head
+- **WHEN** an organizer enters a search that shows only Pia, who is not shortlisted, and presses "Select all shown" and then empties the search
+- **THEN** Pia reads "is added" and every other tick is as before
+
+#### Scenario: Clear all
+- **WHEN** every shown row with a checkbox is ticked, 2 of them shortlisted, and an organizer presses "Select all shown"
+- **THEN** no shown row is ticked, the 2 shortlisted members read "is removed" and the head keeps its position on the page at 1280 px and at 390 px
+
+### Requirement: View "Shortlisted" on the page "Shortlist members"
+The view "Shortlisted" SHALL list the shortlisted members and the members ticked when the view was chosen or by a preselection since. A tick cleared in the view SHALL keep its row. Without such a member the place of the rows SHALL show "No member matches the filter." with "Reset search and filters", as "Empty list after filter or search" of `user-interface` asks.
+
+#### Scenario: View with a new tick
+- **WHEN** an organizer ticks Pia, clears the tick of the shortlisted Theo and chooses "Shortlisted"
+- **THEN** the rows show the shortlisted members, Theo among them, and Pia, and no member who is asked or in the line-up
+
+#### Scenario: Nobody shortlisted
+- **WHEN** nobody is shortlisted or ticked and an organizer chooses "Shortlisted"
+- **THEN** the page shows "No member matches the filter.", in German "Kein Mitglied passt auf den Filter.", and "Reset search and filters"
+
+### Requirement: Status line of the page "Shortlist members"
+The status line SHALL name the stored shortlist, the rows listed, the new ticks and the cleared ones, such as "4 of 58 shortlisted, one is added, one is removed", in German "4 von 58 vorgemerkt, eines kommt dazu, eines wird herausgenommen", with "2 are added", in German "2 kommen dazu", and "2 are removed", in German "2 werden herausgenommen". A part with 0 SHALL be left out. A screen reader SHALL hear it as on the page "Set line-up".
+
+#### Scenario: Added and removed members
+- **WHEN** the shortlist holds 4 members, the page lists 58 and an organizer ticks two members and clears one shortlisted member
+- **THEN** the status line reads "4 of 58 shortlisted, 2 are added, one is removed"
+
+#### Scenario: No change
+- **WHEN** an organizer opens that page
+- **THEN** the status line reads "4 of 58 shortlisted"
+
+### Requirement: Saving the shortlist
+"Save", in German "Speichern", SHALL send only the members whose tick the organizer changed and SHALL open the page of the project with the success alert "Shortlist saved.", in German "Vorgemerkte gespeichert.", which takes the focus. It SHALL do so without a changed tick too. "Cancel", in German "Abbrechen", SHALL open the page of the project, store nothing and show no alert.
+
+#### Scenario: Save
+- **WHEN** a project shortlists Anton and Theo and an organizer ticks Pia, clears Theo and presses "Save"
+- **THEN** the request holds only Pia in `memberIds` and only Theo in `removedMemberIds`, and the page of the project opens with the focus on "Shortlist saved." and shows Anton and Pia under "Shortlisted (2)"
+
+#### Scenario: Save without a change
+- **WHEN** an organizer presses "Save" without a changed tick
+- **THEN** the shortlist stays as it is and the page of the project opens with "Shortlist saved."
+
+#### Scenario: Cancel
+- **WHEN** an organizer ticks Pia and presses "Cancel"
+- **THEN** no request to change the shortlist goes out and the page of the project opens without an alert and without Pia on the shortlist
+
+### Requirement: Page left while the shortlist or the line-up saves
+When an organizer leaves the page "Shortlist members" or "Set line-up" while its save runs, the save SHALL still take effect. After the answer the organizer SHALL stay on the page they opened, and no success alert SHALL show.
+
+#### Scenario: Other page during the save
+- **WHEN** an organizer presses "Save" on the page "Shortlist members" or "Set line-up", opens "Members" in the navigation and the server then answers that the change is stored
+- **THEN** the list of members stays open and the change is stored
+
+### Requirement: Failed save of the shortlist
+A failed save of the shortlist SHALL behave as "Failed save of the line-up" describes.
+
+#### Scenario: Server fails
+- **WHEN** the server answers "Save" with status 500
+- **THEN** the bar shows "This did not work. If it happens again, tell the operator the error {id}.", every tick stays and the next change of a tick hides the error
+
+#### Scenario: Project deleted meanwhile
+- **WHEN** the server answers "Save" with status 404
+- **THEN** every tick stays and the bar shows "This project no longer exists." with the link "To the gatherings"
+
+### Requirement: Reminder of a project while an earlier mail has not arrived
+When the newest mail of the project to a recipient of the reminder still waits in the outbox or failed, the mail that replaces it SHALL also name each gathering of the project that this mail named, that is neither cancelled nor ended and where the member stands. If the reminder alone would drop one of them, the member SHALL get the mail "Notify line-up" in place of the reminder, with these gatherings and the open ones by first day. The route and the notice SHALL count it as a reminder.
+
+#### Scenario: Waiting notification with a begun gathering
+- **WHEN** the mail "Notify line-up" to Clara names the begun gathering "Probe" and the open gathering "Konzert" and still waits, and an organizer reminds the line-up
+- **THEN** Adunata answers with `{"count":1}`, and the only waiting mail of the project to Clara is a new mail "Notify line-up" that names "Probe" and "Konzert", with both in its calendar file and a link that opens the project
+
+#### Scenario: Reminder to one member
+- **WHEN** the same mail still waits and an organizer confirms "Send reminder" on the page of Clara
+- **THEN** the only waiting mail of the project to Clara names "Probe" and "Konzert"
+
+#### Scenario: Second reminder
+- **WHEN** an organizer reminds the line-up twice while the mail server is down and the first mail of the project to Clara named "Probe" and "Konzert"
+- **THEN** the only waiting mail of the project to Clara names "Probe" and "Konzert"
+
+#### Scenario: Invitation of an asked member who joined by hand
+- **WHEN** the invitation to the project for Mia names a begun and an open gathering and still waits, an organizer adds her to the line-up by hand and then reminds the line-up
+- **THEN** the only waiting mail of the project to Mia is the mail "Notify line-up" and names both gatherings
+
+#### Scenario: Failed notification
+- **WHEN** the mail "Notify line-up" to Clara named the begun gathering "Probe" and the open gathering "Konzert" and failed, and an organizer reminds the line-up
+- **THEN** the new mail to Clara names "Probe" and "Konzert"
+
+### Requirement: Reminder of a project after an earlier mail that needs no repeat
+When the newest mail of the project to the member was sent, or when the reminder names every gathering that has to be repeated, the member SHALL get the reminder with the open gatherings alone. A gathering that was cancelled, has ended or has left the project since, or where the member was taken out since, SHALL not be repeated.
+
+#### Scenario: Notification was sent
+- **WHEN** the mail "Notify line-up" to Clara named the begun gathering "Probe" and the open gathering "Konzert" and was sent, and an organizer reminds the line-up
+- **THEN** Clara gets the reminder, which names only "Konzert"
+
+#### Scenario: Older mail was sent
+- **WHEN** a sent mail of the project named the begun gathering "Probe" to Clara, a reminder that names only "Konzert" waits and an organizer reminds the line-up again
+- **THEN** the only waiting mail of the project to Clara is a reminder that names only "Konzert"
+
+#### Scenario: Waiting notification with open gatherings only
+- **WHEN** the waiting mail "Notify line-up" to Clara names two gatherings, both take responses and she answered neither, and an organizer reminds the line-up
+- **THEN** the only waiting mail of the project to Clara is the reminder, which names both
+
+#### Scenario: Gathering cancelled since
+- **WHEN** the waiting mail "Notify line-up" to Clara names "Probe" and "Konzert", "Probe" is then cancelled and an organizer reminds the line-up
+- **THEN** the only waiting mail of the project to Clara is the reminder, which names only "Konzert"
+
+#### Scenario: Gathering left the project since
+- **WHEN** the waiting mail "Notify line-up" to Clara names the begun gathering "Probe" and the open gathering "Konzert", "Probe" then leaves the project and an organizer reminds the line-up
+- **THEN** the only waiting mail of the project to Clara is the reminder, which names only "Konzert"
+
+### Requirement: Mail "Notify line-up" that names only begun gatherings
+When every gathering that the mail "Notify line-up" names has begun, the mail SHALL ask for no answer. The button SHALL read "View gathering", in German "Treffen ansehen", and lead to the project. The mail SHALL hold no sentence before the button or the link. Its subject, the line of the span, the personal note and the rows SHALL stay as in every mail "Notify line-up". A gathering whose deadline passed and that has not begun SHALL not count as begun.
+
+#### Scenario: English plain text with one begun gathering
+- **WHEN** Adunata sends the mail "Notify line-up" of Weihnachtsoratorium 2027 to an English-speaking member and it names only a begun gathering
+- **THEN** the plain text part holds the request of "Request of the mail "Notify line-up" that names only begun gatherings" and right after it the link, its row ends with "The gathering has begun.", and neither part holds "Tell us", "Answer now", "Answer with the button", "Answer through the link" or "That does not answer the invitation yet."
+
+#### Scenario: German HTML part with two begun gatherings
+- **WHEN** Adunata sends the mail to a German-speaking member and it names two begun gatherings
+- **THEN** the button reads "View gathering", in German "Treffen ansehen", with `/project#<secret>`, and neither part holds "Tell us", in German "Sag uns", "Answer now", in German "Jetzt antworten", "Answer with the button", in German "Antworte über den Button", "Answer through the link", in German "Antworte über den Link", or "That does not answer the invitation yet.", in German "Damit hast du noch nicht geantwortet."
+
+#### Scenario: One gathering has not begun
+- **WHEN** the mail names a begun gathering and one that takes responses, and another time a begun gathering and one whose deadline passed
+- **THEN** each time the request reads "you are in the line-up of {name}. Tell us for the gatherings below whether you come.", the button reads "Answer now" and the row of the begun gathering ends with "The gathering has begun."
+
+### Requirement: Request of the mail "Notify line-up" that names only begun gatherings
+With one begun gathering the request SHALL read "you are in the line-up of {name}. The gathering below has begun, so you can no longer respond through your personal link. Speak with the people who plan the project.", in German "du wirkst im Projekt {name} mit. Das Treffen unten hat begonnen. Über deinen persönlichen Link kannst du deshalb nicht mehr antworten. Sprich mit den Leuten, die das Projekt planen.".
+
+#### Scenario: Several begun gatherings
+- **WHEN** the mail names two begun gatherings of Weihnachtsoratorium 2027
+- **THEN** the request reads "you are in the line-up of Weihnachtsoratorium 2027. The gatherings below have begun, so you can no longer respond through your personal link. Speak with the people who plan the project.", in German "du wirkst im Projekt Weihnachtsoratorium 2027 mit. Die Treffen unten haben begonnen. Über deinen persönlichen Link kannst du deshalb nicht mehr antworten. Sprich mit den Leuten, die das Projekt planen."
+
+### Requirement: Preheader and calendar sentence of the mail "Notify line-up" that names only begun gatherings
+With one begun gathering the preheader SHALL read `invitation-mail-preheader-begun` and the sentence about the calendar file `invitation-mail-calendar-begun`. With several the preheader SHALL read "The gatherings have begun. Responses are closed.", in German "Die Treffen haben begonnen. Antworten geht nicht mehr.", and the sentence "The attached file adds the gatherings to your calendar.", in German "Die angehängte Datei trägt die Treffen in deinen Kalender ein.".
+
+#### Scenario: One begun gathering
+- **WHEN** the mail names one begun gathering
+- **THEN** the hidden preheader reads "The gathering has begun. Responses are closed.", in German "Das Treffen hat begonnen. Antworten geht nicht mehr.", and both parts hold "The attached file adds the gathering to your calendar.", in German "Die angehängte Datei trägt das Treffen in deinen Kalender ein."
+
+#### Scenario: Two begun gatherings
+- **WHEN** the mail names two begun gatherings
+- **THEN** the hidden preheader reads "The gatherings have begun. Responses are closed." and both parts hold "The attached file adds the gatherings to your calendar."
+
+### Requirement: Notified member without a link to the project in the section "Link to the project"
+A member of the line-up who never had a link to the project and counts as notified in the project, as "Member notified in a project" defines, SHALL show "no link yet", in German "noch kein Link", in place of the state of the link.
+
+#### Scenario: Notified by the invitation to one gathering
+- **WHEN** an organizer opens the page of Ben, who got the invitation to the gathering "Probe" of the project, never had a link to the project and has no response at a gathering that takes responses
+- **THEN** the section "Link to the project" reads "no link yet", not "not notified yet", and offers "Send reminder" and no "Send invitation"
+
+#### Scenario: Notified only at an ended gathering
+- **WHEN** Ben, without a link to the project, is notified only at an ended gathering of the project
+- **THEN** the section reads "no link yet"
+
+### Requirement: Reading the line-up again after a failed mail to the line-up
+After a failed "Notify line-up" or "Remind line-up" the page of the project SHALL read the line-up again behind the open dialog, also when no answer arrives, apart from a status 404. The dialog SHALL stay open and show the text of the failure without waiting for this read. The buttons of the section "Line-up" and the count and names in the dialog SHALL then follow the new read.
+
+#### Scenario: Further members join before the answer is lost
+- **WHEN** the page offers "Notify line-up (3)", the server notifies the 3 members, its answer never arrives and another organizer has added 2 members who are not notified yet meanwhile
+- **THEN** the dialog stays open with "The server did not answer. Try again in a moment." and names only these 2 members, and behind it the button reads "Notify line-up (2)"
+
+#### Scenario: Answer to the reminder is lost
+- **WHEN** an organizer sends the reminder to Ben and Clara, Clara answered her last open gathering meanwhile and the answer of the server never arrives
+- **THEN** the dialog stays open with "The server did not answer. Try again in a moment." and names only Ben, and behind it the button reads "Remind line-up (1)"
+
+#### Scenario: Read gets no answer
+- **WHEN** the send fails with status 500 and the read of the line-up after it gets no answer
+- **THEN** the dialog shows the text of the failure and "Back" closes it
+
+#### Scenario: Project is gone
+- **WHEN** the server answers the send with status 404
+- **THEN** the dialog stays open with "This project no longer exists." and the page does not read the line-up again
+
+### Requirement: Failed mail to the line-up that leaves no recipient
+When the read after a failed send finds no recipient, the dialog SHALL stay open with its title, the text of the failure and "Back" alone, without the question, the names and the button that sends. "Back" SHALL have the focus. Behind the dialog the button that opened it SHALL be missing. When the dialog then closes, the focus SHALL be on the main heading of the page.
+
+#### Scenario: Answer to the notification is lost
+- **WHEN** an organizer confirms "Notify line-up (11)", the server notifies the 11 members, who all have an open gathering, and its answer never arrives
+- **THEN** the dialog "Notify the line-up?" shows "The server did not answer. Try again in a moment." and offers only "Back", and once the organizer pressed "Back" the section offers "Remind line-up (11)" and no "Notify line-up" and the main heading has the focus
+
+### Requirement: Nobody left to mail while the question to the line-up is open
+When a read of the line-up finds no recipient while the dialog of "Notify line-up" or "Remind line-up" is open and shows no failure, the dialog SHALL keep its buttons and the question and the names of the last read that found a recipient, also during a send. The button that opened it SHALL be missing behind the dialog. When the organizer closes the dialog without a send, the focus SHALL be on the main heading of the page.
+
+#### Scenario: Another organizer notified the line-up
+- **WHEN** the dialog "Notify the line-up?" names 2 members, another organizer notifies both, the page reads the line-up again and the organizer presses "Notify"
+- **THEN** the dialog names both members until the server answers, then closes, and "Nobody left to notify." holds the focus
+
+#### Scenario: Recipients shrink before nobody is left
+- **WHEN** the dialog "Notify the line-up?" names 3 members, a read of the line-up finds 2 of them and a later read finds none
+- **THEN** the dialog names the 2 members and its question counts 2
+
+### Requirement: Route that sends invitations from the shortlist
+`POST /api/projects/{id}/shortlist/invitations` SHALL take `memberIds` and invite, in one transaction, those of them who are on the shortlist when the request takes effect. For them it SHALL do what `POST /api/projects/{id}/invitations` does, with the same mail. It SHALL leave every other member as it is.
+
+#### Scenario: Send to the shortlist
+- **WHEN** a project with an upcoming gathering that takes responses shortlists Mia and Ben and an organizer sends the request with both ids
+- **THEN** the answer has status 201 and the count 2, the outbox holds one first mail of the project for each, both are asked and the shortlist is empty
+
+#### Scenario: Member added meanwhile
+- **WHEN** another organizer shortlists Pia after the dialog named Mia and Ben, and the request holds the ids of Mia and Ben
+- **THEN** Mia and Ben are asked, and Pia gets no mail and stays on the shortlist
+
+#### Scenario: Other route unchanged
+- **WHEN** an organizer sends `POST /api/projects/{id}/invitations` for a member who is not on the shortlist
+- **THEN** the member is asked and gets the mail as before
+
+### Requirement: Members whom a send from the shortlist skips
+A send from the shortlist SHALL skip without a refusal each named member who is no longer shortlisted, who is inactive or for whom the mail would name no gathering. A skipped member SHALL get no mail and SHALL keep the state and the link the member has. The count of the answer SHALL hold only the invited members.
+
+#### Scenario: Taken out, asked or in the line-up meanwhile
+- **WHEN** the dialog named Mia, Ben, Clara and Pia, other organizers then took Ben off the shortlist, invited Clara and put Pia into the line-up, and the request holds all four ids
+- **THEN** the answer counts 1, only Mia gets a mail through this request, Ben is not asked, the link in the mail of Clara still works and Pia stays in the line-up
+
+#### Scenario: Inactive or taken off every gathering
+- **WHEN** the request names a shortlisted inactive member and a shortlisted member whom an organizer took off by hand at every gathering the mail would name
+- **THEN** the answer counts 0, no mail is queued and both stay on the shortlist
+
+#### Scenario: Two sends at the same moment
+- **WHEN** two organizers send the invitations to the shortlisted Mia at the same moment
+- **THEN** one answer counts 1 and the other 0, and the outbox holds one mail for Mia, whose link works
+
+#### Scenario: Send and removal at the same moment
+- **WHEN** one organizer sends the invitation to the shortlisted Mia while another takes her off the shortlist
+- **THEN** either Mia is asked with one mail, or she is not asked and has no mail, and in both cases she is off the shortlist
+
+### Requirement: Refusals of a send from the shortlist
+`POST /api/projects/{id}/shortlist/invitations` SHALL answer 401 without an organizer session, 404 for an unknown project, 422 with the field `memberIds` and the code `required` without a member and 422 with the field `project` and the code `noOpenGathering` when no gathering of the project takes responses. It SHALL then change nothing.
+
+#### Scenario: No organizer session
+- **WHEN** a request without a valid organizer session names a shortlisted member, also one that carries the secret of a personal link
+- **THEN** Adunata answers with status 401, the member stays on the shortlist and no mail is queued
+
+#### Scenario: Unknown project
+- **WHEN** an organizer sends the request for a project id that no project has
+- **THEN** Adunata answers with status 404
+
+#### Scenario: No member named
+- **WHEN** an organizer sends the request with empty or missing `memberIds` for a project that shortlists Mia
+- **THEN** Adunata answers with status 422 and the code `required`, and Mia stays on the shortlist
+
+#### Scenario: No gathering takes responses
+- **WHEN** the only gathering of the project was cancelled after the dialog opened and the request names the shortlisted Mia
+- **THEN** Adunata answers with status 422 and the code `noOpenGathering`, Mia stays on the shortlist and no mail is queued
+
+### Requirement: Button "Send invitations" in the section "Shortlisted"
+The box of the section "Shortlisted" SHALL offer "Send invitations ({count})", in German "Einladungen senden ({count})", with the variant `outline`. It SHALL stand to the right of "Not invited yet". On a page so narrow that its sections run edge to edge it SHALL always stand below that text. On a wider page it SHALL stand below it only when both do not fit side by side. `{count}` SHALL be part of the accessible name.
+
+#### Scenario: Wide and narrow
+- **WHEN** a project with an upcoming gathering that takes responses shortlists 21 active members and its page is shown at 1280 px and at 390 px
+- **THEN** "Send invitations (21)" stands to the right of "Not invited yet" at 1280 px and below it at 390 px, above the names both times
+
+#### Scenario: Primary button of the page
+- **WHEN** an organizer opens that page
+- **THEN** "Shortlist members" is still the only button of the page with the variant `primary`
+
+### Requirement: Recipients of the send from the shortlist
+The recipients SHALL be the shortlisted members who are active and not taken off every gathering. The number in the button SHALL count only them, also while the button is disabled. Without a recipient the button and its reason SHALL be missing.
+
+#### Scenario: Members without a mail
+- **WHEN** a project shortlists 5 members, one of them inactive and another one taken off every gathering
+- **THEN** the heading reads "Shortlisted (5)" and the button "Send invitations (3)"
+
+#### Scenario: No recipient
+- **WHEN** a project shortlists only inactive members and members taken off every gathering
+- **THEN** the box shows "Not invited yet" and the names without a button "Send invitations"
+
+### Requirement: Button "Send invitations" without an open gathering
+Without a gathering of the project that takes responses the button SHALL have `aria-disabled="true"`, SHALL stay focusable, SHALL open nothing when pressed and SHALL have the sentence "Create an upcoming gathering first.", in German "Lege zuerst ein kommendes Treffen an.", below it as its `aria-describedby`.
+
+#### Scenario: Project without a gathering
+- **WHEN** a project without a gathering shortlists 21 active members and an organizer presses "Send invitations (21)"
+- **THEN** no dialog opens, and the button has `aria-disabled="true"` and "Create an upcoming gathering first." below it as its description
+
+#### Scenario: Only a begun gathering
+- **WHEN** the only gathering of the project has begun
+- **THEN** the button is disabled with the same sentence
+
+### Requirement: Button "Send invitations" without the gatherings
+While the gatherings of the project have not loaded or cannot load, the button SHALL be missing, because the page then knows neither their number nor whether one takes responses.
+
+#### Scenario: Gatherings fail
+- **WHEN** the server answers the gatherings of a project that shortlists 3 active members with status 500 and then, after "Try again" in the section "Gatherings", with an upcoming gathering that takes responses
+- **THEN** the box first shows the 3 names without the button and then "Send invitations (3)"
+
+### Requirement: Dialog "Send invitations?"
+The button SHALL open a `Dialog` titled "Send invitations?", in German "Einladungen senden?", with "{count} members receive an invitation to the project {name} with {gatherings} gatherings by mail.", in German "{count} Mitglieder bekommen per Mail eine Einladung zum Projekt {name} mit {gatherings} Treffen.". `{gatherings}` SHALL count the gatherings neither cancelled nor ended. It SHALL offer "Back", in German "Zurück", and "Send invitations", in German "Einladungen senden".
+
+#### Scenario: Several members and gatherings
+- **WHEN** an organizer presses "Send invitations (4)" on the page of Weihnachtsoratorium, which has 4 upcoming gatherings, a past and a cancelled one
+- **THEN** the dialog reads "4 members receive an invitation to the project Weihnachtsoratorium with 4 gatherings by mail." and no request goes out
+
+#### Scenario: One member and one gathering
+- **WHEN** the dialog opens with one recipient for a project with one upcoming gathering
+- **THEN** it reads "One member receives an invitation to the project Weihnachtsoratorium with one gathering by mail.", in German "Ein Mitglied bekommt per Mail eine Einladung zum Projekt Weihnachtsoratorium mit einem Treffen."
+
+#### Scenario: One member and several gatherings
+- **WHEN** the dialog opens with one recipient for a project with 4 upcoming gatherings
+- **THEN** it reads "One member receives an invitation to the project Weihnachtsoratorium with 4 gatherings by mail.", in German "Ein Mitglied bekommt per Mail eine Einladung zum Projekt Weihnachtsoratorium mit 4 Treffen."
+
+### Requirement: Names in the dialog "Send invitations?"
+The dialog SHALL name the recipients as "Names in the dialog "Remind the line-up?"" describes. While it is open its text and its names SHALL stay those it opened with, and each send from it SHALL name exactly these members to the server.
+
+#### Scenario: Twelve and thirteen recipients
+- **WHEN** the dialog opens with 12 recipients, and another time with 13
+- **THEN** with 12 the names stand as text joined by commas and "and", in German "und", and with 13 "Show names", in German "Namen zeigen", reveals them
+
+#### Scenario: Shortlist changes behind the dialog
+- **WHEN** the dialog names Mia and Ben, the page loads the shortlist again with Pia added and the organizer presses "Send invitations"
+- **THEN** the dialog still names Mia and Ben, and the request holds exactly their ids
+
+### Requirement: Focus and closing of the dialog "Send invitations?"
+The dialog SHALL place the focus and close as the dialog "Remind the line-up?" does, before, during and after a failed send, with "Send invitations" in place of "Send reminders". When the page no longer offers the button, a dialog that closes without a send SHALL put the focus on the main heading of the page. The focus SHALL also move there when the button has the focus and the page stops offering it. A button that only becomes disabled SHALL keep the focus.
+
+#### Scenario: Closing without a send
+- **WHEN** an organizer opens the dialog and presses Enter, another time Escape and another time clicks outside it
+- **THEN** the focus first lies on "Back", each time the dialog closes, the focus returns to "Send invitations ({count})" and no request goes out
+
+#### Scenario: Close attempt during the send
+- **WHEN** an organizer presses "Send invitations" in the dialog and then Escape before the server answers
+- **THEN** the dialog stays open, and "Back" and "Send invitations" are disabled
+
+#### Scenario: Button with the focus goes
+- **WHEN** the focus is on "Send invitations (2)" and the page reads its data again after another organizer invited both members
+- **THEN** the page offers no button "Send invitations" and the main heading has the focus
+
+#### Scenario: Button with the focus becomes disabled
+- **WHEN** the focus is on "Send invitations (2)" and the page reads its data again after the only gathering was cancelled
+- **THEN** the button has `aria-disabled="true"` and still has the focus
+
+### Requirement: Notice after a send from the shortlist
+After a successful send the dialog SHALL close and the page SHALL show the alert `invitations-sent` with the count of the server, such as "4 members invited.", in German "4 Mitglieder eingeladen.", at the place and in the form of "Notice after reminding the line-up". It SHALL take the focus. The sections "Shortlisted" and "Asked" SHALL then show the state after the send.
+
+#### Scenario: Sent
+- **WHEN** a project shortlists 4 active members and an inactive one, and an organizer sends the 4 invitations
+- **THEN** the dialog closes, "4 members invited." holds the focus, the section reads "Shortlisted (1)" without the button, and the trigger reads "Asked (4)"
+
+#### Scenario: Nobody left
+- **WHEN** another organizer sent the same invitations after the dialog opened and the organizer confirms
+- **THEN** the dialog closes, no further mail is queued and "Nobody new to invite.", in German "Niemand Neues einzuladen.", holds the focus
+
+### Requirement: Failed send from the shortlist
+When a send fails, the dialog SHALL stay open and show the text that "Text of a failed action" of `user-interface` gives in a region with `role="alert"`. An unknown project SHALL give "This project no longer exists.". A send that Adunata refuses or that fails before it is stored SHALL change nothing.
+
+#### Scenario: Server fails
+- **WHEN** the server answers the send with status 500 and an identifier
+- **THEN** the dialog stays open with its names and "This did not work. If it happens again, tell the operator the error {id}."
+
+#### Scenario: Database fails in the middle
+- **WHEN** the database fails after the first of two mails is queued
+- **THEN** both members stay on the shortlist, nobody is asked and the outbox holds no new mail
+
+#### Scenario: Project deleted meanwhile
+- **WHEN** the server answers the send with status 404
+- **THEN** the dialog stays open and shows "This project no longer exists."
+
+### Requirement: Reading the page again after a failed send from the shortlist
+After a failed send, unless the project is gone or the session ended, the page SHALL read its data again. The dialog SHALL stay open with its error, also when the page then no longer offers the button or shows no box.
+
+#### Scenario: Lost answer of a send that took effect
+- **WHEN** a project shortlists Mia and Ben, the server invites both, the answer is lost and the page has read its data again
+- **THEN** the dialog still shows "The server did not answer. Try again in a moment.", and behind it the section reads "Shortlisted (0)" and the trigger "Asked (2)"
+
+#### Scenario: Closing after the lost answer
+- **WHEN** the organizer then presses "Back"
+- **THEN** the dialog closes, the page offers no button "Send invitations" and the main heading has the focus
+
+#### Scenario: Second press after the lost answer
+- **WHEN** the organizer presses "Send invitations" in that dialog once more instead
+- **THEN** no further mail is queued, the links of the first mails still work and "Nobody new to invite." holds the focus
+
+#### Scenario: Lost request
+- **WHEN** the request never reached the server
+- **THEN** the dialog shows the same error, both members are still under "Shortlisted (2)" and a second press invites them
+
+### Requirement: Size of the send from the shortlist
+At 320 px and at 390 px with text at 200 % the button, its reason, the mark of a member and the dialog SHALL be visible as a whole and the page SHALL scroll only vertically.
+
+#### Scenario: Long name of the project
+- **WHEN** the project has a name of 100 characters without spaces and the dialog opens at 320 px
+- **THEN** the whole name is visible and the dialog scrolls only vertically
+
+### Requirement: Focus when a button that mails the line-up leaves the page
+When a read of the line-up finds no recipient and "Notify line-up" or "Remind line-up" leaves the page while it holds the focus, the focus SHALL move to the main heading. The focus SHALL also be on the main heading when that read returns after the organizer closed the dialog without a successful send and before the focus is back on the button. The page SHALL keep its scroll position in both cases. When another element holds the focus as the button leaves, the focus SHALL stay there.
+
+#### Scenario: Read returns after the dialog closed
+- **WHEN** the answer to "Notify line-up (2)" is lost although the server notified both members, the organizer presses "Back" while the page still reads the line-up, the focus is back on "Notify line-up (2)" and the read then finds nobody left to notify
+- **THEN** "Notify line-up" is missing and the main heading has the focus
+
+#### Scenario: Reminder leaves the page
+- **WHEN** the send of "Remind line-up (2)" fails, the organizer presses "Back" while the page still reads the line-up, the focus is back on "Remind line-up (2)" and the read then finds nobody left to remind
+- **THEN** "Remind line-up" is missing and the main heading has the focus
+
+#### Scenario: Read returns while the dialog closes
+- **WHEN** the send of "Notify line-up (2)" fails, the organizer presses "Back" and the read finds nobody left to notify before the closing dialog has given the focus back
+- **THEN** "Notify line-up" is missing and the main heading has the focus once the dialog is gone and the page does not scroll
+
+#### Scenario: Organizer scrolled away from the button
+- **WHEN** the organizer closed the dialog after a failed "Notify line-up (2)", scrolled down while the button kept the focus, and the read then finds nobody left to notify
+- **THEN** the main heading has the focus and the page does not scroll
+
+#### Scenario: Focus is elsewhere
+- **WHEN** the organizer closed the dialog after a failed "Notify line-up (2)" and moved the focus to the link that edits the project, and the read then finds nobody left to notify
+- **THEN** "Notify line-up" is missing and the link still has the focus
+
+### Requirement: Focus after the session ended during a send to the line-up
+When the server answers "Notify line-up" or "Remind line-up" with status 401 and the sign-in page opens, the dialog that leaves with the page SHALL NOT take the focus from the field for the mail address.
+
+#### Scenario: Session ended during the send
+- **WHEN** the organizer sends "Notify line-up (2)" and the server answers with status 401
+- **THEN** the sign-in page opens and the field "Mail address", in German "Mailadresse", keeps the focus
+
+### Requirement: Scroll position when "Send invitations" leaves the section "Shortlisted"
+When the main heading of the page of a project takes the focus because the section "Shortlisted" no longer offers "Send invitations", the page SHALL keep its scroll position. This SHALL hold when the button leaves while it holds the focus and when the dialog "Send invitations?" closes without a successful send after the button left.
+
+#### Scenario: Button leaves while it holds the focus
+- **WHEN** the focus is on "Send invitations (2)", the organizer scrolled away from the button and the page reads its data again after another organizer invited both members
+- **THEN** "Send invitations" is missing, the main heading has the focus and the page does not scroll
+
+#### Scenario: Dialog closes after the button left
+- **WHEN** the answer to "Send invitations (2)" is lost although the server invited both members, the page has read its data again and the organizer presses "Back"
+- **THEN** the dialog closes, the main heading has the focus and the page does not scroll
+
+### Requirement: Old address of the page that invited members
+The address `/projects/<id>/invite`, with or without `?step=check`, SHALL open the page of the project, whether or not a gathering takes responses. In the browser history the page of the project SHALL take the place of the old address.
+
+#### Scenario: Old address
+- **WHEN** an organizer opens `/projects/7/invite`, and another time `/projects/7/invite?step=check`, of an existing project
+- **THEN** the page of the project shows and the address is `/projects/7`
+
+#### Scenario: Back from the old address
+- **WHEN** an organizer opens `/projects/7/invite` from the list of gatherings and goes back once in the browser
+- **THEN** the list of gatherings shows
+
+#### Scenario: Unknown project
+- **WHEN** an organizer opens `/projects/99/invite` and no project has the id 99
+- **THEN** the page reads "Perhaps the project was deleted.", as `/projects/99` does
+
+### Requirement: Opening the dialog "Invite asked members again?"
+"Invite again" in the section "Asked" SHALL open the dialog "Invite asked members again?" on the page of the project. Pressing it SHALL send no request and open no other page.
+
+#### Scenario: Open the dialog
+- **WHEN** an organizer presses "Invite again" in the section "Asked"
+- **THEN** the dialog opens, the address stays `/projects/<id>` and no request goes out
+
+### Requirement: Dialog "Invite asked members again?"
+The dialog SHALL be a `Dialog` titled "Invite asked members again?", in German "Angefragte erneut einladen?". It SHALL offer "Back", in German "Zurück", and "Invite again", in German "Erneut einladen". Without a ticked member "Invite again" SHALL be disabled.
+
+#### Scenario: Open dialog
+- **WHEN** an organizer presses "Invite again" in the section "Asked" of a project with 6 active asked members
+- **THEN** the dialog shows its title, its text, 6 ticked checkboxes, "Back" and "Invite again"
+
+#### Scenario: No tick
+- **WHEN** the organizer clears every tick
+- **THEN** "Invite again" is disabled, and it is enabled again once one member is ticked
+
+### Requirement: Text of the dialog "Invite asked members again?"
+The dialog SHALL read "{count} members receive another invitation to the project {name} by mail. An old link stops working then.", in German "{count} Mitglieder bekommen per Mail noch einmal eine Einladung zum Projekt {name}. Ein alter Link funktioniert dann nicht mehr.". `{count}` SHALL be the number of ticked members at every moment.
+
+#### Scenario: Number follows the ticks
+- **WHEN** the dialog of Weihnachtsoratorium opens with 6 members and the organizer clears one tick
+- **THEN** its text starts with "6 members receive another invitation to the project Weihnachtsoratorium by mail." and then with "5 members receive"
+
+#### Scenario: One member
+- **WHEN** one member is ticked
+- **THEN** the text reads "One member receives another invitation to the project Weihnachtsoratorium by mail. An old link stops working then.", in German "Ein Mitglied bekommt per Mail noch einmal eine Einladung zum Projekt Weihnachtsoratorium. Ein alter Link funktioniert dann nicht mehr."
+
+#### Scenario: No member
+- **WHEN** no member is ticked
+- **THEN** the text starts with "0 members receive", in German "0 Mitglieder bekommen"
+
+### Requirement: Members in the dialog "Invite asked members again?"
+The dialog SHALL list the active asked members in the order of the section "Asked", each with a checkbox. Every checkbox SHALL be ticked each time the dialog opens. A member with stored declines SHALL carry the text of the section, such as "declines 2 gatherings", in German "sagt 2 Treffen ab". While the dialog is open the list SHALL stay the one it opened with.
+
+#### Scenario: Active and inactive members
+- **WHEN** a project has the active asked members Ben Adler and Mia Zander, who declined 2 gatherings, and the inactive asked member Tom, and the dialog opens
+- **THEN** it lists "Ben Adler" and then "Mia Zander" with "declines 2 gatherings", both ticked, and does not list Tom
+
+#### Scenario: Press on the name
+- **WHEN** an organizer presses the name of a member in the dialog
+- **THEN** the tick of that member changes
+
+#### Scenario: Opened again
+- **WHEN** an organizer clears a tick, closes the dialog with "Back" and opens it again
+- **THEN** every member is ticked
+
+#### Scenario: Asked members change behind the dialog
+- **WHEN** the page loads the asked members again with Pia added while the dialog lists Ben and Mia, with the tick of Mia cleared
+- **THEN** the dialog still lists only Ben and Mia, and Mia stays without a tick
+
+### Requirement: Size of the dialog "Invite asked members again?"
+A list that does not fit SHALL scroll inside the dialog, so that text and buttons stay in view. Only where text and buttons leave no room for the list, for example with enlarged text, MAY the whole dialog scroll. The dialog SHALL never scroll sideways or cut a name.
+
+#### Scenario: Sixty members
+- **WHEN** the dialog opens with 60 members at 1280 × 800 px and at 390 × 844 px
+- **THEN** "Back" and "Invite again" are visible without scrolling, before and after the list is scrolled to its last member
+
+#### Scenario: Keyboard
+- **WHEN** an organizer moves the focus with Tab to the last of 60 checkboxes
+- **THEN** the list has scrolled, and the checkbox and its focus mark are visible as a whole
+
+#### Scenario: Long names
+- **WHEN** a member has a last name of 100 characters without spaces and the project a name of the same length, at 320 px and at 390 px with text at 200 %
+- **THEN** both names are visible as a whole, every control can be reached and nothing scrolls sideways
+
+### Requirement: Focus and closing of the dialog "Invite asked members again?"
+The dialog SHALL place the focus and close as "Focus and closing of the dialog "Send invitations?"" describes, with "Invite again" in the section "Asked" as the button that opened it. While the send runs the checkboxes SHALL be disabled too, and "Invite again" in the section SHALL stay locked when the organizer leaves the page and comes back.
+
+#### Scenario: Closing without a send
+- **WHEN** an organizer opens the dialog and presses Enter, another time Escape and another time clicks outside it
+- **THEN** the focus first lies on "Back", each time the dialog closes, the focus returns to "Invite again" in the section and no request goes out
+
+#### Scenario: During the send
+- **WHEN** an organizer presses "Invite again" in the dialog and then Escape before the server answers
+- **THEN** the dialog stays open, and "Back", "Invite again" and every checkbox are disabled
+
+#### Scenario: Page left during the send
+- **WHEN** an organizer presses "Invite again" in the dialog, goes back and then forward in the browser before the server answers and presses "Invite again" in the section
+- **THEN** no dialog opens and no second request goes out, and after the answer "Invite again" in the section is enabled
+
+#### Scenario: Button gone
+- **WHEN** the page no longer offers "Invite again" in the section, because it read its data again after a failed send, and the organizer presses "Back"
+- **THEN** the dialog closes and the main heading has the focus
+
+### Requirement: Notice after inviting asked members again
+"Invite again" in the dialog SHALL send `POST /api/projects/{id}/invitations` with exactly the ticked members. After a successful send the dialog SHALL close, the page SHALL read its data again, and the alert `invitations-sent` with the count of the server SHALL show and take the focus as "Notice after a send from the shortlist" describes. With the count 0 the alert SHALL read "No invitation went out.", in German "Es ging keine Einladung hinaus.", in place of the text of `invitations-sent`.
+
+#### Scenario: Sent without one member
+- **WHEN** the dialog lists Ben, Mia and Pia, and an organizer clears the tick of Pia and presses "Invite again"
+- **THEN** one request goes out that names only Ben and Mia, the dialog closes, "2 members invited.", in German "2 Mitglieder eingeladen.", holds the focus, and the outbox holds one mail "Invite again" for each of the two and none for Pia
+
+#### Scenario: Link of a member without a tick
+- **WHEN** that send has succeeded
+- **THEN** the old links of Ben and Mia no longer work, and the link of Pia still works
+
+#### Scenario: Member who joined meanwhile
+- **WHEN** Mia joined the line-up after the dialog opened and the organizer sends to Ben and Mia
+- **THEN** Mia gets no mail and the notice reads "One member invited."
+
+#### Scenario: Only member joined meanwhile
+- **WHEN** the dialog lists only Mia, she joins the line-up after it opened and the organizer presses "Invite again"
+- **THEN** Mia gets no mail, the dialog closes and the notice "No invitation went out." holds the focus
+
+### Requirement: Failed send of the dialog "Invite asked members again?"
+When the send fails, the dialog SHALL stay open with its ticks and show the text that "Text of a failed action" of `user-interface` gives in a region with `role="alert"`. An unknown project SHALL give "This project no longer exists.". A send that Adunata refuses or that fails before it is stored SHALL change nothing.
+
+#### Scenario: Server fails
+- **WHEN** the tick of Pia is cleared and the server answers the send with status 500 and an identifier
+- **THEN** the dialog stays open, Pia is still without a tick, and it shows "This did not work. If it happens again, tell the operator the error {id}."
+
+#### Scenario: No gathering takes responses any more
+- **WHEN** the server answers the send with status 422 and the code `noOpenGathering`
+- **THEN** the dialog stays open with its ticks and shows "No gathering of this project takes responses at the moment.", in German "Zurzeit nimmt kein Treffen dieses Projekts Antworten an."
+
+#### Scenario: Project deleted meanwhile
+- **WHEN** the server answers the send with status 404
+- **THEN** the dialog stays open and shows "This project no longer exists."
+
+### Requirement: Reading the page again after a failed "Invite again" from the section "Asked"
+After a failed send, unless the project is gone or the session ended, the page SHALL read its data again. The dialog SHALL stay open with its ticks and its error, also when the page then shows no section "Asked" or no button "Invite again".
+
+#### Scenario: Lost answer
+- **WHEN** the server invites Ben and Mia again, the answer is lost and the page has read its data again
+- **THEN** the dialog still lists both with their ticks and shows "The server did not answer. Try again in a moment."
+
+#### Scenario: Section gone behind the dialog
+- **WHEN** the send fails with status 500 and the page then reads that nobody is asked any more
+- **THEN** the page shows no section "Asked", and the dialog stays open with its error
+
+### Requirement: "Notify line-up" as the first action of the section "Line-up"
+"Notify line-up ({count})" SHALL stand first, before "Remind line-up ({count})" and "Set line-up". No action of the section SHALL have the variant `primary`.
+
+#### Scenario: Order with all three actions
+- **WHEN** an organizer opens the page of a project with 3 recipients of the notification and 2 recipients of the reminder
+- **THEN** the section offers "Notify line-up (3)", "Remind line-up (2)" and "Set line-up" in this order, and none of them has the variant `primary`
+
+### Requirement: Only primary button of the page of a project
+"Shortlist members" SHALL be the only button of the page of a project with the variant `primary`, whatever the project holds. "Create gathering" SHALL have the variant `outline`.
+
+#### Scenario: Every state of the page
+- **WHEN** an organizer opens the page of a project without a gathering, of one with an upcoming gathering and nobody shortlisted, of one with shortlisted members and of one whose gatherings are all past
+- **THEN** on each of them "Shortlist members" is the only button with the variant `primary`

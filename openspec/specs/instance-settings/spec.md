@@ -433,18 +433,18 @@ After a save, also a failed one, the focus SHALL be on "Save". When an open fiel
 - **THEN** the form says "Saved." and shows the value of the operator, "Save" is gone and the lock has the focus
 
 ### Requirement: Text of the question about a shorter period
-The question about a shorter retention period SHALL have the title "Delete data earlier?", in German "Daten früher löschen?", and a description that names the data. When only the period of the comments gets shorter, it SHALL read "Adunata then deletes comments on past gatherings earlier. Deleted data does not come back.", in German "Adunata löscht Kommentare zu vergangenen Treffen dann früher. Gelöschte Daten kommen nicht zurück." Its confirming button SHALL read "Save", in German "Speichern".
+The question about a shorter retention period SHALL have the title "Delete data earlier?", in German "Daten früher löschen?", and a description that names the data. When only the period of the comments gets shorter, it SHALL read "Comments on past gatherings are then deleted earlier. Deleted data does not come back.", in German "Kommentare zu vergangenen Treffen werden dann früher gelöscht. Gelöschte Daten kommen nicht zurück." Its confirming button SHALL read "Save", in German "Speichern".
 
 #### Scenario: Open question
 - **WHEN** an organizer with an English interface shortens the period of the comments and presses "Save"
 - **THEN** a dialog with the role `alertdialog` shows this title, this description and the buttons "Back" and "Save"
 
 ### Requirement: Question about the responses
-When the period of the responses gets shorter, alone or with the one of the comments, the description SHALL read "Adunata then deletes invitations, responses and comments of past gatherings earlier, and also line-ups, links and mails of past projects. Deleted data does not come back.", in German "Adunata löscht Einladungen, Rückmeldungen und Kommentare vergangener Treffen dann früher, ebenso Listen der Mitwirkenden, Links und Mails vergangener Projekte. Gelöschte Daten kommen nicht zurück."
+When the period of the responses shrinks, alone or with the other, the description SHALL read "Invitations, responses and comments of past gatherings are then deleted earlier, and also shortlists, line-ups, links and mails of past projects. Deleted data does not come back.", in German "Einladungen, Rückmeldungen und Kommentare vergangener Treffen werden dann früher gelöscht, ebenso Vorgemerkte, Listen der Mitwirkenden, Links und Mails vergangener Projekte. Gelöschte Daten kommen nicht zurück."
 
 #### Scenario: Data of projects
 - **WHEN** an organizer shortens both periods and presses "Save"
-- **THEN** the question names the line-ups, links and mails of past projects
+- **THEN** the question names the shortlists, line-ups, links and mails of past projects
 
 ### Requirement: Question before a shorter retention period
 A press on "Save" that shortens a retention period the form shows SHALL send nothing and SHALL open that question. Only its confirming button SHALL save. In everything else the question SHALL follow the requirements of the capability user-interface for a question before a destructive action.

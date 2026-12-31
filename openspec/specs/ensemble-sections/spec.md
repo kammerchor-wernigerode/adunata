@@ -51,7 +51,7 @@ The header entry "Settings", in German "Einstellungen", SHALL open the page "Set
 - **THEN** the page at `/settings` opens first and the list of sections opens at `/settings/sections`
 
 ### Requirement: List of sections
-The list SHALL use the whole frame and have the main heading "Sections", in German "Register", and the page action "Add section", in German "Register hinzufügen", placed like the page action of the member list. Below the heading a line in the soft text colour SHALL say "This order applies wherever Adunata shows sections.", in German "Die Reihenfolge gilt überall, wo Adunata Register zeigt."
+The list SHALL use the whole frame and have the main heading "Sections", in German "Register", and the page action "Add section", in German "Register hinzufügen", placed like the page action of the member list. Below the heading a line in the soft text colour SHALL say "This order applies wherever sections appear.", in German "Die Reihenfolge gilt überall, wo Register erscheinen."
 
 #### Scenario: English list
 - **WHEN** an organizer with English as the language of the interface opens the list of sections while at least one section exists
@@ -157,11 +157,11 @@ The bar SHALL lie outside the group "Members", in German "Mitglieder", so that a
 - **THEN** the focus is still on the same button "Save"
 
 ### Requirement: Cards of the form of a section
-The field "Name" SHALL stand in a card of its own. The legend, the hint, the search, the choice "Show" and the status line of the list "Members" SHALL stand on the page colour below it, and the rows in a card below them that ends with the bar. While the form shows no list, the bar SHALL end the card of the field "Name".
+The field "Name" SHALL stand in a card of its own. The legend, the search, the choice "Show" and the status line of the list "Members" SHALL stand on the page colour below it, and the rows in a card below them that ends with the bar. While the form shows no list, the bar SHALL end the card of the field "Name".
 
 #### Scenario: Cards of the form
 - **WHEN** an organizer opens the form of a section while members exist
-- **THEN** the field "Name" stands in a card of its own, the legend, the hint, the search, the choice "Show" and the status line of the list "Members" stand on the page colour below it and the rows stand in a card below them that ends with the bar
+- **THEN** the field "Name" stands in a card of its own, the legend, the search, the choice "Show" and the status line of the list "Members" stand on the page colour below it and the rows stand in a card below them that ends with the bar
 
 #### Scenario: Form without a list
 - **WHEN** an organizer opens the form of a section while the form shows no list
@@ -317,11 +317,11 @@ The routes that add and change a section SHALL take, beside the name, the ids of
 - **THEN** Adunata renames it and no member changes its section
 
 ### Requirement: List "Members" in the form of a section
-The list SHALL be a `fieldset` with the legend "Members", in German "Mitglieder", and the hint "A member is in one section at most. Whoever gets a tick here leaves the section they had. Whoever loses the tick has no section." It SHALL name every member, active or not, in the order of `GET /api/members`, without paging. While no member exists, the form SHALL show no list.
+The list SHALL be a `fieldset` with the legend "Members", in German "Mitglieder", and no hint. It SHALL name every member, active or not, in the order of `GET /api/members`, without paging. While no member exists, the form SHALL show no list.
 
 #### Scenario: Open the form of a section
 - **WHEN** an organizer opens the form of Alto while 97 members exist, 24 of them in Alto
-- **THEN** below the field "Name" the fieldset "Members" shows the hint "A member is in one section at most. Whoever gets a tick here leaves the section they had. Whoever loses the tick has no section.", in German "Ein Mitglied steht in höchstens einem Register. Wer hier ein Häkchen bekommt, verlässt sein bisheriges Register. Wer das Häkchen verliert, steht ohne Register da.", and 97 rows, the 24 members of Alto ticked and no other row ticked
+- **THEN** below the field "Name" the fieldset "Members" shows its legend, the search, the choice "Show", the status line and no hint, and 97 rows, the 24 members of Alto ticked and no other row ticked
 
 #### Scenario: New section
 - **WHEN** an organizer opens the form of a new section while members exist
@@ -499,7 +499,7 @@ After a save of the form of a section that fails and shows its text in the alert
 
 #### Scenario: Failed save
 - **WHEN** an organizer enters the name "Alto" in the form of a new section, presses "Save" and the server answers `POST /api/sections` with status 500
-- **THEN** the alert region shows "Adunata could not do this. If it happens again, tell the operator the error {id}." and "Save" is enabled and has the focus
+- **THEN** the alert region shows "This did not work. If it happens again, tell the operator the error {id}." and "Save" is enabled and has the focus
 
 #### Scenario: Refused name keeps the focus
 - **WHEN** the server refuses a save of the form of a new section with 422 for the name

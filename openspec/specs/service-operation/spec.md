@@ -1550,6 +1550,10 @@ Each number in the entry `expired data deleted` SHALL count rows, and every row 
 - **WHEN** the last gathering of a project ended 366 days ago, the project has one member in its line-up, one asked member with a link and a stored decline for that gathering, and one mail, the default periods apply and the deletion runs
 - **THEN** the entry holds `line_ups_and_links` 2, `invitations_and_responses` 1 and `mails` 1
 
+#### Scenario: Shortlist expires
+- **WHEN** the last gathering of a project ended 366 days ago, the project shortlists two members and holds nothing else, the default periods apply and the deletion runs
+- **THEN** the entry holds `line_ups_and_links` 2
+
 #### Scenario: Old link to a gathering outside the project
 - **WHEN** a project expires while the link of its one asked member still holds an old link to a gathering that is not in the project and has not ended
 - **THEN** the entry counts the link and the old link, so `line_ups_and_links` is 2

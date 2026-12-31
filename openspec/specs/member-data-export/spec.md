@@ -90,7 +90,7 @@ A key whose value is not stored SHALL be present with `null`. An instant SHALL b
 - **THEN** `response` holds `"car": "ride"` and `"freeSeats": null`
 
 ### Requirement: Projects in the export
-`projects` SHALL hold one entry for each project whose line-up holds the member or that has a stored record of a link for the member. Each SHALL hold `project`, `inLineUp` and `link`. `link` SHALL be `null` without such a record and otherwise hold `asked`, `linkStored`, `createdAt`, `declines`, `gatheringsNamedInMail` and `gatheringsWithOldLink`. A decline SHALL hold `gathering`, `comment` and `changedAt`.
+`projects` SHALL hold one entry for each project whose shortlist or line-up holds the member or that has a stored record of a link for the member. Each SHALL hold `project`, `shortlisted`, `inLineUp` and `link`. `link` SHALL be `null` without such a record and otherwise hold `asked`, `linkStored`, `createdAt`, `declines`, `gatheringsNamedInMail` and `gatheringsWithOldLink`. A decline SHALL hold `gathering`, `comment` and `changedAt`.
 
 #### Scenario: Asked member with a decline
 - **WHEN** a member who is asked for a project declined one of its gatherings with a comment
@@ -107,6 +107,14 @@ A key whose value is not stored SHALL be present with `null`. An instant SHALL b
 #### Scenario: Line-up without a link
 - **WHEN** a member stands in the line-up of a project and never got a mail of the project
 - **THEN** the entry holds `"inLineUp": true` and `"link": null`
+
+#### Scenario: Shortlisted member
+- **WHEN** a project shortlists a member who never got a mail of the project
+- **THEN** the entry holds the id and the name of the project, `"shortlisted": true`, `"inLineUp": false` and `"link": null`
+
+#### Scenario: Member not on the shortlist
+- **WHEN** a member is in the line-up of a project
+- **THEN** the entry holds `"shortlisted": false`
 
 #### Scenario: Gatherings behind a link
 - **WHEN** a mail of the project named a gathering to the member and the hash of an old link to another gathering is stored
@@ -168,11 +176,11 @@ The page of a member SHALL offer the section "Export data", in German "Daten exp
 - **THEN** the browser saves no file, and the page still shows the form with the changed last name
 
 ### Requirement: Texts next to the export
-The section SHALL say "The data that Adunata stores about { $name }, as a JSON file. Texts elsewhere that mention { $name } are not in it.", in German "Die Daten, die Adunata über { $name } speichert, als JSON-Datei. Texte an anderer Stelle, die { $name } erwähnen, stehen nicht darin." It SHALL also show the notice about personal data that the overview shows next to "Download CSV". Both SHALL describe the link and show without hover or click.
+The section SHALL say "The stored data about { $name }, as a JSON file. Texts elsewhere that mention { $name } are not in it.", in German "Die gespeicherten Daten über { $name }, als JSON-Datei. Texte an anderer Stelle, die { $name } erwähnen, stehen nicht darin." It SHALL also show the notice about personal data that the overview shows next to "Download CSV". Both SHALL describe the link and show without hover or click.
 
 #### Scenario: Texts
 - **WHEN** an organizer opens the page of Anna Bergmann
-- **THEN** the section reads "The data that Adunata stores about Anna Bergmann, as a JSON file. Texts elsewhere that mention Anna Bergmann are not in it." and "The file holds personal data. Adunata does not delete it, so delete it once you no longer need it.", and the accessible description of the link holds both
+- **THEN** the section reads "The stored data about Anna Bergmann, as a JSON file. Texts elsewhere that mention Anna Bergmann are not in it." and "The file holds personal data. It is not deleted automatically, so delete it once you no longer need it.", and the accessible description of the link holds both
 
 #### Scenario: Narrow screen
 - **WHEN** an organizer opens the page of a member with a long name in German at 390 px with the text enlarged to 200 %

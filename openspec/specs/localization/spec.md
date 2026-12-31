@@ -224,7 +224,7 @@ In the German subject of a mail the name of a gathering or a project SHALL stand
 - **THEN** the subject reads "Your gatherings in Weihnachtsoratorium: 2 open", in German "Erinnerung: Weihnachtsoratorium, 2 Treffen offen"
 
 ### Requirement: Switch to a language whose texts do not load
-When the texts of a chosen language fail to load, the page SHALL stay in the language it had with its state and every input, and the choice SHALL jump back to that language. "Adunata did not answer. Try again in a moment.", in German "Adunata hat nicht geantwortet. Versuch es in einem Moment noch einmal.", SHALL stand next to the choice in a region with `role="alert"`, in the organizer area above the button of the account menu. The next choice SHALL remove it and SHALL ask for the texts again.
+When the texts of a chosen language fail to load, the page SHALL stay in the language it had with its state and every input, and the choice SHALL jump back to that language. "The server did not answer. Try again in a moment.", in German "Der Server hat nicht geantwortet. Versuch es in einem Moment noch einmal.", SHALL stand next to the choice in a region with `role="alert"`, in the organizer area above the button of the account menu. The next choice SHALL remove it and ask for the texts again.
 
 #### Scenario: Texts fail on the sign-in page
 - **WHEN** a person in the English client chooses Deutsch and every request for the German texts fails
@@ -252,3 +252,22 @@ When the texts fail to load as the client starts, it SHALL show its notice in Ge
 #### Scenario: Press on a button
 - **WHEN** the person presses either button
 - **THEN** the browser loads the document again
+
+### Requirement: Name of the product in texts
+No text of an interface and no mail SHALL name the product "Adunata". Exceptions SHALL be the header and the browser tab where the capability `user-interface` shows the name, the title of the entry page until the client sets one, also when no catalog loads, and the `PRODID` of a calendar file, as the capability `responses` describes. A value that a person or the operator entered, such as the name of the ensemble or the sender of the mail, SHALL stay as entered.
+
+#### Scenario: Catalogs
+- **WHEN** the catalogs of both languages are checked
+- **THEN** only the text `product-name` holds "Adunata"
+
+#### Scenario: Notice without a catalog
+- **WHEN** someone opens the client and every request for the texts fails
+- **THEN** the notice reads "The texts cannot be loaded right now. Please reload the page.", in German "Die Texte lassen sich gerade nicht laden. Bitte lade die Seite neu.", and does not name "Adunata"
+
+#### Scenario: Mails without the name of the ensemble
+- **WHEN** the operator set neither the name of the ensemble nor a contact mail address and Adunata sends a sign-in mail and a reminder in each language
+- **THEN** neither the subject nor the HTML part nor the plain text part of any of them names "Adunata"
+
+#### Scenario: Third-party notices and icon
+- **WHEN** someone opens `/licenses.txt` or the file of the icon
+- **THEN** its first line or its title still names "Adunata", because both belong to the product and are no texts of an interface
