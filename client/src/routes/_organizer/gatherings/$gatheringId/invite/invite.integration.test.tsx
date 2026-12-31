@@ -1009,6 +1009,19 @@ describe('choice of members to invite', () => {
     expect(rowBoxes().map((element) => element.getAttribute('aria-checked'))).toEqual(['true'])
   })
 
+  it('keeps a removed tick on a reload while the session storage refuses writes', async () => {
+    refuseBrowserStorage()
+    handlers({})
+    const rendered = renderInBrowser('/gatherings/5/invite')
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await userEvent.click(box(/Hannah Grünewald/))
+    await userEvent.click(box(/Ada Lovelace/))
+    reloadInBrowser(rendered)
+    await waitFor(() => expect(statusLine().textContent).toBe('1 of 3 active members selected'))
+    expect(box(/Ada Lovelace/).getAttribute('aria-checked')).toBe('false')
+    expect(box(/Hannah Grünewald/).getAttribute('aria-checked')).toBe('true')
+  })
+
   it('updates the current entry of the history and adds none while the session storage refuses writes', async () => {
     refuseBrowserStorage()
     handlers({})

@@ -59,7 +59,6 @@ const pagesWithInput = [
   { path: '/projects/7/line-up', input: checkbox(/Clara/), ...ofProject },
   { path: '/projects/7/shortlist', input: checkbox(/Ada/), ...ofProject },
   { path: '/gatherings/6/line-up', input: checkbox(/Clara/), ...ofGathering },
-  { path: '/projects/7/invite', input: checkbox(/Ada/), ...ofProject },
   { path: '/gatherings/5/invite', input: checkbox(/Ada/), ...ofGathering },
 ]
 
@@ -119,7 +118,7 @@ describe('page with input whose record disappears', () => {
 
   it.each([
     ['/gatherings/5/invite', '*/api/gatherings/5/invitations', 'gathering'],
-    ['/projects/7/invite', '*/api/projects/7/asked', 'project'],
+    ['/projects/7/shortlist', '*/api/projects/7/asked', 'project'],
   ])('moves the focus to the main heading of the page for a missing record when "Try again" on %s finds the record gone', async (path, address, record) => {
     const deleted = serveRecords(server)
     server.use(http.get(address, failure, { once: true }))
@@ -133,7 +132,7 @@ describe('page with input whose record disappears', () => {
 
   it.each([
     ['/gatherings/5/invite', '*/api/gatherings/5/invitations', 'gathering'],
-    ['/projects/7/invite', '*/api/projects/7/asked', 'project'],
+    ['/projects/7/line-up', '*/api/projects/7/line-up', 'project'],
   ])('asks for the gatherings again behind "To the gatherings" when %s finds its record gone', async (path, address, record) => {
     const deleted = serveRecords(server)
     server.use(http.get(address, failure, { once: true }))
@@ -339,9 +338,6 @@ describe('record that data below it finds gone', () => {
     ['/gatherings/5/invitations/40', '*/api/gatherings/5/overview', 'gathering'],
     ['/projects/7', '*/api/projects/7/asked', 'project'],
     ['/projects/7/members/2', '*/api/projects/7/gatherings', 'project'],
-    ['/projects/7/invite', '*/api/projects/7/gatherings', 'project'],
-    ['/projects/7/invite', '*/api/projects/7/line-up', 'project'],
-    ['/projects/7/invite', '*/api/projects/7/asked', 'project'],
   ])('shows the page for a missing record at %s when only %s knows it', async (path, address, record) => {
     serveRecords(server)
     server.use(http.get(address, gone))

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { Choice } from './ChoiceStep'
 import { storeChoice, storedChoice, useStoredChoices } from './storedChoices'
 
-export const emptyChoice: Choice = { ticked: [], search: '', view: 'all' }
+const emptyChoice: Choice = { ticked: [], search: '', view: 'all' }
 
 const historyWriteLimit = 50
 const historyWritePeriod = 30_000
@@ -73,7 +73,6 @@ export function useChoice({ leaveCheck, onTicksChange, holdStep }: ChoiceOptions
   }
 
   return {
-    isCurrentPage,
     leaving,
     step: leaving ? shown.step : current.step,
     position,

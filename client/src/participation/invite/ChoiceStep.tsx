@@ -29,10 +29,6 @@ type ChoiceStepProps = {
   active: Member[]
   /** The label of each member who has no check box, by id. */
   labels: Map<string, string>
-  /** The members who keep a check box but whom no preselection ticks, such as asked members, by id. */
-  reinvitable?: Set<string>
-  /** The sentence about the given count of members of `reinvitable` that a preselection named but left unticked, which follows the sentence about the applied members, or nothing. */
-  skipped?: (count: number) => Message | undefined
   sectionNames: Map<number, string>
   projects: ListedProject[]
   projectsFailure: ReactNode
@@ -45,9 +41,7 @@ type ChoiceStepProps = {
 
 const announcePause = 500
 
-const noMembers = new Set<string>()
-
-export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, skipped, sectionNames, projects, projectsFailure, options, historyPosition, choice, onChange, onContinue }: ChoiceStepProps) {
+export function ChoiceStep({ cancel, active, labels, sectionNames, projects, projectsFailure, options, historyPosition, choice, onChange, onContinue }: ChoiceStepProps) {
   const translate = useTranslate()
   const [moves, setMoves] = useState(0)
   const preselection = usePreselection({ onApply: applyMembers, moves })
@@ -63,8 +57,6 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   }
   const members = useRef<HTMLFieldSetElement>(null)
   const tickable = new Set(active.filter((member) => !labels.has(String(member.id))).map((member) => String(member.id)))
-  const eligible = new Set([...tickable].filter((id) => !reinvitable.has(id)))
-  const unpreselected = new Set([...tickable].filter((id) => reinvitable.has(id)))
   const ticked = choice.ticked.filter((id) => tickable.has(id))
   const term = choice.search.trim()
   const inView = choice.view === 'selected' ? active.filter((member) => shownSelected.includes(String(member.id)) && tickable.has(String(member.id))) : active
@@ -110,11 +102,10 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
   }
 
   function applyMembers(memberIds: number[]) {
-    const result = applyPreselection(choice.ticked, memberIds, eligible)
-    onChange((current) => ({ ...current, ticked: applyPreselection(current.ticked, memberIds, eligible).ticked }))
+    const result = applyPreselection(choice.ticked, memberIds, tickable)
+    onChange((current) => ({ ...current, ticked: applyPreselection(current.ticked, memberIds, tickable).ticked }))
     setShownSelected((shown) => [...shown, ...result.ticked])
-    const unticked = [...new Set(memberIds.map(String))].filter((id) => unpreselected.has(id) && !result.ticked.includes(id)).length
-    return [{ id: 'invite-applied', args: { count: result.count, already: result.already } }, skipped?.(unticked)].filter((sentence) => sentence !== undefined)
+    return [{ id: 'invite-applied', args: { count: result.count, already: result.already } }]
   }
 
   function resetSearchAndView() {
@@ -184,13 +175,6 @@ export function ChoiceStep({ cancel, active, labels, reinvitable = noMembers, sk
               member={member}
               section={sectionNames.get(member.sectionId ?? 0)}
               label={labels.get(String(member.id))}
-              note={
-                reinvitable.has(String(member.id)) && (
-                  <TextWithRoom className="items-center" rooms={[translate('invite-invited-again')]}>
-                    {translate(ticked.includes(String(member.id)) ? 'invite-invited-again' : 'invite-asked')}
-                  </TextWithRoom>
-                )
-              }
               ticked={ticked.includes(String(member.id))}
               onTick={(on) => tick([String(member.id)], on)}
             />

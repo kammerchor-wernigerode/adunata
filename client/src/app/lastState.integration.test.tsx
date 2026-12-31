@@ -328,15 +328,12 @@ describe('page with input that fails to load again', () => {
     expect(screen.getByRole('checkbox', { name: /Weihnachtsoratorium/, checked: true })).toBeTruthy()
   })
 
-  it.each([
-    { record: 'gathering', path: '/gatherings/5/invite', failingPath: '*/api/gatherings/5', member: /Ada/ },
-    { record: 'project', path: '/projects/7/invite', failingPath: '*/api/projects/7', member: /Ada/ },
-  ])('keeps the step "Check the invitation" when its address is opened again and the $record fails', async ({ path, failingPath, member }) => {
-    const { router, queryClient } = openPage(path)
-    await userEvent.click(await screen.findByRole('checkbox', { name: member }))
+  it('keeps the step "Check the invitation" when its address is opened again and the gathering fails', async () => {
+    const { router, queryClient } = openPage('/gatherings/5/invite')
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
     await screen.findByRole('heading', { level: 1, name: 'Check the invitation' })
-    failing(failingPath)
+    failing('*/api/gatherings/5')
     await queryClient.invalidateQueries({ refetchType: 'none' })
     await act(() => router.navigate({ href: router.state.location.href, state: (previous) => previous }))
     await warningAbovePage()
@@ -354,7 +351,6 @@ describe('area of a project that fails on the first load', () => {
     renderApp('/projects/7')
     const section = (await areaHeading('Line-up')).closest('section')!
     expect(await within(section).findByRole('button', { name: 'Try again' })).toBeTruthy()
-    expect(within(section).getByRole('link', { name: 'Invite members' })).toBeTruthy()
     expect(within(section).getByRole('link', { name: 'Set line-up' })).toBeTruthy()
     await userEvent.click(await screen.findByRole('button', { name: 'Asked (1)' }))
     expect(screen.getByRole('link', { name: 'Ada Lovelace' })).toBeTruthy()

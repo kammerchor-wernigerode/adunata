@@ -116,16 +116,11 @@ test('line below the heading of the choice of members wraps at the reading width
   await serve(page)
   const long = 'W'.repeat(100)
   await page.route('**/api/gatherings/5', (route) => route.fulfill({ json: { ...gathering, title: long } }))
-  await page.route('**/api/projects/7', (route) => route.fulfill({ json: { ...project, name: long } }))
-  await page.route('**/api/projects/7/gatherings', (route) => route.fulfill({ json: { upcoming: [{ gathering, counts: totals, otherProjects: [] }], pastAndCancelled: [] } }))
   await page.setViewportSize({ width: 1280, height: 844 })
-  for (const path of ['/gatherings/5/invite', '/projects/7/invite']) {
-    await open(page, path)
-    await expect(page).toHaveURL(new RegExp(`${path}$`))
-    const line = page.locator('main p').filter({ hasText: long }).first()
-    expect((await boxOf(line)).width, path).toBeLessThanOrEqual(34 * 16)
-    expect(await line.evaluate((element) => element.scrollWidth <= element.clientWidth), `${path} wraps`).toBe(true)
-  }
+  await open(page, '/gatherings/5/invite')
+  const line = page.locator('main p').filter({ hasText: long }).first()
+  expect((await boxOf(line)).width).toBeLessThanOrEqual(34 * 16)
+  expect(await line.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
 })
 
 for (const width of [1280, 390]) {
@@ -134,7 +129,7 @@ for (const width of [1280, 390]) {
     await page.route('**/api/projects/7/line-up', (route) => route.fulfill({ json: [] }))
     await page.route('**/api/projects/7/gatherings', (route) => route.fulfill({ json: { upcoming: [{ gathering, counts: totals, otherProjects: [] }], pastAndCancelled: [] } }))
     await page.setViewportSize({ width, height: 844 })
-    for (const path of ['/gatherings/5/invite', '/projects/7/invite', '/projects/7/shortlist']) {
+    for (const path of ['/gatherings/5/invite', '/projects/7/shortlist']) {
       await open(page, path)
       const boxes = page.getByRole('checkbox')
       await expect(boxes, path).toHaveCount(members.length + 1)
@@ -152,34 +147,23 @@ for (const locale of ['en-US', 'de-DE']) {
   test.describe(`choice of members in ${locale}`, () => {
     test.use({ locale })
 
-    test('tick after a preselection and tick of an asked member move neither the head nor a row', async ({ page }) => {
-      const named = members.map((member, index) => ({ ...member, lastName: 'n'.repeat(index + 1) }))
-      const asked = named.slice(1).map(({ id, firstName, lastName, active }) => ({ memberId: id, firstName, lastName, active, declineCount: 0, mail: 'sent' }))
+    test('tick after a preselection moves neither the head nor a row', async ({ page }) => {
       await serve(page)
-      await page.route('**/api/members', (route) => route.fulfill({ json: named }))
-      await page.route('**/api/projects/7/asked', (route) => route.fulfill({ json: asked }))
-      await page.route('**/api/projects/7/line-up', (route) => route.fulfill({ json: [] }))
-      await page.route('**/api/projects/7/gatherings', (route) => route.fulfill({ json: { upcoming: [{ gathering, counts: totals, otherProjects: [] }], pastAndCancelled: [] } }))
       await page.setViewportSize({ width: 390, height: 844 })
-      await open(page, '/projects/7/invite')
+      await open(page, '/gatherings/5/invite')
       const boxes = page.getByRole('checkbox')
       await expect(boxes).toHaveCount(members.length + 1)
       const tops = () => boxes.evaluateAll((all) => all.map((box) => box.getBoundingClientRect().top + window.scrollY))
       const line = page.locator('fieldset p').first()
-      const again = page.getByText(/^(invited again|wird erneut eingeladen)$/)
 
       await page.locator('#invite-preselection').click()
       await page.getByRole('option').last().click()
-      await expect(line).toContainText(/40 (asked members stay unticked|angefragte Mitglieder bleiben ohne Häkchen)/)
+      await expect(line).toContainText(new RegExp(`^${members.length} `))
       const before = await tops()
 
       await boxes.nth(1).click()
-      await expect(line).toHaveText(/^0 /)
-      expect(await tops(), 'tick after a preselection').toEqual(before)
-
-      await boxes.first().click()
-      await expect(again).toHaveCount(asked.length)
-      expect(await tops(), 'press on the head').toEqual(before)
+      await expect(line).toHaveText(new RegExp(`^${members.length - 1} `))
+      expect(await tops()).toEqual(before)
     })
   })
 }

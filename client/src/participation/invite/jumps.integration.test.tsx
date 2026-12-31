@@ -16,7 +16,6 @@ import {
 } from '@/api/generated/api.msw'
 import type { Gathering, Member } from '@/api/generated/model'
 import { useActions } from '@/hooks/actionStore'
-import { recordSent } from './sentInvitations'
 import { renderApp } from '@/testing/app'
 import { notFoundAheadOfGathering, setupApiServer } from '@/testing/server'
 import { isLocked, showSignsAtOnce, spinningControls } from '@/testing/signs'
@@ -28,13 +27,11 @@ const ben: Member = { ...ada, id: 2, firstName: 'Ben', lastName: 'Adler' }
 const organizer: Member = { ...ada, id: 3, firstName: 'Clara', lastName: 'Schumann' }
 const counts = { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }
 
-type Invitation = { kind: 'gatherings' | 'projects'; id: number }
+type Invitation = { id: number }
 type Step = 'choice' | 'check'
 
-const rehearsal: Invitation = { kind: 'gatherings', id: 5 }
-const concert: Invitation = { kind: 'gatherings', id: 6 }
-const oratorio: Invitation = { kind: 'projects', id: 7 }
-const passion: Invitation = { kind: 'projects', id: 8 }
+const rehearsal: Invitation = { id: 5 }
+const concert: Invitation = { id: 6 }
 
 function gathering(id: number): Gathering {
   return {
@@ -67,23 +64,16 @@ function serveInvitations() {
     getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [], cancellationMails: 0 }),
     http.get('*/api/gatherings/:id', ({ params }) => HttpResponse.json(gathering(Number(params.id)))),
     http.get('*/api/gatherings/:id/invitations', () => HttpResponse.json([])),
-    http.get('*/api/projects/:id', ({ params }) =>
-      HttpResponse.json({ id: Number(params.id), name: `Project ${String(params.id)}`, description: null, firstDay: null, lastDay: null, gatheringCount: 1, past: false, activeLineUpCount: 0 }),
-    ),
-    http.get('*/api/projects/:id/gatherings', () => HttpResponse.json({ upcoming: [{ gathering: gathering(31), counts, otherProjects: [] }], pastAndCancelled: [] })),
-    http.get('*/api/projects/:id/line-up', () => HttpResponse.json([])),
-    http.get('*/api/projects/:id/asked', () => HttpResponse.json([])),
-    http.get('*/api/projects/:id/shortlist', () => HttpResponse.json([])),
   )
 }
 
-function holdPage({ kind, id }: Invitation) {
+function holdPage({ id }: Invitation) {
   let release!: () => void
   const released = new Promise<void>((resolve) => {
     release = resolve
   })
   server.use(
-    http.get(`*/api/${kind}/${id}`, async () => {
+    http.get(`*/api/gatherings/${id}`, async () => {
       await released
     }),
   )
@@ -93,24 +83,24 @@ function holdPage({ kind, id }: Invitation) {
 function recordInvites(status = 201) {
   const sent: string[] = []
   server.use(
-    http.post('*/api/:kind/:id/invitations', async ({ params, request }) => {
+    http.post('*/api/gatherings/:id/invitations', async ({ params, request }) => {
       const { memberIds } = (await request.json()) as { memberIds: number[] }
-      sent.push(`${String(params.kind)}/${String(params.id)}: ${memberIds.join()}`)
+      sent.push(`${String(params.id)}: ${memberIds.join()}`)
       return status === 201 ? HttpResponse.json({ count: memberIds.length }, { status }) : new HttpResponse(null, { status })
     }),
   )
   return sent
 }
 
-function holdInvites({ kind, id }: Invitation, status: number) {
+function holdInvites({ id }: Invitation, status: number) {
   let release!: () => void
   const released = new Promise<void>((resolve) => {
     release = resolve
   })
   const sent = recordInvites()
   server.use(
-    http.post(`*/api/${kind}/${id}/invitations`, async () => {
-      sent.push(`${kind}/${id}`)
+    http.post(`*/api/gatherings/${id}/invitations`, async () => {
+      sent.push(String(id))
       await released
       return status === 201 ? HttpResponse.json({ count: 1 }, { status }) : new HttpResponse(null, { status })
     }),
@@ -118,22 +108,21 @@ function holdInvites({ kind, id }: Invitation, status: number) {
   return { sent, release }
 }
 
-const nameOf = ({ kind, id }: Invitation) => `${kind === 'gatherings' ? 'Gathering' : 'Project'} ${id}`
+const nameOf = ({ id }: Invitation) => `Gathering ${id}`
 const checkOf = (invitation: Invitation) => screen.findByText(new RegExp(`invitation to ${nameOf(invitation)}`))
 const sendButton = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Send invitation' })
 const backButton = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Back to the choice' })
 const failure = 'The invitations were not sent. Try again.'
 
-const addressOf = ({ kind, id }: Invitation) => `/${kind}/${id}/invite`
+const addressOf = ({ id }: Invitation) => `/gatherings/${id}/invite`
 const memberOf = (invitation: Invitation, first: Invitation) => (invitation === first ? ada : ben)
 
-function historyOf(first: Invitation, second: Invitation, flow?: string) {
+function historyOf(first: Invitation, second: Invitation) {
   const history = createMemoryHistory({ initialEntries: ['/gatherings'] })
   for (const invitation of [first, second]) {
     const invite = { ticked: [String(memberOf(invitation, first).id)], search: '', view: 'all' as const }
-    const inviteFlow = invitation === second ? flow : undefined
-    history.push(addressOf(invitation), { invite, inviteFlow })
-    history.push(`${addressOf(invitation)}?step=check`, { invite, inviteFlow, checkFromChoice: true })
+    history.push(addressOf(invitation), { invite })
+    history.push(`${addressOf(invitation)}?step=check`, { invite, checkFromChoice: true })
   }
   return history
 }
@@ -154,41 +143,35 @@ async function chosenIn(step: Step) {
 }
 
 const steps: Step[] = ['choice', 'check']
-const jumps = [
-  { pair: 'two gatherings', first: rehearsal, second: concert },
-  { pair: 'a gathering and a project', first: rehearsal, second: oratorio },
-  { pair: 'two projects', first: oratorio, second: passion },
-].flatMap(({ pair, first, second }) =>
-  ['back', 'forward'].flatMap((direction) =>
-    steps.flatMap((fromStep) =>
-      steps.map((toStep) => ({ pair, direction, fromStep, toStep, first, from: direction === 'back' ? second : first, to: direction === 'back' ? first : second })),
-    ),
+const jumps = ['back', 'forward'].flatMap((direction) =>
+  steps.flatMap((fromStep) =>
+    steps.map((toStep) => ({ direction, fromStep, toStep, from: direction === 'back' ? concert : rehearsal, to: direction === 'back' ? rehearsal : concert })),
   ),
 )
 
 describe('jump in the history between two invitations', () => {
-  it.each(jumps)('offers no step of $pair until the other page has loaded: $direction from $fromStep to $toStep', async ({ first, from, to, fromStep, toStep }) => {
-    const start = entryOf(from, fromStep, first)
-    const router = openAt(historyOf(first, first === from ? to : from), start)
+  it.each(jumps)('offers no step until the other page has loaded: $direction from $fromStep to $toStep', async ({ from, to, fromStep, toStep }) => {
+    const start = entryOf(from, fromStep, rehearsal)
+    const router = openAt(historyOf(rehearsal, concert), start)
     const sent = recordInvites()
-    expect(await chosenIn(fromStep)).toEqual([memberOf(from, first)])
+    expect(await chosenIn(fromStep)).toEqual([memberOf(from, rehearsal)])
 
     const release = holdPage(to)
-    act(() => router.history.go(entryOf(to, toStep, first) - start))
+    act(() => router.history.go(entryOf(to, toStep, rehearsal) - start))
     await waitFor(() => expect(router.state.location.pathname).toBe(addressOf(to)))
     const keepsCheck = fromStep === 'check'
-    expect(screen.queryAllByText(new RegExp(memberOf(from, first).firstName))).toHaveLength(keepsCheck ? 1 : 0)
-    expect(screen.queryAllByText(new RegExp(memberOf(to, first).firstName))).toEqual([])
+    expect(screen.queryAllByText(new RegExp(memberOf(from, rehearsal).firstName))).toHaveLength(keepsCheck ? 1 : 0)
+    expect(screen.queryAllByText(new RegExp(memberOf(to, rehearsal).firstName))).toEqual([])
     expect(screen.queryAllByRole<HTMLButtonElement>('button', { name: 'Send invitation' }).map(({ disabled }) => disabled)).toEqual(keepsCheck ? [true] : [])
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull()
     expect(screen.queryAllByRole('checkbox')).toEqual([])
 
     release()
     if (toStep === 'check') await checkOf(to)
-    expect(await chosenIn(toStep)).toEqual([memberOf(to, first)])
+    expect(await chosenIn(toStep)).toEqual([memberOf(to, rehearsal)])
     if (toStep === 'choice') await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Send invitation' }))
-    await waitFor(() => expect(sent).toEqual([`${to.kind}/${to.id}: ${memberOf(to, first).id}`]))
+    await waitFor(() => expect(sent).toEqual([`${to.id}: ${memberOf(to, rehearsal).id}`]))
   })
 
   it('drops the alert about a failed send when the history moves to another invitation', async () => {
@@ -201,32 +184,23 @@ describe('jump in the history between two invitations', () => {
     expect(await chosenIn('check')).toEqual([ada])
     expect(screen.queryByText('The invitations were not sent. Try again.')).toBeNull()
   })
-
-  it('keeps the address of a sent invitation when the history moves to it from another project', async () => {
-    const router = openAt(historyOf(oratorio, passion, 'sent flow'), entryOf(oratorio, 'check', oratorio))
-    await screen.findByText(/invitation to Project 7/)
-    recordSent('sent flow')
-    act(() => router.history.go(2))
-    await screen.findByText('0 of 2 active members selected', { selector: 'p:not([role]) span' })
-    expect(router.history.location.pathname).toBe('/projects/8/invite')
-  })
 })
 
-async function sendAndJumpAway(first: Invitation, second: Invitation, status = 201) {
-  const router = openAt(historyOf(first, second), entryOf(first, 'check', first))
-  const held = holdInvites(first, status)
-  await checkOf(first)
+async function sendAndJumpAway(status = 201) {
+  const router = openAt(historyOf(rehearsal, concert), entryOf(rehearsal, 'check', rehearsal))
+  const held = holdInvites(rehearsal, status)
+  await checkOf(rehearsal)
   await userEvent.click(sendButton())
   await waitFor(() => expect(held.sent).toHaveLength(1))
   act(() => router.history.go(2))
-  await checkOf(second)
+  await checkOf(concert)
   return { router, ...held }
 }
 
-async function sendAndGoBackToChoice(first: Invitation, second: Invitation) {
-  const router = openAt(historyOf(first, second), entryOf(first, 'check', first))
-  const { sent, release } = holdInvites(first, 500)
-  await checkOf(first)
+async function sendAndGoBackToChoice() {
+  const router = openAt(historyOf(rehearsal, concert), entryOf(rehearsal, 'check', rehearsal))
+  const { sent, release } = holdInvites(rehearsal, 500)
+  await checkOf(rehearsal)
   await userEvent.click(sendButton())
   await waitFor(() => expect(sent).toHaveLength(1))
   act(() => router.history.back())
@@ -239,101 +213,93 @@ async function press(...names: RegExp[]) {
 }
 
 describe('send of an invitation that still runs', () => {
-  const pairs = [
-    { pair: 'two projects', first: oratorio, second: passion },
-    { pair: 'two gatherings', first: rehearsal, second: concert },
-  ]
-
-  it.each(pairs)('sends once and opens the next page after a jump away and back between $pair', async ({ first, second }) => {
-    const { router, sent, release } = await sendAndJumpAway(first, second)
+  it('sends once and opens the next page after a jump away and back', async () => {
+    const { router, sent, release } = await sendAndJumpAway()
     act(() => router.history.go(-2))
-    await checkOf(first)
+    await checkOf(rehearsal)
     expect(isLocked(sendButton())).toBe(true)
     await userEvent.click(sendButton())
     release()
     await screen.findByText('One member invited.')
-    expect(router.state.location.pathname).toBe(`/${first.kind}/${first.id}`)
+    expect(router.state.location.pathname).toBe(`/gatherings/${rehearsal.id}`)
     expect(sent).toHaveLength(1)
   })
 
-  it.each(pairs)('leaves the other one of $pair free to send', async ({ first, second }) => {
-    const { router, sent, release } = await sendAndJumpAway(first, second)
+  it('leaves the other gathering free to send', async () => {
+    const { router, sent, release } = await sendAndJumpAway()
     expect(sendButton().disabled).toBe(false)
     await userEvent.click(sendButton())
-    await waitFor(() => expect(sent).toEqual([`${first.kind}/${first.id}`, `${second.kind}/${second.id}: ${ben.id}`]))
-    await screen.findByRole('heading', { level: 1, name: nameOf(second) })
+    await waitFor(() => expect(sent).toEqual([String(rehearsal.id), `${concert.id}: ${ben.id}`]))
+    await screen.findByRole('heading', { level: 1, name: nameOf(concert) })
     release()
-    await screen.findByRole('heading', { level: 1, name: nameOf(first) })
-    await waitFor(() => expect(router.state).toMatchObject({ status: 'idle', location: { pathname: `/${first.kind}/${first.id}` } }))
+    await screen.findByRole('heading', { level: 1, name: nameOf(rehearsal) })
+    await waitFor(() => expect(router.state).toMatchObject({ status: 'idle', location: { pathname: `/gatherings/${rehearsal.id}` } }))
   })
 
-  it.each(pairs)('shows its failure for $first.kind after the ticks changed while it ran', async ({ first, second }) => {
-    const { release } = await sendAndGoBackToChoice(first, second)
+  it('shows its failure after the ticks changed while it ran', async () => {
+    const { release } = await sendAndGoBackToChoice()
     await press(/Ben/)
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    await checkOf(first)
+    await checkOf(rehearsal)
     release()
     await waitFor(() => expect(isLocked(screen.getByRole('button', { name: 'Send 2 invitations' }))).toBe(false))
     expect(screen.queryByText(failure)).toBeTruthy()
   })
 
-  it.each(pairs)('shows its failure for $first.kind after the only member was exchanged while it ran', async ({ first, second }) => {
-    const { release } = await sendAndGoBackToChoice(first, second)
+  it('shows its failure after the only member was exchanged while it ran', async () => {
+    const { release } = await sendAndGoBackToChoice()
     await press(/Ada/, /Ben/)
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    await checkOf(first)
+    await checkOf(rehearsal)
     release()
     await waitFor(() => expect(isLocked(sendButton())).toBe(false))
     expect(screen.queryByText(failure)).toBeTruthy()
   })
 
-  it.each(pairs)('shows no failure for $first.kind with a selection begun anew while it ran', async ({ first, second }) => {
-    const { router, release } = await sendAndGoBackToChoice(first, second)
+  it('shows no failure with a selection begun anew while it ran', async () => {
+    const { router, release } = await sendAndGoBackToChoice()
     await press(/Ada/)
     act(() => router.history.push('/gatherings'))
     await waitFor(() => expect(screen.queryByRole('checkbox', { name: /Ada/ })).toBeNull())
-    act(() => router.history.push(addressOf(first)))
+    act(() => router.history.push(addressOf(rehearsal)))
     await screen.findByRole('checkbox', { name: /Ada/, checked: false })
     await press(/Ada/, /Ben/, /Ada/)
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    await checkOf(first)
+    await checkOf(rehearsal)
     release()
     await waitFor(() => expect(isLocked(sendButton())).toBe(false))
     expect(screen.queryByText(failure)).toBeNull()
   })
 
-  it.each(pairs)('shows its failure after a jump away and back between $pair', async ({ first, second }) => {
-    const { router, release } = await sendAndJumpAway(first, second, 500)
+  it('shows its failure after a jump away and back', async () => {
+    const { router, release } = await sendAndJumpAway(500)
     act(() => router.history.go(-2))
-    await checkOf(first)
+    await checkOf(rehearsal)
     release()
     await waitFor(() => expect(isLocked(sendButton())).toBe(false))
     expect(screen.queryByText(failure)).toBeTruthy()
   })
 
-  it.each(pairs)('shows a failure that arrived while the other one of $pair was open only on its own page', async ({ first, second }) => {
-    const { router, release } = await sendAndJumpAway(first, second, 500)
+  it('shows a failure that arrived while the other gathering was open only on its own page', async () => {
+    const { router, release } = await sendAndJumpAway(500)
     release()
     await waitFor(() => expect(Object.values(useActions.getState()).some((action) => action.failure)).toBe(true))
     expect(screen.queryByText(failure)).toBeNull()
     expect(sendButton().disabled).toBe(false)
     act(() => router.history.go(-2))
-    await checkOf(first)
+    await checkOf(rehearsal)
     expect(screen.getByText(failure)).toBeTruthy()
     expect(sendButton().disabled).toBe(false)
   })
 })
 
 describe('step "Check" that is being left', () => {
-  it.each([
-    { kind: 'a gathering', first: rehearsal, second: concert },
-    { kind: 'a project', first: oratorio, second: passion },
-  ])('stays without working buttons for $kind until the next page shows and works again after a return', async ({ first, second }) => {
-    const router = openAt(historyOf(first, second), entryOf(first, 'check', first))
-    await checkOf(first)
-    const release = holdPage(second)
+  it('stays without working buttons until the next page shows and works again after a return', async () => {
+    const router = openAt(historyOf(rehearsal, concert), entryOf(rehearsal, 'check', rehearsal))
+    await checkOf(rehearsal)
+    const release = holdPage(concert)
     act(() => router.history.go(1))
-    await waitFor(() => expect(router.state.location.pathname).toBe(addressOf(second)))
+    await waitFor(() => expect(router.state.location.pathname).toBe(addressOf(concert)))
     expect(screen.getByRole('heading', { level: 1, name: 'Check the invitation' })).toBeTruthy()
     expect(await chosenIn('check')).toEqual([ada])
     expect([sendButton().disabled, backButton().disabled]).toEqual([true, true])
@@ -354,7 +320,7 @@ describe('sign of a send that still runs', () => {
   showSignsAtOnce()
 
   it('stands on "Send invitation" at once after a return', async () => {
-    const { router, sent, release } = await sendAndJumpAway(rehearsal, concert)
+    const { router, sent, release } = await sendAndJumpAway()
     expect(spinningControls()).toEqual([])
     act(() => router.history.go(-2))
     await checkOf(rehearsal)

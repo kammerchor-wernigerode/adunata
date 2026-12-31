@@ -4,7 +4,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 
 type MemberRowProps = { member: Pick<Member, 'id' | 'firstName' | 'lastName'>; section?: string; label?: string; note?: ReactNode; ticked: boolean; disabled?: boolean; onTick: (ticked: boolean) => void }
 
-/** A row of the choice with name and section. A member with a label, such as "invited", has no check box and carries the label. A member with a note, such as "asked", keeps the check box and carries the note. */
+/** A row of the choice with name and section. A member with a label, such as "invited", has no check box and carries the label. A member with a note, such as "shortlisted", keeps the check box and carries the note. */
 export function MemberRow({ member, section, label, note, ticked, disabled, onTick }: MemberRowProps) {
   const id = `invite-member-${member.id}`
   const text = (
