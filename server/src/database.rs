@@ -1390,7 +1390,7 @@ mod integration {
             let pool = database.pool();
             assert_eq!(
                 (latest_supported_version(), oldest_version_in(&pool).await),
-                (34, Some(34)),
+                (35, Some(34)),
                 "decide whether the new migration ends the support of older releases, then change the expected pair of the newest migration and the oldest schema version, see CONTRIBUTING.md#migrations"
             );
         }
@@ -1932,6 +1932,8 @@ mod integration {
 
         const GATHERINGS_WITH_OLD_COLUMNS: &str = "(SELECT id, title, description, first_day, last_day, cancelled_at, created_at, version, changed_at, response_deadline_days, places FROM planning.gatherings)";
 
+        const PROJECT_MAIL_GATHERINGS_WITH_OLD_COLUMNS: &str = "(SELECT project_id, member_id, gathering_id FROM participation.project_mail_gatherings)";
+
         #[tokio::test]
         async fn planning_moves_into_its_schema_and_other_contexts_lose_their_cascades() {
             let database = empty_database().await;
@@ -1952,7 +1954,7 @@ mod integration {
                 ("public.asked_declines", "participation.asked_declines"),
                 (
                     "public.project_mail_gatherings",
-                    "participation.project_mail_gatherings",
+                    PROJECT_MAIL_GATHERINGS_WITH_OLD_COLUMNS,
                 ),
                 (
                     "public.project_link_old_links",
@@ -2080,14 +2082,20 @@ mod integration {
             );
         }
 
-        const TABLES_OF_PARTICIPATION: [&str; 7] = [
-            "invitations",
-            "responses",
-            "line_ups",
-            "project_links",
-            "asked_declines",
-            "project_mail_gatherings",
-            "project_link_old_links",
+        const TABLES_OF_PARTICIPATION: [(&str, &str); 7] = [
+            ("public.invitations", "participation.invitations"),
+            ("public.responses", "participation.responses"),
+            ("public.line_ups", "participation.line_ups"),
+            ("public.project_links", "participation.project_links"),
+            ("public.asked_declines", "participation.asked_declines"),
+            (
+                "public.project_mail_gatherings",
+                PROJECT_MAIL_GATHERINGS_WITH_OLD_COLUMNS,
+            ),
+            (
+                "public.project_link_old_links",
+                "participation.project_link_old_links",
+            ),
         ];
 
         #[tokio::test]
@@ -2118,16 +2126,20 @@ mod integration {
             .await
             .unwrap();
             let mut before = Vec::new();
-            for table in TABLES_OF_PARTICIPATION {
-                before.push(rows_of(&older, &format!("public.{table}")).await);
+            for (old, _) in TABLES_OF_PARTICIPATION {
+                before.push(rows_of(&older, old).await);
             }
             older.close().await;
 
             let pool = connect_and_migrate(options).await.unwrap();
-            for (table, before) in TABLES_OF_PARTICIPATION.iter().zip(before) {
-                let moved = rows_of(&pool, &format!("participation.{table}")).await;
-                assert_eq!(moved, before, "{table}");
+            for ((_, table), before) in TABLES_OF_PARTICIPATION.iter().zip(before) {
+                assert_eq!(rows_of(&pool, table).await, before, "{table}");
             }
+            assert_eq!(
+                count_of(&pool, "SELECT count(*) FROM participation.project_mail_gatherings WHERE in_newest_mail").await,
+                1,
+                "a mail that failed before the update must keep the gatherings it named"
+            );
             for owner in ["roster.members", "planning.gatherings", "planning.projects"] {
                 let refused = sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {owner}")))
                     .execute(&pool)

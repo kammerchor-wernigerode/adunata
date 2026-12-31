@@ -66,8 +66,7 @@ const input = () => screen.getByRole<HTMLInputElement>('combobox', { name: 'Plac
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }))
 
 function mark(of: 'places' | 'days') {
-  const hint = { places: 'Members read “Probably” before the places.', days: 'Members read “Probably” before start and end.' }[of]
-  return screen.getByRole<HTMLButtonElement>('checkbox', { name: 'Not fixed yet', description: hint })
+  return screen.getByRole<HTMLButtonElement>('checkbox', { name: { places: 'Not fixed yet: places', days: 'Not fixed yet: start and end' }[of] })
 }
 
 function ticks() {
@@ -111,10 +110,11 @@ const refused = () => HttpResponse.json({ errors: [{ field: 'title', code: 'inva
 const marksOf = (requests: GatheringInput[]) => requests.map(({ placesProbable, daysProbable }) => [placesProbable, daysProbable])
 
 describe('checkboxes for places and days that are not fixed yet', () => {
-  it('have no tick in a new gathering and their own description each', async () => {
+  it('have no tick and no description in a new gathering', async () => {
     const { container } = renderApp('/gatherings/new')
     await screen.findByLabelText('Title')
     expect(ticks()).toEqual({ places: 'false', days: 'false' })
+    expect([mark('places'), mark('days')].map((checkbox) => checkbox.hasAttribute('aria-describedby'))).toEqual([false, false])
     expect(await violations(container)).toEqual([])
   })
 
@@ -140,11 +140,15 @@ describe('checkboxes for places and days that are not fixed yet', () => {
     expect(screen.queryByText(/^Probably/)).toBeNull()
   })
 
-  it('have German names and hints', async () => {
+  it.each([
+    ['en', 'Not fixed yet', 'Not fixed yet: places', 'Not fixed yet', 'Not fixed yet: start and end'],
+    ['de', 'Stehen noch nicht fest', 'Stehen noch nicht fest: Orte', 'Steht noch nicht fest', 'Steht noch nicht fest: Beginn und Ende'],
+  ] as const)('have names in %s that differ and start with the visible label', async (language, placesLabel, placesName, daysLabel, daysName) => {
     server.use(getGetGatheringMockHandler(tour))
-    renderApp('/gatherings/1/edit', 'de')
-    expect(await screen.findByRole('checkbox', { name: 'Stehen noch nicht fest', description: 'Mitglieder lesen „Voraussichtlich“ vor den Orten.' })).toBeTruthy()
-    expect(screen.getByRole('checkbox', { name: 'Steht noch nicht fest', description: 'Mitglieder lesen „Voraussichtlich“ vor Beginn und Ende.' })).toBeTruthy()
+    renderApp('/gatherings/1/edit', language)
+    const places = await screen.findByRole<HTMLButtonElement>('checkbox', { name: placesName })
+    const days = screen.getByRole<HTMLButtonElement>('checkbox', { name: daysName })
+    expect([places, days].map((checkbox) => checkbox.labels[0]?.textContent)).toEqual([placesLabel, daysLabel])
   })
 })
 

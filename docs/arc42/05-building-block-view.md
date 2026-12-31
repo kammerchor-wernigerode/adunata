@@ -273,7 +273,7 @@ Participation is the core domain and the most complex context. The table lists i
 |Aggregate and root entity|Further entities inside|Value objects inside|
 |-|-|-|
 |Invitation|None|References to member and gathering, hash of the personal link, notified, taken out, response with status, period of presence, beds, car and comment|
-|Line-up, one per project|Link of a member to the project, which says whether the member is asked|References to the project, to the members of the line-up and to the shortlisted members, hash of the link, declines of an asked member, gatherings that a mail named, old links of gatherings that joined|
+|Line-up, one per project|Link of a member to the project, which says whether the member is asked|References to the project, to the members of the line-up and to the shortlisted members, hash of the link, declines of an asked member, gatherings that a mail named and which of them the newest mail named, old links of gatherings that joined|
 
 A response is a value object. It has no identity besides its invitation, and a later answer replaces it as a whole. One domain service places a line-up at the gatherings of its project. This rule joins line-up and invitation and belongs to neither root. The join of a gathering with invited members uses the same service. Participation reacts to the domain events of Planning and Roster listed in the table of notifications above.
 

@@ -80,10 +80,14 @@ function ProjectPage() {
     return invitationCount ? `${first} ${translate('line-up-gathering-saved', { count: invitationCount })}` : first
   }
 
-  async function showSent(message: Message) {
-    setSent(undefined)
+  async function readLineUpAgain() {
     void queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^\/api\/(projects|gatherings)(\/|$)/.test(String(queryKey[0])) })
     await queryClient.refetchQueries({ queryKey: getListLineUpQueryKey(Number(projectId)) }, { cancelRefetch: false })
+  }
+
+  async function showSent(message: Message) {
+    setSent(undefined)
+    await readLineUpAgain()
     setSent(message)
   }
 
@@ -128,7 +132,7 @@ function ProjectPage() {
         right={
           <>
             <ProjectShortlist projectId={project.id} warnedAbove={warnedAbove} />
-            <ProjectLineUp project={project} warnedAbove={warnedAbove} onSent={showSent} />
+            <ProjectLineUp project={project} warnedAbove={warnedAbove} onSent={showSent} onFailed={readLineUpAgain} />
             <ProjectAsked projectId={project.id} warnedAbove={warnedAbove} />
           </>
         }

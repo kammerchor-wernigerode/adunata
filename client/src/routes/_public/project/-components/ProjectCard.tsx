@@ -154,9 +154,7 @@ export function ProjectCard({ gathering, inLineUp, instanceTimeZone, secret, out
         inCard
         intro={
           <>
-            <p>
-              {closedDay} {translate('response-decline-only')}
-            </p>
+            <p>{closedDay}</p>
             {response && <p>{translate('response-yours-remains', { answer: ownAnswer(translate, response) })}</p>}
           </>
         }

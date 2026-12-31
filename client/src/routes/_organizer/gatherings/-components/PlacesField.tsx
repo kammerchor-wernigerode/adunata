@@ -4,7 +4,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui
 import { Input } from '@/components/ui/input'
 import { type Message, useTranslate } from '@/l10n/translate'
 import { commit, endsPlace, open, remove, type PlaceEntries } from './placeEntries'
-import { CheckboxWithHint } from './CheckboxWithHint'
+import { LabelledCheckbox } from './LabelledCheckbox'
 import { SuggestionList } from './SuggestionList'
 import type { UsedValue } from './suggestions'
 import { useSuggestions } from './useSuggestions'
@@ -230,10 +230,10 @@ export function PlacesField({ id, value, used, onChange, probable, onProbableCha
         </div>
         <FieldError id={`${id}-error`} errors={error ? [{ message: error }] : []} />
       </Field>
-      <CheckboxWithHint
+      <LabelledCheckbox
         id={`${id}-probable`}
         label={translate('gathering-places-probable')}
-        hint={translate('gathering-places-probable-hint')}
+        accessibleName={translate('gathering-places-probable-name')}
         checked={hasPlace && probable}
         disabled={!hasPlace}
         onChange={onProbableChange}
