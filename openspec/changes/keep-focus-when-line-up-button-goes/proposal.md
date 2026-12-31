@@ -8,6 +8,7 @@ After a failed "Notify line-up" or "Remind line-up" the page of a project reads 
 
 - When "Notify line-up" or "Remind line-up" leaves the page while it holds the focus, the focus moves to the main heading of the page. The page does not scroll.
 - The same holds when the read returns while the dialog is still closing.
+- The main heading also takes the focus without a scroll when "Send invitations" leaves the section "Shortlisted", because both sections share the code.
 - A focus on any other element stays where it is, also on the sign-in page that opens when the session ended during the send.
 
 ## Capabilities
@@ -22,5 +23,5 @@ None.
 
 ## Impact
 
-- Client: `MailLineUp.tsx` in `client/src/routes/_organizer/projects/-components/` and the tests in `projects.integration.test.tsx`.
+- Client: `MailLineUp.tsx`, `ProjectShortlist.tsx`, `focusButtonOrPage.ts` and the new hook `useHandOnFocus.ts` in `client/src/routes/_organizer/projects/-components/` and the tests in `projects.integration.test.tsx`.
 - Server, API, texts and dependencies stay as they are.
