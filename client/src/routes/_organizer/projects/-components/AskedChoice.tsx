@@ -1,13 +1,17 @@
+import { cn } from 'cn'
 import type { AskedMember } from '@/api/generated/model'
 import { useTranslate } from '@/l10n/translate'
 import { MemberRow } from '@/participation/invite/MemberRow'
+
+const leastRoomInRem = 8
 
 type AskedChoiceProps = { members: AskedMember[]; ticked: number[]; disabled: boolean; onTick: (memberId: number, ticked: boolean) => void }
 
 export function AskedChoice({ members, ticked, disabled, onTick }: AskedChoiceProps) {
   const translate = useTranslate()
+  const short = members.length <= 2
   return (
-    <ul className="-mx-5 scroll-py-3 divide-y divide-border overflow-y-auto px-5" style={{ minHeight: `min(8rem, ${members.length * 2.75}rem)` }}>
+    <ul ref={short ? keepRowsWithoutRoom : undefined} className={cn('-mx-5 scroll-py-3 divide-y divide-border overflow-y-auto px-5', !short && 'min-h-32')}>
       {members.map(({ memberId, firstName, lastName, declineCount }) => (
         <MemberRow
           key={memberId}
@@ -20,4 +24,26 @@ export function AskedChoice({ members, ticked, disabled, onTick }: AskedChoicePr
       ))}
     </ul>
   )
+}
+
+function keepRowsWithoutRoom(list: HTMLUListElement | null) {
+  const dialog = list?.parentElement
+  if (!list || !dialog) return undefined
+  const fit = () => {
+    list.style.flexShrink = roomForList(list, dialog) < leastRoomInRem * remInPixels() ? '0' : ''
+  }
+  const observer = new ResizeObserver(fit)
+  for (const part of [dialog, ...dialog.children]) observer.observe(part)
+  fit()
+  return () => observer.disconnect()
+}
+
+function roomForList(list: HTMLElement, dialog: HTMLElement): number {
+  const borders = dialog.offsetHeight - dialog.clientHeight
+  const heightOfRest = dialog.scrollHeight - list.offsetHeight
+  return parseFloat(getComputedStyle(dialog).maxHeight) - borders - heightOfRest
+}
+
+function remInPixels(): number {
+  return parseFloat(getComputedStyle(document.documentElement).fontSize)
 }
