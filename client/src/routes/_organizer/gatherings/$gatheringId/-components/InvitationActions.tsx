@@ -8,7 +8,6 @@ import {
   getListInvitationsQueryKey,
   getListProjectsQueryKey,
   getOverviewQueryKey,
-  useOverview,
 } from '@/api/generated/api'
 import type { Gathering } from '@/api/generated/model'
 import { Area } from '@/components/Area'
@@ -43,7 +42,8 @@ export function InvitationActions({ gathering, deleted, warnedAbove }: { gatheri
   const queryClient = useQueryClient()
   const inProject = gathering.projectIds.length > 0
   const open = !gathering.cancelled && !gathering.ended
-  const { invitations, members, lineUpAt, sections, needed } = useInvitationQueries(gathering.id, gathering, deleted)
+  const { overview, lineUpAt, sections, besidesOverview } = useInvitationQueries(gathering.id, gathering, deleted)
+  const needed = [overview, ...besidesOverview]
   const neededState = stateOfAll(needed)
   const invitedCount = useArrivalNotice('invited')
   const lineUpSaved = useArrivalNotice('lineUpSaved')
@@ -55,17 +55,12 @@ export function InvitationActions({ gathering, deleted, warnedAbove }: { gatheri
   const [asking, setAsking] = useState(false)
   const offersCancellation = open || asking
   useFocusAfterQuestion(asking, offersCancellation ? 'offered' : 'none', cancelledStatementId)
-  const list = availableData(invitations)
-  const memberList = availableData(members)
   const lineUp = availableData(lineUpAt)
   const sectionList = availableData(sections)
   const lineUpSize = lineUp?.length
   const projects = inProject ? gathering.projects : undefined
-  const overview = useOverview(gathering.id, { query: { enabled: !deleted } })
   const overviewData = availableData(overview)
-  const nobody = open && list?.length === 0
-  const invitedIds = new Set(list?.map((invitation) => invitation.memberId))
-  const candidates = memberList?.filter((member) => member.active && !invitedIds.has(member.id))
+  const nobody = open && overviewData?.rows.length === 0 && overviewData.totals.pending === 0
   const heading = inProject ? (nobody ? 'line-up-nobody-title' : 'line-up-at-gathering') : nobody ? 'overview-nobody-title' : 'invitations-title'
 
   useEffect(() => {
@@ -119,7 +114,7 @@ export function InvitationActions({ gathering, deleted, warnedAbove }: { gatheri
           skeleton={<Skeleton className="mb-4 h-11 w-48 rounded-lg" />}
           retry={() => loadAgain(needed)}
           headingId="invitations-heading"
-          outOfDate={!warnedAbove && isAreaOutOfDate(needed)}
+          outOfDate={!warnedAbove && isAreaOutOfDate(besidesOverview)}
         >
           {nobody && !inProject && <p className="mb-4 max-w-reading text-muted-foreground">{translate('overview-nobody-text')}</p>}
           {nobody && projects && (
@@ -145,13 +140,13 @@ export function InvitationActions({ gathering, deleted, warnedAbove }: { gatheri
             </div>
           )}
           {projects && lineUp && sectionList && <TakenOutList gatheringId={gathering.id} lineUp={lineUp} sections={sectionList} />}
-          {!inProject && list && candidates && candidates.length === 0 && (
+          {!inProject && overviewData?.leftToInvite === 0 && (
             <p className="mb-4 max-w-reading text-muted-foreground">{translate('invitations-everyone-invited')}</p>
           )}
-          {!inProject && list && candidates && candidates.length > 0 && (
-            <Button asChild variant={list.length === 0 ? 'default' : 'outline'} className="mb-4 h-auto min-h-11 py-2 whitespace-normal">
+          {!inProject && overviewData && overviewData.leftToInvite > 0 && (
+            <Button asChild variant={nobody ? 'default' : 'outline'} className="mb-4 h-auto min-h-11 py-2 whitespace-normal">
               <Link to="/gatherings/$gatheringId/invite" params={{ gatheringId: String(gathering.id) }}>
-                {translate(list.length === 0 ? 'invitations-invite-first' : 'invitations-invite-more')}
+                {translate(nobody ? 'invitations-invite-first' : 'invitations-invite-more')}
               </Link>
             </Button>
           )}

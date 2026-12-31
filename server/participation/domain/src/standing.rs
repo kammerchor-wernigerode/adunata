@@ -37,6 +37,16 @@ impl Standing {
     }
 
     #[must_use]
+    pub fn awaits_notification(&self) -> bool {
+        self.stands() && !self.notified
+    }
+
+    #[must_use]
+    pub fn awaits_reminder(&self) -> bool {
+        self.stands() && self.notified && self.link_active && self.answer.is_none()
+    }
+
+    #[must_use]
     pub fn response(&self) -> Option<&Response> {
         self.answer.as_ref().map(|answer| &answer.response)
     }

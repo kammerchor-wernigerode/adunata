@@ -57,6 +57,8 @@ const claraAtWeekend: OverviewRow = {
   linkActive: true,
   notified: true,
   active: true,
+  remindable: true,
+  notifiable: false,
 }
 const totals = { accepted: 0, tentative: 0, declined: 0, pending: 1, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }
 const answers: Record<string, unknown> = {
@@ -73,7 +75,7 @@ const answers: Record<string, unknown> = {
   'gatherings/:id/invitations': [],
   'gatherings/:id/counts': { accepted: 0, tentative: 0, declined: 0, pending: 1, notified: 1 },
   'gatherings/:id/line-up': [],
-  'gatherings/:id/overview': { rows: [claraAtWeekend], totals, sections: [], cancellationMails: 0 },
+  'gatherings/:id/overview': { rows: [claraAtWeekend], totals, sections: [], cancellationMails: 0, leftToInvite: 0 },
   'projects/7': passion,
   'projects/7/gatherings': { upcoming: [{ gathering: concert, counts: { accepted: 0, tentative: 0, declined: 0, pending: 0, notified: 0 }, otherProjects: [] }], pastAndCancelled: [] },
   'projects/7/asked': [],

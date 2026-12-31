@@ -8,7 +8,7 @@ import type { Outcome } from '@/hooks/useSubmission'
 import { useTranslate } from '@/l10n/translate'
 import { messageOfAnswerBelow } from '@/lib/refusal'
 import { resultRendered } from '@/lib/resultRendered'
-import { showQueuedMail } from './queuedMail'
+import { changeOverviewRows, withInvitationQueued } from '../../-components/overviewRows'
 import { needsNotice, offersMail, type RowMails } from './useRowMails'
 
 /** The notice with the sign of a warning about a failed mail or a revoked link in a row of the overview, with the action to send the mail again, which asks first. An open gathering sends the invitation again, a cancelled one only a failed mail as the cancellation, and an ended one offers no action. After a send the row shows the new mail as waiting, without the action, until the overview has loaded again. The action moves below the warning when the row lacks the space. Renders nothing for a row without a notice and for a row that is not notified yet. */
@@ -29,14 +29,16 @@ export function MailNotice({ row, gathering, mails }: { row: OverviewRow; gather
     return queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(gathering.id) })
   }
 
+  function withMailQueued(shown: OverviewRow): OverviewRow {
+    return cancelled ? { ...shown, mail: 'waiting', remindable: false } : withInvitationQueued(shown, gathering)
+  }
+
   async function send(): Promise<Outcome> {
     const result = await (cancelled ? resendCancellation : resend)(row.invitationId)
     if (result.status === 404) void loadOverviewAgain()
     if (result.status !== 204) return messageOfAnswerBelow({ read: () => getGathering(gathering.id), gone: 'error-gathering-gone' }, result, { gone: 'error-invitation-gone' })
     mails.remember({ invitationId: row.invitationId })
-    await showQueuedMail(queryClient, gathering.id, (shown) =>
-      shown.invitationId === row.invitationId ? { ...shown, mail: 'waiting', linkActive: shown.linkActive || !cancelled } : shown,
-    )
+    await changeOverviewRows(queryClient, gathering.id, (shown) => (shown.invitationId === row.invitationId ? withMailQueued(shown) : shown))
     await resultRendered()
     mails.remember({ invitationId: row.invitationId, notice: cancelled ? 'invitation-cancellation-resent' : 'invitation-resent' })
     void loadOverviewAgain()

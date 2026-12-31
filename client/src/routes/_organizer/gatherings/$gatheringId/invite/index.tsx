@@ -5,11 +5,16 @@ import {
   getGetGatheringCountsQueryKey,
   getGetGatheringQueryKey,
   getListGatheringsQueryKey,
+  getListGatheringsQueryOptions,
   getListInvitationsQueryKey,
+  getListInvitationsQueryOptions,
+  getListMembersQueryOptions,
   getListProjectsQueryKey,
+  getListSectionsQueryOptions,
   getOverviewQueryKey,
   invite,
   type listInvitationsResponse,
+  type overviewResponse,
   useGetGathering,
   useListGatherings,
   useListInvitations,
@@ -17,6 +22,7 @@ import {
   useListProjects,
   useListSections,
 } from '@/api/generated/api'
+import type { Overview, OverviewRow } from '@/api/generated/model'
 import { NotFound } from '@/app/NotFound'
 import { destinationSteps, gatheringStep } from '@/app/steps'
 import { FieldFailed } from '@/components/FieldFailed'
@@ -42,14 +48,26 @@ import { loadGathering } from '../../-components/loadGathering'
 
 type InviteSearch = { step?: 'check' }
 
+const unknownInvitationId = 0
+
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invite/')({
   staticData: { steps: [destinationSteps.gatherings, gatheringStep, { to: '/gatherings/$gatheringId/invite', text: 'invite-title' }] },
   validateSearch: (search: Record<string, unknown>): InviteSearch => (search.step === 'check' ? { step: 'check' } : {}),
   loader: async (load) => {
+    const { queryClient } = load.context
+    const onlyMissing = { query: { staleTime: 'static' as const } }
+    const lists = Promise.allSettled([
+      queryClient.query(getListMembersQueryOptions(onlyMissing)),
+      queryClient.query(getListSectionsQueryOptions(onlyMissing)),
+      queryClient.query(getListInvitationsQueryOptions(Number(load.params.gatheringId), onlyMissing)),
+      queryClient.query(getListGatheringsQueryOptions(onlyMissing)),
+    ])
     const gathering = await loadGathering(load)
-    if (gathering && (gathering.cancelled || gathering.ended || gathering.projectIds.length > 0)) {
+    if (!gathering) return
+    if (gathering.cancelled || gathering.ended || gathering.projectIds.length > 0) {
       throw redirect({ to: '/gatherings/$gatheringId', params: load.params })
     }
+    await lists
   },
   remountDeps: ({ params }) => params,
   component: InvitePage,
@@ -69,7 +87,7 @@ function InvitePage() {
   const { action, answered, failureWith, start, followTicks } = useInvitationSend(`gatherings/${id}`)
   const { leaving, step, position, choice, change, keepBeforeCheck } = useChoice({ leaveCheck, onTicksChange: followTicks, holdStep: answered })
   const checkFromChoice = useRouterState({ select: (state) => state.location.state.checkFromChoice })
-  const gathering = useGetGathering(id)
+  const gathering = useGetGathering(id, { query: { refetchOnMount: false } })
   const members = useListMembers()
   const sections = useListSections()
   const invitations = useListInvitations(id)
@@ -147,19 +165,57 @@ function InvitePage() {
       ticked: choice.ticked,
       gone: 'error-gathering-gone',
       request: () => invite(id, { memberIds: chosen.map((member) => member.id) }),
-      openNextPage: (count) => navigate({ to: '/gatherings/$gatheringId', params: { gatheringId }, state: { invited: count } }),
+      openNextPage: async (count) => {
+        await countInvitedInOverview(count)
+        return navigate({ to: '/gatherings/$gatheringId', params: { gatheringId }, state: { invited: count } })
+      },
       refreshLists,
     })
   }
 
+  async function countInvitedInOverview(count: number) {
+    const queryKey = getOverviewQueryKey(id)
+    await queryClient.cancelQueries({ queryKey })
+    const held = queryClient.getQueryData<overviewResponse>(queryKey)
+    if (count === 0 && held?.status === 200 && held.data.rows.length === 0) {
+      queryClient.removeQueries({ queryKey })
+      return
+    }
+    changeCached<overviewResponse>(queryClient, queryKey, (cached) => (cached.status === 200 ? { ...cached, data: withInvited(cached.data) } : cached))
+    await queryClient.invalidateQueries({ queryKey, refetchType: 'none' })
+  }
+
+  function withInvited(overview: Overview): Overview {
+    const { rows, totals, leftToInvite } = overview
+    const stillOffered = notInvited.length - chosen.length
+    const uncounted = withoutNewRow(rows).length
+    return {
+      ...overview,
+      leftToInvite: Math.max(stillOffered, leftToInvite - uncounted),
+      totals: rows.length === 0 ? { ...totals, pending: totals.pending + uncounted } : totals,
+    }
+  }
+
+  function withoutNewRow(rows: OverviewRow[]) {
+    const known = new Set(invitationList?.map((invitation) => invitation.id))
+    const newRows = rows.filter((row) => !known.has(row.invitationId))
+    const takeRow = ({ firstName, lastName }: { firstName: string; lastName: string }) => {
+      const own = newRows.findIndex((row) => row.firstName === firstName && row.lastName === lastName)
+      return own >= 0 && newRows.splice(own, 1).length > 0
+    }
+    invitationList?.filter((invitation) => invitation.id === unknownInvitationId).forEach(takeRow)
+    return chosen.filter((member) => !takeRow(member))
+  }
+
   function addInvitedToList() {
-    const added = chosen.map(({ id: memberId, firstName, lastName }) => ({ id: 0, memberId, firstName, lastName, linkActive: true, notified: true }))
+    const added = chosen.map(({ id: memberId, firstName, lastName }) => ({ id: unknownInvitationId, memberId, firstName, lastName, linkActive: true, notified: true }))
     changeCached<listInvitationsResponse>(queryClient, getListInvitationsQueryKey(id), (cached) => (cached.status === 200 ? { ...cached, data: [...cached.data, ...added] } : cached))
   }
 
   function refreshLists() {
     addInvitedToList()
-    const queryKeys = [getListInvitationsQueryKey(id), getOverviewQueryKey(id), getListGatheringsQueryKey(), getGetGatheringQueryKey(id), getGetGatheringCountsQueryKey(id)]
+    void queryClient.invalidateQueries({ queryKey: getListInvitationsQueryKey(id), refetchType: 'none' })
+    const queryKeys = [getListGatheringsQueryKey(), getGetGatheringQueryKey(id), getGetGatheringCountsQueryKey(id)]
     for (const queryKey of queryKeys) void queryClient.invalidateQueries({ queryKey, refetchType: 'all' })
     void queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith(getListProjectsQueryKey()[0]), refetchType: 'all' })
   }

@@ -89,6 +89,11 @@ impl Gathering {
             Phase::Open => Ok(()),
         }
     }
+
+    #[must_use]
+    pub fn reminds_inactive_members(&self) -> bool {
+        self.projects.is_empty()
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

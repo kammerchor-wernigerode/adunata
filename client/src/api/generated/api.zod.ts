@@ -451,6 +451,8 @@ export const OverviewParams = zod.object({
 
 export const overviewResponseCancellationMailsMin = 0;
 
+export const overviewResponseLeftToInviteMin = 0;
+
 
 
 export const OverviewResponse = zod.object({
@@ -473,7 +475,9 @@ export const OverviewResponse = zod.object({
   "linkActive": zod.boolean(),
   "notified": zod.boolean().describe('Whether the member was notified, by a mail about the gathering or by answering it through a link to a project.'),
   "active": zod.boolean(),
-  "mail": zod.union([zod.enum(['waiting', 'sent', 'failed']),zod.null()]).optional()
+  "mail": zod.union([zod.enum(['waiting', 'sent', 'failed']),zod.null()]).optional(),
+  "remindable": zod.boolean().describe('Whether the member receives the reminder of the gathering now. False in every row while Adunata refuses the reminder.'),
+  "notifiable": zod.boolean().describe('Whether the member receives the notification of the gathering now. False in every row while Adunata refuses the notification.')
 })),
   "totals": zod.object({
   "accepted": zod.int(),
@@ -490,7 +494,8 @@ export const OverviewResponse = zod.object({
   "id": zod.int(),
   "name": zod.string()
 }).describe('A voice or instrument group of the ensemble.')).describe('Every section of the ensemble in its order.'),
-  "cancellationMails": zod.int().min(overviewResponseCancellationMailsMin).describe('How many members get the cancellation mail when the gathering is deleted now. 0 for a gathering that is cancelled or has ended.')
+  "cancellationMails": zod.int().min(overviewResponseCancellationMailsMin).describe('How many members get the cancellation mail when the gathering is deleted now. 0 for a gathering that is cancelled or has ended.'),
+  "leftToInvite": zod.int().min(overviewResponseLeftToInviteMin).describe('How many active members have no row, also for a gathering that takes no invitations.')
 })
 
 

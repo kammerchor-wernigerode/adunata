@@ -4,14 +4,13 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, http, type RequestHandler } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getCurrentSessionQueryKey, getGetGatheringQueryKey, getListGatheringsQueryKey, getListInvitationsQueryKey, getListMembersQueryKey, getOverviewQueryKey } from '@/api/generated/api'
+import { getCurrentSessionQueryKey, getGetGatheringQueryKey, getListGatheringsQueryKey, getListMembersQueryKey, getListSectionsQueryKey, getOverviewQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringCountsMockHandler,
   getGetGatheringMockHandler,
   getLegalLinksMockHandler,
   getListGatheringsMockHandler,
-  getListInvitationsMockHandler,
   getListLineUpAtMockHandler,
   getListMembersMockHandler,
   getListOrganizersMockHandler,
@@ -19,7 +18,7 @@ import {
   getListSectionsMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
-import type { Gathering, Invitation, Member, Overview, OverviewRow } from '@/api/generated/model'
+import type { Gathering, Member, Overview, OverviewRow } from '@/api/generated/model'
 import { resultRendered } from '@/lib/resultRendered'
 import { failure, gone } from '@/testing/answers'
 import { focusedHeading, loadingRegion, openQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
@@ -50,7 +49,6 @@ const weekend: Gathering = {
   projects: [],
 }
 const inProject: Gathering = { ...weekend, projectIds: [7], projects: [{ id: 7, name: 'Passion' }] }
-const adaInvited: Invitation = { id: 40, memberId: 1, firstName: 'Ada', lastName: 'Lovelace', linkActive: true, notified: true, mail: 'sent' }
 const adaRow: OverviewRow = {
   invitationId: 40,
   firstName: 'Ada',
@@ -67,6 +65,8 @@ const adaRow: OverviewRow = {
   linkActive: true,
   notified: true,
   active: true,
+  remindable: false,
+  notifiable: false,
   mail: 'sent',
 }
 const responses: Overview = {
@@ -74,6 +74,7 @@ const responses: Overview = {
   totals: { accepted: 1, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 },
   sections: [],
   cancellationMails: 1,
+  leftToInvite: 0,
 }
 const fourSections = ['Soprano', 'Alto', 'Tenor', 'Bass'].map((name, index) => ({ id: index + 1, name }))
 
@@ -81,6 +82,7 @@ const title = 'Rehearsal weekend'
 const answered = '1 of 1 have answered'
 const notLoading = 'The page is not loading right now'
 const noAnswer = 'The server did not answer. Try again in a moment.'
+const bothFailed = [`Responses: ${noAnswer}`, `Invitations: ${noAnswer}`]
 const bothSentences = 'Everyone who has a mail about it is informed by mail. All responses are lost.'
 const shapeKey = 'adunata.skeleton-shape'
 const afterTheWait = 1030
@@ -88,7 +90,7 @@ const afterTheWait = 1030
 const held = (data: string) => heldRequest(`*/api/${data}`)
 const ofGathering = () => held('gatherings/5')
 const ofResponses = () => held('gatherings/5/overview')
-const ofInvitations = () => held('gatherings/5/invitations')
+const ofLineUp = () => held('gatherings/5/line-up')
 
 function serve(...first: RequestHandler[]) {
   server.use(
@@ -98,7 +100,6 @@ function serve(...first: RequestHandler[]) {
     getListGatheringsMockHandler({ upcoming: [{ gathering: weekend, counts: { accepted: 1, tentative: 0, declined: 0, pending: 0, notified: 1 } }], past: [], projects: [] }),
     getGetGatheringMockHandler(weekend),
     getOverviewMockHandler(responses),
-    getListInvitationsMockHandler([adaInvited]),
     getListMembersMockHandler([ada]),
     getListLineUpAtMockHandler([]),
     getListSectionsMockHandler([]),
@@ -175,17 +176,16 @@ describe('page of a gathering that loads', () => {
     expect(loadingRegion().textContent).toBe('')
   })
 
-  it('asks for the responses and the invitations before the gathering has answered', async () => {
+  it('asks for the responses and the line-up before the gathering has answered', async () => {
     const gathering = ofGathering()
     const requests = recordRequests(server)
     await pressedGathering(gathering.handler)
     await gathering.asked()
-    expect(requests).toEqual(expect.arrayContaining(['GET /api/gatherings/5', 'GET /api/gatherings/5/overview', 'GET /api/gatherings/5/invitations']))
+    expect(requests).toEqual(expect.arrayContaining(['GET /api/gatherings/5', 'GET /api/gatherings/5/overview', 'GET /api/gatherings/5/line-up']))
   })
 
   it('shows everything that needs only the gathering while its areas load', async () => {
-    const [overview, invited] = [ofResponses(), ofInvitations()]
-    const { clock, container } = await pressedGathering(overview.handler, invited.handler)
+    const { clock, container } = await pressedGathering(ofResponses().handler)
     await clock.pass(999)
     expect(listStands()).toBe(true)
     await clock.pass(1)
@@ -260,6 +260,7 @@ describe('page of a gathering that loads', () => {
     gathering.answer(HttpResponse.json(weekend))
     await waitFor(() => expect(region.textContent).toBe('Part of the page is still loading.'))
     overview.answer(HttpResponse.json(responses))
+    await clock.pass(500)
     await waitFor(() => expect(region.textContent).toBe('Everything is loaded.'))
     await userEvent.click(within(screen.getByRole('navigation', { name: 'Parent pages' })).getByRole('link', { name: 'Gatherings' }))
     await waitFor(() => expect(listStands()).toBe(true))
@@ -629,7 +630,7 @@ describe('page of a gathering that fails', () => {
     expect(skeletons()).toHaveLength(0)
     await waitFor(async () => {
       await clock.pass(500)
-      expect(queryClient.getQueryData(getListInvitationsQueryKey(5))).toBeTruthy()
+      expect(queryClient.getQueryData(getListSectionsQueryKey())).toBeTruthy()
     })
     expect(skeletons()).toHaveLength(0)
     gathering.answer(HttpResponse.json(weekend))
@@ -643,15 +644,18 @@ describe('area of the page of a gathering that fails', () => {
   it.each([
     ['with status 500', failure],
     ['without an answer', () => HttpResponse.error()],
-  ])('leaves the rest of the page usable when the responses fail %s', async (_, answer) => {
+  ])('shows the failure in both areas that need the overview and leaves the rest of the page usable when it fails %s', async (_, answer) => {
     const requests = recordRequests(server)
     await pressedGathering(http.get('*/api/gatherings/5/overview', answer))
     expect(await screen.findByRole('heading', { level: 2, name: 'Responses' })).toBeTruthy()
     expect(within(failedCard()).getByText(noAnswer).getAttribute('aria-hidden')).toBe('true')
     expect(within(failedCard()).getByRole('button', { name: 'Try again' })).toBeTruthy()
-    expect(within(invitations()).getByText('Every active member is invited.')).toBeTruthy()
+    expect(within(invitations()).getByRole('heading', { name: 'Invitations' })).toBeTruthy()
+    expect(within(invitations()).getByRole('button', { name: 'Try again' })).toBeTruthy()
+    expect(isLocked(within(invitations()).getByRole('button', { name: 'Cancel gathering' }))).toBe(false)
+    expect(isLocked(within(deletion()).getByRole('button', { name: 'Delete gathering' }))).toBe(false)
     expect(deletion().textContent).toContain(bothSentences)
-    await waitFor(() => expect(alerts()).toEqual([`Responses: ${noAnswer}`]))
+    await waitFor(() => expect(alerts()).toEqual(bothFailed))
     expect(requests.filter((request) => request === 'GET /api/gatherings/5/overview')).toHaveLength(1)
   })
 
@@ -677,7 +681,7 @@ describe('area of the page of a gathering that fails', () => {
     await act(() => appeared)
     observer.disconnect()
     expect(texts.every((text) => text === '')).toBe(true)
-    await waitFor(() => expect(alerts()).toEqual([`Responses: ${noAnswer}`]))
+    await waitFor(() => expect(alerts()).toEqual(bothFailed))
   })
 
   it('keeps its failure while the retry runs and gives the heading the focus once it works', async () => {
@@ -705,30 +709,37 @@ describe('area of the page of a gathering that fails', () => {
     expect(isLocked(retry)).toBe(false)
   })
 
-  it('finds out from the invitations alone that nobody is invited', async () => {
-    await pressedGathering(http.get('*/api/gatherings/5/overview', failure), getListInvitationsMockHandler([]))
-    expect(await screen.findByRole('heading', { level: 2, name: 'Nobody invited yet' })).toBeTruthy()
-    expect(within(invitations()).getByRole('link', { name: 'Invite members' })).toBeTruthy()
-  })
-
-  it('shows the responses while the invitations failed', async () => {
-    await pressedGathering(http.get('*/api/gatherings/5/invitations', failure))
+  it('shows the responses while the line-up failed', async () => {
+    await pressedGathering(getGetGatheringMockHandler(inProject), http.get('*/api/gatherings/5/line-up', failure))
     expect(await screen.findByRole('heading', { level: 2, name: answered })).toBeTruthy()
-    expect(within(invitations()).getByRole('heading', { name: 'Invitations' })).toBeTruthy()
+    expect(within(invitations()).getByRole('heading', { name: 'At this gathering' })).toBeTruthy()
     expect(within(invitations()).getByRole('button', { name: 'Try again' })).toBeTruthy()
     expect(within(invitations()).getByRole('button', { name: 'Cancel gathering' })).toBeTruthy()
   })
 
   it('loads only its own data again when both failed', async () => {
-    const { container } = await pressedGathering(http.get('*/api/gatherings/5/invitations', failure), http.get('*/api/gatherings/5/overview', failure))
+    const { container } = await pressedGathering(getGetGatheringMockHandler(inProject), http.get('*/api/gatherings/5/line-up', failure), http.get('*/api/gatherings/5/overview', failure))
     await screen.findByRole('heading', { level: 2, name: 'Responses' })
     expect(await violations(container)).toEqual([])
-    server.use(getListInvitationsMockHandler([]))
+    server.use(getOverviewMockHandler(responses))
+    const requests = recordRequests(server)
+    await userEvent.click(within(failedCard()).getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(focusedHeading()).toBe(`H2 ${answered}`))
+    expect(requests).toEqual(['GET /api/gatherings/5/overview'])
+    expect(within(invitations()).getByRole('button', { name: 'Try again' })).toBeTruthy()
+  })
+
+  it('loads the overview once for both areas that need it', async () => {
+    await pressedGathering(http.get('*/api/gatherings/5/overview', failure))
+    await screen.findByRole('heading', { level: 2, name: 'Responses' })
+    server.use(getOverviewMockHandler(responses))
     const requests = recordRequests(server)
     await userEvent.click(within(invitations()).getByRole('button', { name: 'Try again' }))
-    await waitFor(() => expect(focusedHeading()).toBe('H2 Nobody invited yet'))
-    expect(requests).toEqual(['GET /api/gatherings/5/invitations'])
-    expect(within(failedCard()).getByRole('button', { name: 'Try again' })).toBeTruthy()
+    await waitFor(() => expect(focusedHeading()).toBe('H2 Invitations'))
+    expect(requests).toEqual(['GET /api/gatherings/5/overview'])
+    expect(screen.getByRole('heading', { level: 2, name: answered })).toBeTruthy()
+    expect(within(invitations()).getByText('Every active member is invited.')).toBeTruthy()
+    expect(alerts()).toEqual([])
   })
 
   it('shows no failure of the list of members in a project, which it does not need there', async () => {
@@ -737,15 +748,21 @@ describe('area of the page of a gathering that fails', () => {
     expect(alerts()).toEqual([])
   })
 
+  it.each(['line-up', 'sections'])('shows no failure of the %s outside of a project, which it does not need there', async (data) => {
+    await pressedGathering(http.get(data === 'line-up' ? '*/api/gatherings/5/line-up' : '*/api/sections', failure))
+    expect(await within(invitations()).findByText('Every active member is invited.')).toBeTruthy()
+    expect(alerts()).toEqual([])
+  })
+
   it('announces no end of the loading when one area fails and the other one arrives', async () => {
-    const [overview, invited] = [ofResponses(), ofInvitations()]
-    const { clock } = await pressedGathering(overview.handler, invited.handler)
+    const [overview, lineUp] = [ofResponses(), ofLineUp()]
+    const { clock } = await pressedGathering(getGetGatheringMockHandler(inProject), overview.handler, lineUp.handler)
     await clock.pass(2000)
     await waitFor(() => expect(loadingRegion().textContent).toBe('Part of the page is still loading.'))
-    invited.answer(HttpResponse.json([adaInvited]))
-    overview.answer(failure())
-    await screen.findByRole('heading', { level: 2, name: 'Responses' })
-    await screen.findByText('Every active member is invited.')
+    lineUp.answer(failure())
+    overview.answer(HttpResponse.json(responses))
+    await screen.findByRole('heading', { level: 2, name: answered })
+    await within(invitations()).findByRole('button', { name: 'Try again' })
     expect(loadingRegion().textContent).toBe('')
   })
 })
@@ -840,7 +857,7 @@ describe('search and filters of the responses', () => {
     const clock = await returnWith(overview.handler)
     await overview.asked()
     await clock.pass(2000)
-    await waitFor(() => expect(skeletons()).toHaveLength(2))
+    await waitFor(() => expect(skeletons()).toHaveLength(3))
     overview.answer(HttpResponse.json(responses))
     await screen.findByRole('heading', { level: 2, name: answered })
     expect(searchAndFilter()).toEqual(['Becker', 'true'])
@@ -902,11 +919,11 @@ describe('deletion while the responses are missing', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings'))
   })
   it.each([
-    ['members', weekend],
-    ['sections', inProject],
-  ])('shows no failure between the deletion and the list when the %s fail', async (data, gathering) => {
+    ['line-up', 'gatherings/5/line-up'],
+    ['sections', 'sections'],
+  ])('shows no failure between the deletion and the list when the request for the %s fails', async (_, data) => {
     const [missing, list] = [held(data), held('gatherings')]
-    const { clock, router } = await pressedGathering(getGetGatheringMockHandler(gathering), missing.handler, http.delete('*/api/gatherings/5', () => new HttpResponse(null, { status: 204 })))
+    const { clock, router } = await pressedGathering(getGetGatheringMockHandler(inProject), missing.handler, http.delete('*/api/gatherings/5', () => new HttpResponse(null, { status: 204 })))
     await clock.pass(2000)
     await waitFor(() => expect(queryTitle()).toBeTruthy())
     server.use(list.handler)

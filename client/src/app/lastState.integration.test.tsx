@@ -66,11 +66,11 @@ describe('place of the warning about the last state', () => {
   })
 
   it.each([
-    ['two areas fail', ['*/api/gatherings/5/overview', '*/api/gatherings/5/invitations']],
-    ['the gathering fails', ['*/api/gatherings/5']],
-    ['the gathering and one area fail', ['*/api/gatherings/5', '*/api/gatherings/5/overview']],
-  ])('is above the page of a gathering and in no area when %s', async (_, paths) => {
-    const { queryClient } = openPage('/gatherings/5')
+    ['two areas fail', '/gatherings/6', ['*/api/gatherings/6/overview', '*/api/gatherings/6/line-up']],
+    ['the gathering fails', '/gatherings/5', ['*/api/gatherings/5']],
+    ['the gathering and one area fail', '/gatherings/5', ['*/api/gatherings/5', '*/api/gatherings/5/overview']],
+  ])('is above the page of a gathering and in no area when %s', async (_, path, paths) => {
+    const { queryClient } = openPage(path)
     await screen.findByRole('link', { name: 'Clara Schumann' })
     failing(...paths)
     await act(() => queryClient.invalidateQueries())
@@ -78,9 +78,20 @@ describe('place of the warning about the last state', () => {
     expect(screen.getByRole('link', { name: 'Clara Schumann' })).toBeTruthy()
   })
 
+  it('is below the heading of the responses alone when two areas need the overview that fails', async () => {
+    const { queryClient } = openPage('/gatherings/5')
+    const heading = await areaHeading('0 of 1 have answered')
+    expect(await screen.findByText('Every active member is invited.')).toBeTruthy()
+    failing('*/api/gatherings/5/overview')
+    await act(() => queryClient.invalidateQueries())
+    await warningBelow(heading)
+    expect(lastStateWarnings()).toHaveLength(1)
+    expect(screen.getByText('Every active member is invited.')).toBeTruthy()
+  })
+
   it('is above the page when responses fail that show no heading', async () => {
     serveRecords(server)
-    server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.json({ rows: [], sections: [], cancellationMails: 0, totals })))
+    server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.json({ rows: [], sections: [], cancellationMails: 0, leftToInvite: 0, totals: { ...totals, pending: 0 } })))
     const { queryClient } = renderApp('/gatherings/5')
     await areaHeading('Nobody invited yet')
     expect(screen.queryByRole('heading', { level: 2, name: /have answered/ })).toBeNull()
@@ -93,7 +104,7 @@ describe('place of the warning about the last state', () => {
     serveRecords(server)
     server.use(
       http.get('*/api/gatherings/5', () => HttpResponse.json({ ...concert, cancelled: true })),
-      http.get('*/api/gatherings/5/overview', () => HttpResponse.json({ rows: [], sections: [], cancellationMails: 0, totals })),
+      http.get('*/api/gatherings/5/overview', () => HttpResponse.json({ rows: [], sections: [], cancellationMails: 0, leftToInvite: 0, totals: { ...totals, pending: 0 } })),
     )
     const { queryClient } = renderApp('/gatherings/5')
     await screen.findByText('Nobody is at this gathering.')
@@ -131,14 +142,14 @@ describe('retry from the warning about the last state', () => {
     failing('*/api/gatherings/5/overview')
     await act(() => queryClient.invalidateQueries())
     const warning = await warningBelow(heading)
-    server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.json({ rows: [row], sections: [], cancellationMails: 0, totals })))
+    server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.json({ rows: [row], sections: [], cancellationMails: 0, leftToInvite: 0, totals })))
     await userEvent.click(retryIn(warning))
     await waitFor(() => expect(lastStateWarnings()).toHaveLength(0))
     await waitFor(() => expect(document.activeElement?.id).toBe('overview-answered'))
   })
 
   it.each([
-    { path: '/gatherings/5', first: '/api/gatherings/5/invitations', last: '/api/gatherings/5/overview', area: '0 of 1 have answered' },
+    { path: '/gatherings/6', first: '/api/gatherings/6/line-up', last: '/api/gatherings/6/overview', area: '0 of 1 have answered' },
     { path: '/projects/7', first: '/api/projects/7/gatherings', last: '/api/projects/7/line-up', area: 'Line-up (1)' },
     { path: '/settings', first: '/api/sections', last: '/api/settings', area: 'Details and rules' },
     { path: '/projects/7/members/2', first: '/api/projects/7', last: '/api/projects/7/gatherings', area: 'Link to the project' },
@@ -284,24 +295,25 @@ describe('warning about the last state after an action that changes the shown ro
     await act(resultRendered)
     expect(screen.queryByText('mail failed')).toBeNull()
     expect(lastStateWarnings()).toHaveLength(1)
-    overview.answer(HttpResponse.json({ rows: [row], sections: [], cancellationMails: 0, totals }))
+    overview.answer(HttpResponse.json({ rows: [row], sections: [], cancellationMails: 0, leftToInvite: 0, totals }))
     await waitFor(() => expect(lastStateWarnings()).toHaveLength(0))
   })
 
-  it('stays after new invitations until the list of the invited members has loaded', async () => {
-    const { queryClient } = openPage('/gatherings/5/invite')
+  it('stays after new invitations until the responses have loaded', async () => {
+    const { queryClient, router } = openPage('/gatherings/5')
+    await areaHeading('0 of 1 have answered')
+    await act(() => router.navigate({ href: '/gatherings/5/invite' }))
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ada/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    failing('*/api/gatherings/5/invitations')
-    await act(() => queryClient.invalidateQueries())
-    await warningAbovePage()
-    const invitations = heldRequest('*/api/gatherings/5/invitations')
-    server.use(http.post('*/api/gatherings/5/invitations', () => HttpResponse.json({ count: 1 }, { status: 201 })), invitations.handler)
+    failing('*/api/gatherings/5/overview')
+    await act(() => queryClient.invalidateQueries({ refetchType: 'all' }))
+    const overview = heldRequest('*/api/gatherings/5/overview')
+    server.use(http.post('*/api/gatherings/5/invitations', () => HttpResponse.json({ count: 1 }, { status: 201 })), overview.handler)
     await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
     await screen.findByText('One member invited.')
-    await invitations.asked()
+    await overview.asked()
     expect(lastStateWarnings()).toHaveLength(1)
-    invitations.answer(HttpResponse.json([]))
+    overview.answer(HttpResponse.json({ rows: [row], sections: [], cancellationMails: 0, leftToInvite: 0, totals }))
     await waitFor(() => expect(lastStateWarnings()).toHaveLength(0))
   })
 })

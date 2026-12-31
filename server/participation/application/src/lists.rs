@@ -42,6 +42,8 @@ pub struct OverviewRow {
     pub standing: Standing,
     pub outside_span: bool,
     pub mail: Option<MailState>,
+    pub remindable: bool,
+    pub notifiable: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -91,6 +93,7 @@ pub struct Overview {
     pub totals: Totals,
     pub sections: Vec<Section>,
     pub cancellation_mails: usize,
+    pub left_to_invite: usize,
 }
 
 async fn with_counts<C: Send, S: Store<C>>(
@@ -278,6 +281,12 @@ where
     };
     let standings = store.standings_at(connection, &[id]).await?;
     let entries = entries_of(store, suppliers, connection, &planned, &standings).await?;
+    let left_to_invite = suppliers
+        .active_members(connection)
+        .await?
+        .iter()
+        .filter(|active| entries.iter().all(|entry| entry.member.id != active.id))
+        .count();
     let sections = suppliers.sections(connection).await?;
     let cancellation_mails = if planned.gathering.takes_members() {
         let named = store.members_named(connection, id).await?;
@@ -296,13 +305,22 @@ where
         rows,
         sections,
         cancellation_mails,
+        left_to_invite,
     }))
 }
 
 fn row_of(entry: InvitationEntry, planned: &PlannedGathering) -> OverviewRow {
-    let (first_day, last_day) = (planned.gathering.first_day, planned.gathering.last_day);
+    let gathering = &planned.gathering;
+    let (first_day, last_day) = (gathering.first_day, gathering.last_day);
     let answer = entry.standing.answer.as_ref();
+    let active = entry.member.active;
     OverviewRow {
+        remindable: gathering.check_reminder().is_ok()
+            && (active || gathering.reminds_inactive_members())
+            && entry.standing.awaits_reminder(),
+        notifiable: gathering.check_open().is_ok()
+            && active
+            && entry.standing.awaits_notification(),
         outside_span: answer
             .is_some_and(|answer| answer.response.lies_outside(first_day, last_day)),
         member: entry.member,
@@ -317,10 +335,10 @@ mod tests {
     use use_case::testing::run;
 
     use super::*;
-    use crate::MailSubject;
     use crate::testing::{
         Ports, accepted, cancelled, declined, gathering, in_phase, members, proof,
     };
+    use crate::{MailSubject, notify_members, remind_members, revoke_invitation};
 
     fn ids(listed: &[ListedGathering]) -> Vec<i64> {
         let ids = listed.iter().map(|listed| listed.gathering.id().0);
@@ -413,6 +431,7 @@ mod tests {
                 "gathering",
                 "members by last name",
                 "newest mails",
+                "active members",
                 "sections"
             ]
         );
@@ -436,6 +455,107 @@ mod tests {
                 .with_gathering(planned)
                 .with_notified(1, 4);
             assert_eq!(overview_of(&ports).cancellation_mails, 0);
+        }
+    }
+
+    #[test]
+    fn active_members_without_a_row_are_left_to_invite_at_every_gathering() {
+        let invited = |planned: PlannedGathering, ids: &[i64]| {
+            let ports = Ports::with_members(&[4, 5, 6])
+                .with_member(8, false)
+                .with_gathering(planned);
+            ids.iter()
+                .fold(ports, |ports, id| ports.with_notified(1, *id))
+        };
+        let plain = || gathering(1, &[]);
+        let taken_out = invited(plain(), &[4, 5]).with_taken_out(1, 6, TakenOut::ByHand);
+        for (case, ports, left) in [
+            ("no invitations", invited(plain(), &[]), 3),
+            ("some left", invited(plain(), &[4, 5]), 1),
+            ("nobody left", invited(plain(), &[4, 5, 6]), 0),
+            ("inactive invited", invited(plain(), &[4, 5, 8]), 1),
+            ("taken out", taken_out, 1),
+            ("in a project", invited(gathering(1, &[7]), &[4, 5]), 1),
+            ("cancelled", invited(cancelled(plain()), &[4, 5]), 1),
+            (
+                "ended",
+                invited(in_phase(Phase::Ended, plain()), &[4, 5]),
+                1,
+            ),
+        ] {
+            assert_eq!(overview_of(&ports).left_to_invite, left, "{case}");
+        }
+    }
+
+    fn with_every_kind_of_invitation(planned: PlannedGathering) -> Ports {
+        let (inactive_pending, inactive_placed, revoked, answered_unnotified) = (7, 8, 9, 10);
+        let ports = Ports::with_members(&[4, 5, 6, revoked, answered_unnotified, 11])
+            .with_member(inactive_pending, false)
+            .with_member(inactive_placed, false)
+            .with_gathering(planned)
+            .with_notified(1, 4)
+            .with_placed(1, 5)
+            .with_answer(1, 6, accepted())
+            .with_notified(1, inactive_pending)
+            .with_placed(1, inactive_placed)
+            .with_notified(1, revoked)
+            .with_placed(1, answered_unnotified)
+            .answering_anew(1, answered_unnotified, accepted())
+            .with_taken_out(1, 11, TakenOut::ByHand);
+        let id = InvitationId(100 + revoked);
+        run(revoke_invitation(&ports, &ports, &proof(), id))
+            .unwrap()
+            .unwrap();
+        ports
+    }
+
+    fn mailed(ports: &Ports) -> Vec<i64> {
+        let journal = ports.journal();
+        let queued = |id: &i64| {
+            ["queue invitation", "queue reminder"].iter().any(|text| {
+                (1..=9).any(|secret| {
+                    let about = 100 + id;
+                    journal.holds(&format!("{text} {about} with secret-{secret} for {id}"))
+                })
+            })
+        };
+        (4..=11).filter(queued).collect()
+    }
+
+    fn flagged(overview: &Overview, flag: fn(&OverviewRow) -> bool) -> Vec<i64> {
+        let rows = overview.rows.iter().filter(|row| flag(row));
+        let mut ids: Vec<i64> = rows.map(|row| row.member.id.0).collect();
+        ids.sort_unstable();
+        ids
+    }
+
+    #[test]
+    fn the_flags_of_the_rows_name_exactly_the_members_whom_the_mails_reach() {
+        let none: &[i64] = &[];
+        let plain = || gathering(1, &[]);
+        for (planned, reminded, notified) in [
+            (plain(), &[4, 7][..], &[5, 10][..]),
+            (gathering(1, &[7]), &[4], &[5, 10]),
+            (in_phase(Phase::DeadlinePassed, plain()), none, &[5, 10]),
+            (in_phase(Phase::Begun, plain()), none, &[5, 10]),
+            (in_phase(Phase::Ended, plain()), none, none),
+            (cancelled(plain()), none, none),
+        ] {
+            let case = format!("{:?}", planned.gathering);
+            let ports = with_every_kind_of_invitation(planned.clone());
+            let overview = overview_of(&ports);
+            assert_eq!(flagged(&overview, |row| row.remindable), reminded, "{case}");
+            assert_eq!(flagged(&overview, |row| row.notifiable), notified, "{case}");
+
+            let id = planned.id();
+            let sent = run(remind_members(&ports, &ports, &ports, &ports, &proof(), id));
+            assert_eq!(sent.unwrap().unwrap_or_default(), reminded.len(), "{case}");
+            assert_eq!(mailed(&ports), reminded, "{case}");
+
+            let ports = with_every_kind_of_invitation(planned);
+            let sent = run(notify_members(&ports, &ports, &ports, &ports, &proof(), id));
+            assert_eq!(sent.unwrap().unwrap_or_default(), notified.len(), "{case}");
+            assert_eq!(mailed(&ports), notified, "{case}");
         }
     }
 

@@ -9,19 +9,22 @@ import { describe, expect, it } from 'vitest'
 import { getGetGatheringCountsQueryKey, getGetGatheringQueryKey, getListProjectGatheringsQueryKey, getOverviewQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
+  getGetGatheringCountsMockHandler,
   getGetGatheringMockHandler,
   getLegalLinksMockHandler,
-  getListInvitationsMockHandler,
+  getListGatheringsMockHandler,
   getListLineUpAtMockHandler,
   getListMembersMockHandler,
+  getListOrganizersMockHandler,
+  getListProjectsMockHandler,
   getListSectionsMockHandler,
   getOverviewMockHandler,
 } from '@/api/generated/api.msw'
-import type { Gathering, GatheringLineUpMember, Invitation, Member, OverviewRow } from '@/api/generated/model'
+import type { Gathering, GatheringLineUpMember, Member, OverviewRow } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
-import { gone } from '@/testing/answers'
+import { failedText, failure, gone } from '@/testing/answers'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, openQuestion, pressWithFocusOnBody, recordAlerts, renderApp, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
 import { pendingInvitations } from '@/testing/pendingInvitations'
@@ -34,8 +37,6 @@ const german = createBundle('de', readFileSync(path.join(import.meta.dirname, '.
 const deutsch: Translate = (id, args) => formatMessage([german], id, args)
 
 const ada: Member = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'ada@example.org', language: 'en', active: true }
-const clara: Member = { ...ada, id: 2, firstName: 'Clara', lastName: 'Schumann', mail: 'clara@example.org' }
-const johannes: Member = { ...ada, id: 3, firstName: 'Johannes', lastName: 'Brahms', mail: 'jb@example.org' }
 const weekend: Gathering = {
   id: 5,
   title: 'Rehearsal weekend',
@@ -52,8 +53,6 @@ const weekend: Gathering = {
   projectIds: [],
   projects: [],
 }
-const adaInvited: Invitation = { id: 40, memberId: 1, firstName: 'Ada', lastName: 'Lovelace', linkActive: true, notified: true, mail: 'failed' }
-
 const claraRow: OverviewRow = {
   invitationId: 41,
   firstName: 'Clara',
@@ -70,25 +69,32 @@ const claraRow: OverviewRow = {
   linkActive: false,
   notified: false,
   active: true,
+  remindable: false,
+  notifiable: true,
   mail: null,
 }
 
-function organizerPage(invitations: Invitation[] = [adaInvited], history?: RouterHistory, gathering = weekend) {
+const adaRow: OverviewRow = { ...claraRow, invitationId: 40, firstName: 'Ada', lastName: 'Lovelace', linkActive: true, notified: true, remindable: true, notifiable: false, mail: 'failed' }
+
+const emptyTotals = { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }
+const threeActive = 3
+const overviewOf = (rows: OverviewRow[]) => ({ rows, totals: { ...emptyTotals, pending: rows.length }, sections: [], cancellationMails: 0, leftToInvite: threeActive - rows.length })
+
+const inProject: Gathering = { ...weekend, projectIds: [7], projects: [{ id: 7, name: 'Weihnachtsoratorium' }] }
+
+function organizerPage(rows: OverviewRow[] = [adaRow], history?: RouterHistory, gathering = weekend) {
   server.use(
     getLegalLinksMockHandler({}),
     getCurrentSessionMockHandler(ada),
     getGetGatheringMockHandler(gathering),
-    getListMembersMockHandler([ada, clara, johannes]),
     getListLineUpAtMockHandler([]),
     getListSectionsMockHandler([]),
-    getListInvitationsMockHandler(invitations),
-    getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [], cancellationMails: 0 }),
+    getOverviewMockHandler(overviewOf(rows)),
   )
   return renderApp(history ?? '/gatherings/5')
 }
 
-const emptyTotals = { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }
-const overviewWith = (cancellationMails: number) => ({ rows: [], totals: emptyTotals, sections: [], cancellationMails })
+const overviewWith = (cancellationMails: number) => ({ ...overviewOf([adaRow]), cancellationMails })
 const asking = (description: string) => screen.getByRole('alertdialog', { name: 'Cancel Rehearsal weekend?', description })
 const unknown = 'Everyone who has a mail about it is informed by mail.'
 
@@ -123,16 +129,34 @@ describe('invitation actions', () => {
     expect(await violations(container)).toEqual([])
   })
 
+  it('offers no link on an ended gathering', async () => {
+    organizerPage([claraRow], undefined, { ...weekend, begun: true, ended: true })
+    expect(await screen.findByRole('link', { name: 'Clara Schumann' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /Invite/ })).toBeNull()
+    expect(screen.queryByText('Every active member is invited.')).toBeNull()
+  })
+
+  it.each([
+    ['in no project', weekend, [adaRow, claraRow], () => screen.findByRole('link', { name: 'Invite more members' })],
+    ['in a project', inProject, [], () => screen.findByRole('heading', { level: 2, name: 'Nobody at this gathering yet' })],
+  ])('asks for neither the members nor the invitations of a gathering %s', async (_, gathering, rows, shown) => {
+    const requests = recordRequests(server)
+    const { queryClient } = organizerPage(rows, undefined, gathering)
+    await shown()
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    expect(requests).toContain('GET /api/gatherings/5/overview')
+    expect(requests).not.toContain('GET /api/members')
+    expect(requests).not.toContain('GET /api/gatherings/5/invitations')
+  })
+
   it('says every active member is invited and offers no link', async () => {
-    organizerPage([adaInvited, { ...adaInvited, id: 41, memberId: 2 }, { ...adaInvited, id: 42, memberId: 3 }])
+    organizerPage([adaRow, claraRow, { ...claraRow, invitationId: 42, firstName: 'Johannes', lastName: 'Brahms' }])
     expect(await screen.findByText('Every active member is invited.')).toBeTruthy()
     expect(screen.queryByRole('link', { name: /Invite/ })).toBeNull()
   })
 
   it('offers no link on a cancelled gathering', async () => {
-    const totals = { accepted: 0, tentative: 0, declined: 0, pending: 1, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }
-    organizerPage([adaInvited], undefined, { ...weekend, cancelled: true })
-    server.use(getOverviewMockHandler({ rows: [claraRow], totals, sections: [], cancellationMails: 0 }))
+    organizerPage([claraRow], undefined, { ...weekend, cancelled: true })
     expect(await screen.findByText('Cancelled')).toBeTruthy()
     expect(await screen.findByRole('link', { name: 'Clara Schumann' })).toBeTruthy()
     expect(screen.getByRole('heading', { level: 2, name: 'Invitations' })).toBeTruthy()
@@ -164,7 +188,7 @@ describe('invitation actions', () => {
   it('shows the invited members as a success alert that takes the focus on arrival', async () => {
     const history = createMemoryHistory({ initialEntries: ['/gatherings'] })
     history.push('/gatherings/5', { invited: 12 })
-    organizerPage([adaInvited], history)
+    organizerPage([adaRow], history)
     const alert = await screen.findByText('12 members invited.')
     expect(alert.closest('[data-slot="alert"]')!.getAttribute('data-variant')).toBe('success')
     expect(alert.closest('[data-arrival-focus]')).toBeTruthy()
@@ -321,7 +345,7 @@ describe('invitation actions', () => {
   })
 
   it('closes the question when the organizer moves to another gathering', async () => {
-    const { router } = organizerPage([adaInvited], createMemoryHistory({ initialEntries: ['/gatherings/6', '/gatherings/5'], initialIndex: 1 }))
+    const { router } = organizerPage([adaRow], createMemoryHistory({ initialEntries: ['/gatherings/6', '/gatherings/5'], initialIndex: 1 }))
     server.use(http.get('*/api/gatherings/6', () => HttpResponse.json({ ...weekend, id: 6, title: 'Concert' })))
     await openQuestion('Cancel gathering')
     act(() => router.history.back())
@@ -352,15 +376,10 @@ function withTakenOut(members: GatheringLineUpMember[]) {
 }
 
 describe('gathering in a project', () => {
-  const inProject: Gathering = { ...weekend, projectIds: [7], projects: [{ id: 7, name: 'Weihnachtsoratorium' }] }
   const inTwo: Partial<Gathering> = { projectIds: [7, 8], projects: [{ id: 8, name: 'Passion' }, { id: 7, name: 'Weihnachtsoratorium' }] }
-  const claraInvited: Invitation = { id: 41, memberId: 2, firstName: 'Clara', lastName: 'Schumann', linkActive: false, notified: false, mail: null }
-  const totals = { accepted: 0, tentative: 0, declined: 0, pending: 1, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }
 
   function projectPage(gathering: Gathering = inProject, rows: OverviewRow[] = [claraRow], history?: RouterHistory) {
-    const rendered = organizerPage(rows.map(() => claraInvited), history, gathering)
-    server.use(getOverviewMockHandler({ rows, totals: { ...totals, pending: rows.length }, sections: [], cancellationMails: 0 }))
-    return rendered
+    return organizerPage(rows, history, gathering)
   }
 
   it('names the section "At this gathering" and leads to the line-up instead of inviting', async () => {
@@ -607,7 +626,7 @@ describe('gathering in a project', () => {
     withTakenOut([takenOut(42, 'Ben', 'Adler'), takenOut(43, 'Clara', 'Grün', 1)])
     server.use(
       http.post('*/api/gatherings/5/line-up', () => {
-        server.use(getOverviewMockHandler({ rows: [claraRow], totals: { ...totals, pending: 1 }, sections: [], cancellationMails: 0 }), getListInvitationsMockHandler([claraInvited]), http.get('*/api/gatherings/5/line-up', () => HttpResponse.json([takenOut(42, 'Ben', 'Adler')])))
+        server.use(getOverviewMockHandler(overviewOf([claraRow])), http.get('*/api/gatherings/5/line-up', () => HttpResponse.json([takenOut(42, 'Ben', 'Adler')])))
         return HttpResponse.json({ takenOff: 0, takenBack: 1 })
       }),
     )
@@ -623,5 +642,80 @@ describe('gathering in a project', () => {
     projectPage(inProject, [claraRow], history)
     const alert = await screen.findByText('2 members of the line-up taken out. 2 are back at this gathering, not notified yet.')
     expect(alert.closest('[data-arrival-focus]')).toBeTruthy()
+  })
+})
+
+const failOverview = () => server.use(http.get('*/api/gatherings/5/overview', () => new HttpResponse(null, { status: 500 })))
+
+describe('counts after a change on another page while the overview fails', () => {
+  it.each([
+    ['reminds a pending member once the deadline is extended', { ...weekend, deadlinePassed: true }, weekend, { ...adaRow, remindable: false }, ['Remind one member']],
+    ['reminds no inactive member once the gathering joined a project', weekend, inProject, { ...adaRow, active: false }, []],
+  ])('%s', async (_, before, after, row, buttons) => {
+    server.use(getGetGatheringCountsMockHandler(pendingInvitations(0)), getListProjectsMockHandler([]), getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }))
+    organizerPage([row], undefined, before)
+    await userEvent.click(await screen.findByRole('link', { name: 'Edit gathering' }))
+    const save = await screen.findByRole('button', { name: 'Save' })
+    server.use(http.put('*/api/gatherings/5', () => HttpResponse.json(after)), getGetGatheringMockHandler(after))
+    failOverview()
+    await userEvent.click(save)
+    await screen.findByRole('region', { name: 'Responses' })
+    expect(screen.queryAllByRole('button', { name: /^Remind/ }).map(labelOf)).toEqual(buttons)
+  })
+
+  async function openMemberForm(form: string, members: Member[]) {
+    server.use(getListMembersMockHandler(members), getListOrganizersMockHandler([ada.id]))
+    const page = organizerPage([adaRow, claraRow, { ...claraRow, invitationId: 42, firstName: 'Johannes', lastName: 'Brahms', active: false }])
+    await screen.findByText('Every active member is invited.')
+    await act(() => page.router.navigate({ to: form }))
+    await screen.findByLabelText('First name')
+    failOverview()
+    return page
+  }
+
+  it('offers to invite a member who was added since, also a namesake of an invited one', async () => {
+    const { router } = await openMemberForm('/members/new', [ada])
+    server.use(http.post('*/api/members', () => HttpResponse.json({ ...ada, id: 4 }, { status: 201 })))
+    await userEvent.type(screen.getByLabelText('First name'), 'Ada')
+    await userEvent.type(screen.getByLabelText('Last name'), 'Lovelace')
+    await userEvent.type(screen.getByLabelText('Mail address'), 'ada.l@example.org')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
+    await screen.findByRole('region', { name: 'Responses' })
+    expect(screen.queryByText('Every active member is invited.')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Invite more members' })).toBeTruthy()
+  })
+
+  it.each([
+    ['offers to invite a member without an invitation', 'Emilie', 'Mayer', true],
+    ['offers nothing for a member with an invitation', 'Johannes', 'Brahms', false],
+  ])('%s who became active since', async (_, firstName, lastName, offered) => {
+    const inactive: Member = { ...ada, id: 3, firstName, lastName, active: false }
+    const { router } = await openMemberForm('/members/3', [ada, inactive])
+    server.use(http.put('*/api/members/3', () => HttpResponse.json({ ...inactive, active: true })))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Active' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
+    await screen.findByRole('region', { name: 'Responses' })
+    expect(screen.queryAllByRole('link', { name: 'Invite more members' })).toHaveLength(offered ? 1 : 0)
+  })
+
+  it('counts a member who became active only once when the role fails and the organizer saves again', async () => {
+    const inactive: Member = { ...ada, id: 3, firstName: 'Emilie', lastName: 'Mayer', active: false }
+    const { router, queryClient } = await openMemberForm('/members/3', [ada, inactive])
+    server.use(
+      http.put('*/api/members/3', () => HttpResponse.json({ ...inactive, active: true })),
+      http.put('*/api/organizers/3', failure, { once: true }),
+      http.put('*/api/organizers/3', () => new HttpResponse(null, { status: 204 })),
+    )
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Active' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Organizer' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText(failedText)
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/members'))
+    expect(queryClient.getQueryData(getOverviewQueryKey(5))).toMatchObject({ data: { leftToInvite: 1 } })
   })
 })

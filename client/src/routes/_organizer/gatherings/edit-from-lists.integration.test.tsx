@@ -77,7 +77,7 @@ function serve({ upcoming = [probe], past = [], projects = [sommer, winter] }: {
     getListLineUpMockHandler([]),
     getListMembersMockHandler([]),
     getListSectionsMockHandler([]),
-    getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [], cancellationMails: 0 }),
+    getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [], cancellationMails: 0, leftToInvite: 0 }),
     http.get('*/api/projects', () => HttpResponse.json(stored)),
     http.get('*/api/projects/:id', ({ params }) => {
       const project = stored.find(({ id }) => String(id) === params.id)

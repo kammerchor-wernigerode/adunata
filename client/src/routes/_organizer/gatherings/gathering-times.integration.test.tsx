@@ -49,7 +49,7 @@ const weekend: Gathering = {
   projects: [],
 }
 
-const emptyOverview = { rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [], cancellationMails: 0 }
+const emptyOverview = { rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [], cancellationMails: 0, leftToInvite: 0 }
 
 const start = () => screen.getByLabelText<HTMLInputElement>('Start (optional)')
 const end = () => screen.getByLabelText<HTMLInputElement>('End (optional)')

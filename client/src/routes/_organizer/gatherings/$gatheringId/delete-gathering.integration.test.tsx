@@ -62,6 +62,8 @@ function row(invitationId: number, status: OverviewRow['status'], notified = tru
     linkActive: true,
     notified,
     active: true,
+    remindable: status === 'pending' && notified,
+    notifiable: !notified,
     mail: 'sent',
   }
 }
@@ -84,7 +86,7 @@ function organizerPage(
     getListInvitationsMockHandler([]),
     getListLineUpAtMockHandler([]),
     getListSectionsMockHandler([]),
-    getOverviewMockHandler({ rows, totals: emptyTotals, sections: [], cancellationMails }),
+    getOverviewMockHandler({ rows, totals: emptyTotals, sections: [], cancellationMails, leftToInvite: 0 }),
     getListGatheringsMockHandler({ upcoming: [], past: [], projects: [] }),
     http.delete('*/api/gatherings/:id', ({ params }) => {
       deletions.push(String(params.id))
@@ -240,7 +242,7 @@ describe('question while the data behind it changes', () => {
   it('keeps the sentence it opened with when the overview loads again with fewer members', async () => {
     const { queryClient } = organizerPage(weekend, twelve)
     const question = await openQuestion('Delete gathering')
-    server.use(getOverviewMockHandler({ rows: twelve.slice(1), totals: emptyTotals, sections: [], cancellationMails: 11 }))
+    server.use(getOverviewMockHandler({ rows: twelve.slice(1), totals: emptyTotals, sections: [], cancellationMails: 11, leftToInvite: 0 }))
     await act(() => queryClient.refetchQueries({ queryKey: ['/api/gatherings/5/overview'] }))
     await waitFor(() => expect(section().querySelector('p')!.textContent).toBe('11 members get the cancellation mail. All responses are lost.'))
     expect(within(question).getByText(twelveMails)).toBeTruthy()

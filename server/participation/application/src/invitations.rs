@@ -278,7 +278,7 @@ async fn mail_all<C: Send, S: Store<C>, P: Suppliers<C>, I: Instance>(
     if reminds && let Err(closed) = planned.gathering.check_reminder() {
         return Ok(Err(closed.into()));
     }
-    let reaches_inactive = reminds && planned.gathering.projects.is_empty();
+    let reaches_inactive = reminds && planned.gathering.reminds_inactive_members();
     members.retain(|member| member.active || reaches_inactive);
     let ids: Vec<MemberId> = members.iter().map(|member| member.id).collect();
     let invitations = store.load_for_change_at(connection, &[id], &ids).await?;

@@ -13,7 +13,7 @@ import {
   useListLineUpAt,
   useOverview,
 } from '@/api/generated/api'
-import type { OverviewRow, ResponseValues } from '@/api/generated/model'
+import type { Gathering, OverviewRow, ResponseValues } from '@/api/generated/model'
 import { destinationSteps, gatheringStep, nameFrom, type Step } from '@/app/steps'
 import { NotFound } from '@/app/NotFound'
 import { ActionButton } from '@/components/ActionButton'
@@ -41,6 +41,7 @@ import { reportMissing } from '@/lib/missingRecords'
 import { reloadAfterSave } from '@/lib/reloadAfterSave'
 import { formTexts, messageOfAnswerBelow } from '@/lib/refusal'
 import { loadGathering } from '../../../-components/loadGathering'
+import { changeOverviewRows, withInvitationQueued } from '../../../-components/overviewRows'
 import { TakeOffGathering } from './-components/TakeOffGathering'
 
 const invitationTexts = { gone: 'error-invitation-gone' }
@@ -106,7 +107,7 @@ function InvitationPage() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: overviewKey })
 
   function showStored(stored: ResponseValues) {
-    const changed: Partial<OverviewRow> = { ...stored, changedBy: 'organizer', changedAt: new Date().toISOString() }
+    const changed: Partial<OverviewRow> = { ...stored, changedBy: 'organizer', changedAt: new Date().toISOString(), remindable: false }
     return reloadAfterSave<typeof overview.data>(queryClient, overviewKey, (shown) =>
       shown?.status === 200
         ? { ...shown, data: { ...shown.data, rows: shown.data.rows.map((other) => (other.invitationId === invitation ? { ...other, ...changed } : other)) } }
@@ -114,24 +115,25 @@ function InvitationPage() {
     )
   }
 
-  async function act(request: typeof resend | typeof revoke, success: string): Promise<Outcome> {
+  async function act(request: typeof resend | typeof revoke, success: string, change: (shown: OverviewRow) => OverviewRow): Promise<Outcome> {
     setNotice(undefined)
     const result = await request(invitation)
     if (result.status !== 204) return messageOfAnswerBelow(gatheringAbove, result, invitationTexts)
-    await refresh()
+    await changeOverviewRows(queryClient, Number(gatheringId), (shown) => (shown.invitationId === invitation ? change(shown) : shown))
+    void refresh()
     setNotice({ id: success, args: { name: firstName } })
     return true
   }
 
-  function askToSend(title: string, replacesLink: boolean) {
+  function askToSend(to: Gathering, replacesLink: boolean) {
     reset()
     setMail({
       openerId: sendId,
       label: translate('invitation-send'),
       title: translate('invitation-send-title', { name }),
-      description: translate('invitation-send-text', { name, title }),
+      description: translate('invitation-send-text', { name, title: to.title }),
       replacesLink,
-      send: () => act(resend, 'invitation-resent'),
+      send: () => act(resend, 'invitation-resent', (shown) => withInvitationQueued(shown, to)),
     })
   }
 
@@ -190,7 +192,7 @@ function InvitationPage() {
                       variant="outline"
                       disabled={pending}
                       className="h-auto min-h-11 max-w-full py-2 whitespace-normal"
-                      onClick={() => askToSend(gatheringData.title, row.notified && row.linkActive)}
+                      onClick={() => askToSend(gatheringData, row.notified && row.linkActive)}
                     >
                       {translate('invitation-send')}
                     </Button>
@@ -201,7 +203,7 @@ function InvitationPage() {
                         action={action}
                         runningText="running-save"
                         onClick={() =>
-                          submit(() => act(revoke, 'invitation-revoked'), revokeId)
+                          submit(() => act(revoke, 'invitation-revoked', (shown) => ({ ...shown, linkActive: false, remindable: false })), revokeId)
                         }
                       >
                         {translate('invitation-revoke')}

@@ -31,6 +31,8 @@ const rows = Array.from({ length: 20 }, (_, index) => ({
   linkActive: true,
   notified: true,
   active: true,
+  remindable: statuses[index % 5] === 'pending',
+  notifiable: false,
   mail: 'sent',
   beds: { 1: 'need', 2: 'need', 6: 'offer', 7: 'offer' }[index],
 }))
@@ -39,6 +41,7 @@ const overview = {
   totals: { accepted: 8, tentative: 4, declined: 4, pending: 4, bedsNeeded: 3, bedsOffered: 5, cars: 2, freeSeats: 4, rides: 2 },
   sections,
   cancellationMails: 20,
+  leftToInvite: 0,
 }
 const viewports = [
   { width: 1280, height: 720 },
@@ -47,13 +50,11 @@ const viewports = [
 
 async function answerPage(page: Page): Promise<void> {
   await page.route('**/api/session', (route) => route.fulfill({ json: organizer }))
-  await page.route('**/api/members', (route) => route.fulfill({ json: [organizer] }))
   await page.route('**/api/sections', (route) => route.fulfill({ json: sections }))
   await page.route('**/api/settings', (route) => route.fulfill({ json: { settings: [], mailPasswordSet: true } }))
   await page.route('**/api/gatherings', (route) => route.fulfill({ json: { upcoming: [], past: [], projects: [] } }))
   await page.route('**/api/gatherings/5', (route) => route.fulfill({ json: gathering }))
   await page.route('**/api/gatherings/5/line-up', (route) => route.fulfill({ json: [] }))
-  await page.route('**/api/gatherings/5/invitations', (route) => route.fulfill({ json: [] }))
   await page.route('**/api/gatherings/5/overview', (route) => route.fulfill({ json: overview }))
 }
 
@@ -90,7 +91,7 @@ for (const viewport of viewports) {
   test.describe(`skeleton of the responses at ${viewport.width} px`, () => {
     test.use({ viewport })
 
-    for (const [language, nobodyInvited] of [['en', 'Nobody invited yet'], ['de', 'Noch niemand eingeladen']] as const) {
+    for (const [language, invitationsTitle] of [['en', 'Invitations'], ['de', 'Einladungen']] as const) {
       test.describe(`in the language ${language}`, () => {
         test.use({ locale: language })
 
@@ -100,11 +101,11 @@ for (const viewport of viewports) {
           await answerPage(nextSession)
           const release = await hold(nextSession, 'gatherings/5/overview', overview)
           await nextSession.goto('/gatherings/5')
-          await expect(frame(nextSession)).toHaveCount(2)
+          await expect(frame(nextSession)).toHaveCount(3)
           await untilSettled(nextSession)
           const before = await tops(nextSession, '[data-part=search]')
           expect(before).toEqual(before.toSorted((one, other) => one - other))
-          const invitations = await nextSession.getByRole('heading', { name: nobodyInvited }).boundingBox()
+          const invitations = await nextSession.getByRole('heading', { name: invitationsTitle }).boundingBox()
           expect(invitations!.y).toBeGreaterThan(viewport.height)
           release()
           await expect(answered(nextSession)).toBeVisible()
@@ -118,7 +119,7 @@ for (const viewport of viewports) {
       await rememberShape(page)
       await hold(page, 'gatherings/5/overview', overview)
       await page.reload()
-      await expect(frame(page)).toHaveCount(2)
+      await expect(frame(page)).toHaveCount(3)
       await untilSettled(page)
       const word = page.locator('[data-slot=skeleton-word]').first()
       await expect(word).toBeVisible()
@@ -150,7 +151,6 @@ test('skeleton that appears later pulses together with the first one', async ({ 
   await answerPage(page)
   const releaseGathering = await hold(page, 'gatherings/5', gathering)
   await hold(page, 'gatherings/5/overview', overview)
-  await hold(page, 'gatherings/5/invitations', [])
   await page.goto('/gatherings/5')
   await expect(frame(page)).toHaveCount(1)
   releaseGathering()
@@ -171,7 +171,7 @@ test('bars that a change of the width brings up pulse together with the others',
   await rememberShape(page)
   await hold(page, 'gatherings/5/overview', overview)
   await page.reload()
-  await expect(frame(page)).toHaveCount(2)
+  await expect(frame(page)).toHaveCount(3)
   const shown = () => page.evaluate(() => [...document.querySelectorAll('[data-slot=skeleton]')].filter((bar) => bar.checkVisibility()).length)
   const narrow = await shown()
   await page.setViewportSize({ width: 1280, height: 720 })
@@ -185,7 +185,7 @@ test('bars of a skeleton have the system colour under forced colours', async ({ 
   await answerPage(page)
   await hold(page, 'gatherings/5/overview', overview)
   await page.goto('/gatherings/5')
-  await expect(frame(page)).toHaveCount(2)
+  await expect(frame(page)).toHaveCount(3)
   const colours = await page.evaluate(() => {
     const probe = document.body.appendChild(document.createElement('i'))
     probe.style.cssText = 'forced-color-adjust: none; background: GrayText'
@@ -199,12 +199,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test(`skeletons and two failures have no axe violation in the ${colorScheme} scheme`, async ({ page }) => {
     await page.emulateMedia({ colorScheme })
     await answerPage(page)
-    const releases = [await hold(page, 'gatherings/5/overview', overview), await hold(page, 'gatherings/5/invitations', [])]
+    const release = await hold(page, 'gatherings/5/overview', overview)
     await page.goto('/gatherings/5')
     await expect(frame(page)).toHaveCount(3)
     expect(await violations(page)).toEqual([])
-    releases.forEach((release) => release())
-    for (const data of ['overview', 'invitations']) await page.route(`**/api/gatherings/5/${data}`, (route) => route.fulfill({ status: 500, body: '' }))
+    release()
+    await page.route('**/api/gatherings/5/overview', (route) => route.fulfill({ status: 500, body: '' }))
     await page.reload()
     await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(2)
     expect(await violations(page)).toEqual([])

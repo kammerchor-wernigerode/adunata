@@ -11,6 +11,7 @@ import {
   getGetGatheringMockHandler,
   getLegalLinksMockHandler,
   getListInvitationsMockHandler,
+  getListLineUpAtMockHandler,
   getListMembersMockHandler,
   getListSectionsMockHandler,
   getOverviewMockHandler,
@@ -47,6 +48,8 @@ const sophie: OverviewRow = {
   linkActive: true,
   notified: true,
   active: true,
+  remindable: true,
+  notifiable: false,
   mail: 'failed',
 }
 
@@ -77,6 +80,7 @@ function invitationPage({ row = sophie, locale, gathering }: { row?: OverviewRow
       rows: [row],
       sections: [],
       cancellationMails: 0,
+      leftToInvite: 0,
       totals: { accepted: 0, tentative: 0, declined: 0, pending: 1, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 },
     }),
     getListInvitationsMockHandler([]),
@@ -87,7 +91,7 @@ function invitationPage({ row = sophie, locale, gathering }: { row?: OverviewRow
   return renderApp('/gatherings/5/invitations/40', locale)
 }
 
-const declinedByMember: OverviewRow = { ...sophie, status: 'declined', changedBy: 'member', changedAt: '2026-12-16T17:04:00Z' }
+const declinedByMember: OverviewRow = { ...sophie, status: 'declined', remindable: false, changedBy: 'member', changedAt: '2026-12-16T17:04:00Z' }
 
 describe('invitation page for organizers', () => {
   it.each([
@@ -258,14 +262,79 @@ describe('invitation page for organizers', () => {
     await screen.findByText('Response of Sophie Graf saved.')
     server.use(
       getOverviewMockHandler({
-        rows: [{ ...sophie, status: 'declined', changedBy: 'organizer', changedAt: '2026-12-16T17:04:00Z' }],
+        rows: [{ ...sophie, status: 'declined', remindable: false, changedBy: 'organizer', changedAt: '2026-12-16T17:04:00Z' }],
         sections: [],
         cancellationMails: 0,
+        leftToInvite: 0,
         totals: { accepted: 0, tentative: 0, declined: 1, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 },
       }),
     )
     await userEvent.click(screen.getAllByRole('link', { name: 'Rehearsal weekend' })[0]!)
     expect(await screen.findByRole('heading', { level: 2, name: '1 of 1 have answered' })).toBeTruthy()
+  })
+
+  it('no longer counts the member for the reminder on the page of the gathering while the overview fails after the save', async () => {
+    invitationPage()
+    await screen.findByRole('radio', { name: 'No' })
+    server.use(
+      http.put('*/api/invitations/40/response', async ({ request }) => HttpResponse.json((await request.json()) as Record<string, unknown>)),
+      http.get('*/api/gatherings/5/overview', () => new HttpResponse(null, { status: 500 })),
+    )
+    await userEvent.click(screen.getByRole('radio', { name: 'No' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }))
+    await screen.findByText('Response of Sophie Graf saved.')
+    await userEvent.click(screen.getAllByRole('link', { name: 'Rehearsal weekend' })[0]!)
+    expect(await screen.findByRole('region', { name: 'Responses' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Remind/ })).toBeNull()
+  })
+
+  const revoked: OverviewRow = { ...sophie, linkActive: false, remindable: false, mail: 'sent' }
+
+  it.each([
+    ['a pending member', revoked, {}, ['Remind one member']],
+    ['a member not notified before', { ...revoked, notified: false, notifiable: true }, {}, ['Remind one member']],
+    ['an inactive member in a project', { ...revoked, active: false }, { projectIds: [7], projects: [{ id: 7, name: 'Oratorio' }] }, []],
+    ['a member with an answer', { ...revoked, status: 'accepted' as const }, {}, []],
+  ])('counts for the reminder only who gets it after a resend to %s while the overview fails', async (_, row, gathering, buttons) => {
+    server.use(getListLineUpAtMockHandler([]))
+    invitationPage({ row, gathering })
+    await screen.findByRole('button', { name: 'Send invitation' })
+    server.use(
+      http.post('*/api/invitations/40/resend', () => new HttpResponse(null, { status: 204 })),
+      http.get('*/api/gatherings/5/overview', () => new HttpResponse(null, { status: 500 })),
+    )
+    await confirmQuestion('Send invitation')
+    await screen.findByText('New link resent to Sophie.')
+    await userEvent.click(screen.getAllByRole('link', { name: 'Rehearsal weekend' })[0]!)
+    await screen.findByRole('region', { name: 'Responses' })
+    expect(screen.queryAllByRole('button', { name: /^(Remind|Notify)/ }).map(labelOf)).toEqual(buttons)
+  })
+
+  it('no longer counts the member for the reminder after the link was revoked while the overview fails', async () => {
+    invitationPage()
+    const revoke = await screen.findByRole('button', { name: 'Revoke link' })
+    server.use(
+      http.post('*/api/invitations/40/revocation', () => new HttpResponse(null, { status: 204 })),
+      http.get('*/api/gatherings/5/overview', () => new HttpResponse(null, { status: 500 })),
+    )
+    await userEvent.click(revoke)
+    await screen.findByText('Link of Sophie revoked.')
+    expect(screen.queryByRole('button', { name: 'Revoke link' })).toBeNull()
+    await userEvent.click(screen.getAllByRole('link', { name: 'Rehearsal weekend' })[0]!)
+    await screen.findByRole('region', { name: 'Responses' })
+    expect(screen.queryByRole('button', { name: /^Remind/ })).toBeNull()
+  })
+
+  it('says that the link is revoked while the overview has no answer yet', async () => {
+    invitationPage()
+    const revoke = await screen.findByRole('button', { name: 'Revoke link' })
+    const overview = heldRequest('*/api/gatherings/5/overview')
+    server.use(http.post('*/api/invitations/40/revocation', () => new HttpResponse(null, { status: 204 })), overview.handler)
+    await userEvent.click(revoke)
+    await overview.asked()
+    await act(resultRendered)
+    expect(screen.queryByText('Link of Sophie revoked.')).toBeTruthy()
+    overview.answer(new HttpResponse(null, { status: 500 }))
   })
 
   it('returns the focus to "Save response" after a failed save', async () => {
@@ -371,6 +440,7 @@ describe('invitation page for organizers', () => {
         rows: [sophie, { ...sophie, invitationId: 41, firstName: 'Emil', lastName: 'Petersen' }],
         sections: [],
         cancellationMails: 0,
+        leftToInvite: 0,
         totals: { accepted: 0, tentative: 0, declined: 0, pending: 2, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 },
       }),
     )
@@ -441,7 +511,7 @@ function serveRow(row: () => OverviewRow) {
 }
 
 describe('invitation that is not notified', () => {
-  const waiting: OverviewRow = { ...sophie, linkActive: false, notified: false, mail: null }
+  const waiting: OverviewRow = { ...sophie, linkActive: false, notified: false, remindable: false, notifiable: true, mail: null }
 
   it('says so in place of the state of the link and offers no revocation', async () => {
     const { container } = invitationPage()
@@ -493,7 +563,7 @@ describe('invitation that is not notified', () => {
 const takeOff = 'Take off this gathering: Clara Grün'
 
 describe('section "This gathering"', () => {
-  const clara: OverviewRow = { ...sophie, invitationId: 41, firstName: 'Clara', lastName: 'Grün', status: 'accepted', notified: true, mail: 'sent' }
+  const clara: OverviewRow = { ...sophie, invitationId: 41, firstName: 'Clara', lastName: 'Grün', status: 'accepted', notified: true, remindable: false, mail: 'sent' }
   const inProject: Gathering = {
     id: 5,
     title: 'Probe',

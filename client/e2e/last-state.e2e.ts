@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test, type Page } from './fixtures.ts'
-import { gathering, members, open, serve, totals } from './organizer-area.ts'
+import { gathering, open, serve, totals } from './organizer-area.ts'
 import { untilSettled } from './settled.ts'
 
 test.use({ locale: 'en-US' })
@@ -22,6 +22,8 @@ const row = {
   linkActive: true,
   notified: true,
   active: true,
+  remindable: true,
+  notifiable: false,
   mail: 'sent',
 }
 const invitation = {
@@ -35,8 +37,7 @@ const invitation = {
 }
 const answers = {
   'gatherings/5': gathering,
-  'gatherings/5/overview': { rows: [row], totals, sections: [], cancellationMails: 0 },
-  members,
+  'gatherings/5/overview': { rows: [row], totals, sections: [], cancellationMails: 0, leftToInvite: 0 },
   invitation,
 }
 const lastState = 'The server did not answer. You see the last state.'

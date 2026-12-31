@@ -12,6 +12,8 @@ const row: OverviewRow = {
   linkActive: true,
   notified: true,
   active: true,
+  remindable: true,
+  notifiable: false,
   outsideSpan: false,
 }
 const noFilter: Criteria = { term: '', status: 'all', beds: [], cars: [], sections: [] }

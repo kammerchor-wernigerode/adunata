@@ -85,6 +85,8 @@ const base: OverviewRow = {
   linkActive: true,
   notified: true,
   active: true,
+  remindable: false,
+  notifiable: false,
   mail: 'sent',
 }
 const invitationTo = (name: string): [string, string] => [`Send invitation to ${name}`, 'Send invitation']
@@ -95,7 +97,7 @@ const rows: OverviewRow[] = [
   { ...base, invitationId: 2, firstName: 'Ben', lastName: 'Kraus', beds: 'need', bedCount: 1, freeSeats: 0, arrival: '2027-03-12T18:00', departure: '2027-03-14T15:00' },
   { ...base, invitationId: 3, firstName: 'Lena', lastName: 'Wolf', beds: 'offer', bedCount: 3, car: 'none', freeSeats: null, comment: 'Brings scores for the altos', arrival: '2027-03-11T18:00', outsideSpan: true },
   { ...base, ...silent, invitationId: 4, firstName: 'Moritz', lastName: 'Lange', status: 'declined', comment: 'Holiday' },
-  { ...base, ...silent, invitationId: 5, firstName: 'Sophie', lastName: 'Graf', status: 'pending', changedBy: null, changedAt: null, mail: 'failed' },
+  { ...base, ...silent, invitationId: 5, firstName: 'Sophie', lastName: 'Graf', status: 'pending', changedBy: null, changedAt: null, remindable: true, mail: 'failed' },
 ]
 
 function totalsOf(shown: OverviewRow[]): Totals {
@@ -115,7 +117,7 @@ function totalsOf(shown: OverviewRow[]): Totals {
 }
 
 function overviewOf(shown: OverviewRow[]): Overview {
-  return { rows: shown, totals: totalsOf(shown), sections: [], cancellationMails: 0 }
+  return { rows: shown, totals: totalsOf(shown), sections: [], cancellationMails: 0, leftToInvite: 0 }
 }
 
 const overview = overviewOf(rows)
@@ -417,9 +419,9 @@ describe('summary of the overview', () => {
     let failing = true
     organizerPage()
     server.use(http.get('*/api/gatherings/5/overview', () => (failing ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(overview))))
-    const retry = await screen.findByRole('button', { name: 'Try again' })
+    const [retry] = await screen.findAllByRole('button', { name: 'Try again' })
     failing = false
-    await userEvent.click(retry)
+    await userEvent.click(retry!)
     expect(await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })).toBeTruthy()
     expect(await screen.findByText('Sophie Graf')).toBeTruthy()
   })
@@ -701,6 +703,24 @@ describe('rows of the overview', () => {
     expect(within(paul).queryByRole('button')).toBeNull()
   })
 
+  it.each([
+    ['a pending member', weekend, {}, 'Remind one member'],
+    ['an inactive member outside of a project', weekend, { active: false }, 'Remind one member'],
+    ['an inactive member in a project', { ...weekend, projectIds: [7], projects: [{ id: 7, name: 'Oratorio' }] }, { active: false }, undefined],
+    ['a member with an answer', weekend, { status: 'accepted' as const }, undefined],
+  ])('counts for the reminder only who gets it after a resend renewed the revoked link of %s and the overview does not load', async (_, gathering, change, button) => {
+    recordInvitationRequests(204)
+    const revoked: OverviewRow = { ...base, invitationId: 6, firstName: 'Paul', lastName: 'Roth', status: 'pending', linkActive: false, remindable: false, ...change }
+    const { queryClient } = organizerPage(gathering, overviewOf([revoked]))
+    const paul = await rowOf('Paul Roth')
+    expect(screen.queryByRole('button', { name: /^Remind/ })).toBeNull()
+    server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.error()))
+    await confirmQuestion(...invitationTo('Paul Roth'))
+    await waitFor(() => expect(queryClient.getQueryState(getOverviewQueryKey(5))?.status).toBe('error'))
+    await waitFor(() => expect(within(paul).queryByText('link revoked')).toBeNull())
+    expect(screen.queryAllByRole('button', { name: /^Remind/ }).map(labelOf)).toEqual(button ? [button] : [])
+  })
+
   it('keeps a failed mail when the gathering ended before the cancellation and the overview does not load', async () => {
     const { queryClient } = organizerPage()
     await rowOf('Sophie Graf')
@@ -885,7 +905,7 @@ const sectioned: OverviewRow[] = [
   { ...rows[2]!, sectionId: 1 },
   { ...rows[3]!, sectionId: 2 },
   { ...rows[4]!, sectionId: 1 },
-  { ...base, ...silent, invitationId: 6, firstName: 'Paul', lastName: 'Ernst', status: 'pending', changedBy: null, changedAt: null, sectionId: null },
+  { ...base, ...silent, invitationId: 6, firstName: 'Paul', lastName: 'Ernst', status: 'pending', changedBy: null, changedAt: null, remindable: true, sectionId: null },
 ]
 const sectionedOverview = { ...overviewOf(sectioned), sections }
 
@@ -1306,13 +1326,36 @@ async function clickOutsideDialog() {
   })
 }
 
+describe('recipients of the mails', () => {
+  const contrary: OverviewRow[] = [
+    { ...base, invitationId: 7, firstName: 'Clara', lastName: 'Schmidt', linkActive: false, active: false, remindable: true },
+    { ...base, invitationId: 8, firstName: 'Jonas', lastName: 'Weber', notifiable: true, remindable: true },
+    { ...base, invitationId: 9, firstName: 'Paul', lastName: 'Roth', ...silent, status: 'pending', linkActive: false, notified: false },
+  ]
+
+  it('follow the flags of the rows when other fields say otherwise', async () => {
+    organizerPage(weekend, overviewOf(contrary))
+    expect(await screen.findByRole('button', { name: 'Remind 2 members' })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Notify line-up (1)' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog.textContent).toContain('Jonas Weber')
+    expect(dialog.textContent).not.toContain('Paul Roth')
+  })
+
+  it('get no mail offered after the cancellation while the old overview still names them', async () => {
+    organizerPage({ ...weekend, cancelled: true }, overviewOf(contrary))
+    await rowOf('Jonas Weber')
+    expect(screen.queryByRole('button', { name: /Remind|Notify/ })).toBeNull()
+  })
+})
+
 describe('remind pending members', () => {
-  const pending = { ...base, ...silent, status: 'pending' as const, changedBy: null, changedAt: null }
+  const pending = { ...base, ...silent, status: 'pending' as const, changedBy: null, changedAt: null, remindable: true }
   const remindRows: OverviewRow[] = [
     base,
     { ...pending, invitationId: 7, firstName: 'Clara', lastName: 'Schmidt' },
     { ...pending, invitationId: 8, firstName: 'Jonas', lastName: 'Weber', mail: 'failed' },
-    { ...pending, invitationId: 9, firstName: 'Paul', lastName: 'Roth', linkActive: false },
+    { ...pending, invitationId: 9, firstName: 'Paul', lastName: 'Roth', linkActive: false, remindable: false },
   ]
   const remindOverview = overviewOf(remindRows)
 
@@ -1910,7 +1953,7 @@ function notifyCalls(status = 201) {
 
 describe('notify members', () => {
   const inProject: Gathering = { ...weekend, projectIds: [7], projects: [{ id: 7, name: 'Weihnachtsoratorium' }] }
-  const waiting = { ...base, ...silent, status: 'pending' as const, changedBy: null, changedAt: null, linkActive: false, notified: false, mail: null }
+  const waiting = { ...base, ...silent, status: 'pending' as const, changedBy: null, changedAt: null, linkActive: false, notified: false, notifiable: true, mail: null }
   const people = [
     ['Clara', 'Schmidt'],
     ['Jonas', 'Weber'],
@@ -1929,13 +1972,13 @@ describe('notify members', () => {
   const notifyRows = (waitingCount: number): OverviewRow[] => [
     base,
     ...Array.from(people.slice(0, waitingCount), ([firstName, lastName], index) => ({ ...waiting, invitationId: 20 + index, firstName: firstName!, lastName: lastName! })),
-    { ...waiting, invitationId: 40, firstName: 'Erik', lastName: 'Still', active: false },
+    { ...waiting, invitationId: 40, firstName: 'Erik', lastName: 'Still', active: false, notifiable: false },
   ]
 
   /** The rows of four waiting members after the active ones were notified. */
   function afterNotifying(): OverviewRow[] {
     const notified = notifyRows(4)
-    for (const row of notified) row.notified = row.active
+    for (const row of notified) Object.assign(row, { notified: row.active, notifiable: false })
     return notified
   }
 
@@ -2056,18 +2099,14 @@ describe('notify members', () => {
     await waitFor(() => expect(document.activeElement).toBe(document.getElementById('overview-answered')))
   })
 
-  it('shows the notice as soon as its button is gone, while the list of invitations still loads', async () => {
+  it('shows the notice as soon as its button is gone', async () => {
     const calls = notifyCalls()
     projectPage()
     server.use(http.get('*/api/gatherings/5/overview', () => HttpResponse.json(overviewOf(calls.length > 0 ? afterNotifying() : notifyRows(4)))))
     await userEvent.click(await screen.findByRole('button', { name: 'Notify line-up (4)' }))
-    const invitations = heldRequest('*/api/gatherings/5/invitations')
-    server.use(invitations.handler)
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Notify' }))
     await waitFor(() => expect(screen.queryByRole('button', { name: /Notify/ })).toBeNull())
     expect(within(summary()).queryByText('4 members of the line-up notified.')).toBeTruthy()
-    await invitations.asked()
-    invitations.answer(HttpResponse.json([]))
   })
 
   it('locks its button until the overview has reloaded and keeps it focusable', async () => {
@@ -2207,15 +2246,15 @@ describe('notify members', () => {
     expect(within(await rowOf('Clara Schmidt')).queryByText('Inactive')).toBeNull()
   })
 
-  it('counts only notified active members with an active link for the reminder in a project', async () => {
-    const pending = { ...base, ...silent, status: 'pending' as const, changedBy: null, changedAt: null }
+  it('counts only the rows marked as remindable for the reminder in a project', async () => {
+    const pending = { ...base, ...silent, status: 'pending' as const, changedBy: null, changedAt: null, remindable: true }
     projectPage(
       inProject,
       overviewOf([
         { ...pending, invitationId: 60, firstName: 'Clara', lastName: 'Schmidt' },
         { ...pending, invitationId: 61, firstName: 'Jonas', lastName: 'Weber' },
-        { ...pending, invitationId: 62, firstName: 'Paul', lastName: 'Roth', notified: false, linkActive: false, mail: null },
-        { ...pending, invitationId: 63, firstName: 'Erik', lastName: 'Still', active: false },
+        { ...pending, invitationId: 62, firstName: 'Paul', lastName: 'Roth', notified: false, linkActive: false, remindable: false, notifiable: true, mail: null },
+        { ...pending, invitationId: 63, firstName: 'Erik', lastName: 'Still', active: false, remindable: false },
       ]),
     )
     expect(await screen.findByRole('button', { name: 'Remind 2 members' })).toBeTruthy()
@@ -2394,7 +2433,7 @@ describe('return to the overview', () => {
   })
 
   it('keeps "Pending" after members were invited and lists the new one', async () => {
-    let shown = sectionedOverview
+    let shown = { ...sectionedOverview, leftToInvite: 1 }
     await openPending(
       weekend,
       getOverviewMockHandler(() => shown),
@@ -2611,7 +2650,7 @@ describe('end of the kept overview', () => {
 describe('sign of a running request', () => {
   showSignsAtOnce()
 
-  const waiting = { ...base, ...silent, status: 'pending' as const, changedBy: null, changedAt: null, linkActive: false, notified: false, mail: null }
+  const waiting = { ...base, ...silent, status: 'pending' as const, changedBy: null, changedAt: null, linkActive: false, notified: false, notifiable: true, mail: null }
   const twoWaiting = overviewOf([
     { ...waiting, invitationId: 20, firstName: 'Clara', lastName: 'Schmidt' },
     { ...waiting, invitationId: 21, firstName: 'Jonas', lastName: 'Weber' },
@@ -2695,7 +2734,7 @@ describe('sign of a running request', () => {
 })
 
 describe('notice after a resend from the overview', () => {
-  const failedRow: OverviewRow = { ...base, ...silent, invitationId: 5, firstName: 'Sophie', lastName: 'Graf', status: 'pending', changedBy: null, changedAt: null, mail: 'failed' }
+  const failedRow: OverviewRow = { ...base, ...silent, invitationId: 5, firstName: 'Sophie', lastName: 'Graf', status: 'pending', changedBy: null, changedAt: null, remindable: true, mail: 'failed' }
 
   async function resendFrom(gathering: Gathering, mail: OverviewRow['mail']) {
     recordInvitationRequests(204)

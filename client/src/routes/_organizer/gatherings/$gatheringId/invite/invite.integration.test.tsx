@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { format, subMonths } from 'date-fns'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { getCurrentSessionQueryKey, getGetGatheringCountsQueryKey, getGetGatheringCountsQueryOptions, getGetGatheringQueryKey, getListInvitationsQueryKey, getListProjectGatheringsQueryOptions } from '@/api/generated/api'
+import { getCurrentSessionQueryKey, getGetGatheringCountsQueryKey, getGetGatheringCountsQueryOptions, getGetGatheringQueryKey, getListInvitationsQueryKey, getListProjectGatheringsQueryOptions, getOverviewQueryKey, getOverviewQueryOptions } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringCountsMockHandler,
@@ -22,7 +22,7 @@ import {
   getOverviewMockHandler,
   getReadSettingsMockHandler,
 } from '@/api/generated/api.msw'
-import type { Gathering, GatheringList, Invitation, LineUpMember, ListedProject, Member } from '@/api/generated/model'
+import type { Gathering, GatheringList, Invitation, LineUpMember, ListedProject, Member, Overview, OverviewRow } from '@/api/generated/model'
 import { clearStoredChoices } from '@/participation/invite/storedChoices'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { failedText, failure, gone, refusal } from '@/testing/answers'
@@ -34,6 +34,7 @@ import { recordHeadings } from '@/testing/headings'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { notFoundAheadOfGathering, setupApiServer } from '@/testing/server'
 import { isLocked, labelOf, showSignsAtOnce, spinningControls } from '@/testing/signs'
+import { stopClock as stopClockOfPage } from '@/testing/stoppedClock'
 
 const server = setupApiServer(...notFoundAheadOfGathering)
 
@@ -100,6 +101,25 @@ function inLineUp(person: Member): LineUpMember {
   }
 }
 
+const noResponses: Overview = { rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [], cancellationMails: 0, leftToInvite: 0 }
+const hannahRow: OverviewRow = {
+  invitationId: 502,
+  firstName: hannah.firstName,
+  lastName: hannah.lastName,
+  status: 'pending',
+  outsideSpan: false,
+  linkActive: true,
+  notified: true,
+  active: true,
+  remindable: true,
+  notifiable: false,
+  mail: 'sent',
+}
+
+function rowOf(invitee: Member, invitationId = 500 + invitee.id): OverviewRow {
+  return { ...hannahRow, invitationId, firstName: invitee.firstName, lastName: invitee.lastName }
+}
+
 type Setup = { invited?: Member[]; list?: Member[]; gathering?: Gathering; summerInvitees?: Member[]; projects?: ListedProject[]; lineUp?: Member[] }
 
 function handlers({ invited = [], list = members, gathering = weekend, summerInvitees = [hannah, ada], projects = [], lineUp = [] }: Setup) {
@@ -116,7 +136,7 @@ function handlers({ invited = [], list = members, gathering = weekend, summerInv
     getListProjectsMockHandler(projects),
     getListLineUpAtMockHandler([]),
     http.get('*/api/projects/:id/line-up', () => HttpResponse.json(lineUp.map(inLineUp))),
-    getOverviewMockHandler({ rows: [], totals: { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }, sections: [], cancellationMails: 0 }),
+    getOverviewMockHandler(noResponses),
     http.get('*/api/gatherings/:id/invitations', ({ params }) =>
       HttpResponse.json(params.id === '6' ? summerInvitees.map((invitee) => invitation(6, invitee)) : invited.map((invitee) => invitation(5, invitee))),
     ),
@@ -643,6 +663,302 @@ describe('choice of members to invite', () => {
     expect(sent).toEqual([{ memberIds: [1, 3] }])
     expect(router.state.location.pathname).toBe('/gatherings/5')
     await waitFor(() => expect(document.activeElement).toBe(alert.closest('[data-slot="alert"]')))
+  })
+
+  it.each([
+    ['first', 3, 'Invite members', [/Ada Lovelace/], 'One member invited.', 'Invite more members'],
+    ['last', 2, 'Invite more members', [/Ada Lovelace/, /Miriam Çelik/], '2 members invited.', undefined],
+  ])('counts the %s invited members on the page of the gathering while its overview still loads again', async (_, leftToInvite, link, chosen, notice, linkAfterwards) => {
+    recordInvite()
+    openChoice(leftToInvite === 3 ? {} : { invited: [hannah] }, '/gatherings/5')
+    server.use(getOverviewMockHandler({ ...noResponses, rows: leftToInvite === 3 ? [] : [hannahRow], leftToInvite }))
+    await userEvent.click(await screen.findByRole('link', { name: link }))
+    for (const name of chosen) await userEvent.click(await screen.findByRole('checkbox', { name }))
+    await continueToCheck()
+    const overview = heldRequest('*/api/gatherings/5/overview')
+    server.use(overview.handler)
+    await userEvent.click(screen.getByRole('button', { name: /^Send/ }))
+    await screen.findByText(notice)
+    await overview.asked()
+    expect(screen.queryByRole('heading', { name: 'Nobody invited yet' })).toBeNull()
+    expect(screen.queryByRole('link', { name: /^Invite/ })?.textContent).toBe(linkAfterwards)
+    expect(screen.queryByText('Every active member is invited.') === null).toBe(linkAfterwards !== undefined)
+    overview.answer(HttpResponse.json({ ...noResponses, leftToInvite: leftToInvite - chosen.length }))
+  })
+
+  it.each([
+    ['is out of date', '/gatherings/5'],
+    ['has never loaded', '/gatherings/5/invite'],
+  ])('counts the invited members once when the overview %s and loads after the server saved them', async (_, path) => {
+    const { router, queryClient } = openChoice({}, path)
+    server.use(getOverviewMockHandler({ ...noResponses, leftToInvite: 3 }))
+    if (path === '/gatherings/5') await userEvent.click(await screen.findByRole('link', { name: 'Invite members' }))
+    for (const name of [/Ada Lovelace/, /Miriam Çelik/]) await userEvent.click(await screen.findByRole('checkbox', { name }))
+    await continueToCheck()
+    await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(5), refetchType: 'none' })
+    const send = heldRequest('*/api/gatherings/5/invitations', 'post')
+    server.use(send.handler, getOverviewMockHandler({ ...noResponses, rows: [rowOf(ada), rowOf(miriam)], leftToInvite: 1 }))
+    await userEvent.click(screen.getByRole('button', { name: /^Send/ }))
+    await send.asked()
+    await userEvent.hover(screen.getByRole('link', { name: 'Rehearsal weekend' }))
+    await waitFor(() => expect(queryClient.getQueryData(getOverviewQueryKey(5))).toMatchObject({ data: { leftToInvite: 1 } }))
+    const reload = heldRequest('*/api/gatherings/5/overview')
+    server.use(reload.handler)
+    send.answer(HttpResponse.json({ count: 2 }, { status: 201 }))
+    await screen.findByText('2 members invited.')
+    await reload.asked()
+    expect(router.state.location.pathname).toBe('/gatherings/5')
+    expect(screen.getByRole('link', { name: 'Invite more members' })).toBeTruthy()
+    expect(screen.queryByText('Every active member is invited.')).toBeNull()
+    reload.answer(HttpResponse.json({ ...noResponses, rows: [rowOf(ada), rowOf(miriam)], leftToInvite: 1 }))
+  })
+
+  it.each([
+    ['before', true],
+    ['after', false],
+  ])('counts the invited members when an overview read during the send answers %s its end', async (_, answersBefore) => {
+    const { router, queryClient } = openChoice({ invited: [hannah] }, '/gatherings/5')
+    const beforeSend = { ...noResponses, rows: [hannahRow], leftToInvite: 2 }
+    server.use(getOverviewMockHandler(beforeSend))
+    await userEvent.click(await screen.findByRole('link', { name: 'Invite more members' }))
+    for (const name of [/Ada Lovelace/, /Miriam Çelik/]) await userEvent.click(await screen.findByRole('checkbox', { name }))
+    await continueToCheck()
+    await queryClient.invalidateQueries({ queryKey: getOverviewQueryKey(5), refetchType: 'none' })
+    const overviewIsFresh = () => waitFor(() => expect(queryClient.getQueryState(getOverviewQueryKey(5))?.isInvalidated).toBe(false))
+    const send = heldRequest('*/api/gatherings/5/invitations', 'post')
+    const [ahead, reload] = [heldRequest('*/api/gatherings/5/overview'), heldRequest('*/api/gatherings/5/overview')]
+    server.use(send.handler, ahead.handler)
+    await userEvent.click(screen.getByRole('button', { name: /^Send/ }))
+    await send.asked()
+    await userEvent.hover(screen.getByRole('link', { name: 'Rehearsal weekend' }))
+    await ahead.asked()
+    server.use(reload.handler)
+    if (answersBefore) {
+      ahead.answer(HttpResponse.json(beforeSend))
+      await overviewIsFresh()
+    }
+    send.answer(HttpResponse.json({ count: 2 }, { status: 201 }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/gatherings/5'))
+    if (!answersBefore) ahead.answer(HttpResponse.json(beforeSend))
+    await screen.findByText('2 members invited.')
+    await reload.asked()
+    expect(screen.queryByRole('link', { name: /^Invite/ })).toBeNull()
+    expect(screen.getByText('Every active member is invited.')).toBeTruthy()
+    reload.answer(HttpResponse.json({ ...beforeSend, leftToInvite: 0 }))
+  })
+
+  const invitedNamesake: Member = { ...ada, id: 9 }
+
+  it.each([
+    ['counts a member whom the choice did not offer as left to invite', hannah, 3, 'Invite more members'],
+    ['counts an invited member whose namesake was invited before', invitedNamesake, 2, undefined],
+  ])('%s while the overview still loads again', async (_, invitedBefore, leftToInvite, linkAfterwards) => {
+    recordInvite()
+    openChoice({ invited: [invitedBefore], list: [miriam, ada, invitedBefore] }, '/gatherings/5')
+    server.use(getOverviewMockHandler({ ...noResponses, rows: [rowOf(invitedBefore)], leftToInvite }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Invite more members' }))
+    await waitFor(() => expect(rowBoxes().filter((checkbox) => !checkbox.hasAttribute('disabled'))).toHaveLength(2))
+    await userEvent.click(headBox())
+    await continueToCheck()
+    const reload = heldRequest('*/api/gatherings/5/overview')
+    server.use(reload.handler)
+    await userEvent.click(screen.getByRole('button', { name: 'Send 2 invitations' }))
+    await screen.findByText('2 members invited.')
+    await reload.asked()
+    expect(screen.queryByRole('link', { name: /^Invite/ })?.textContent).toBe(linkAfterwards)
+    reload.answer(HttpResponse.json({ ...noResponses, rows: [rowOf(invitedBefore), rowOf(ada), rowOf(miriam)], leftToInvite: leftToInvite - 2 }))
+  })
+
+  it('opens the page of the gathering with the rows of the invited members', async () => {
+    recordInvite()
+    openChoice({}, '/gatherings/5')
+    server.use(getOverviewMockHandler({ ...noResponses, leftToInvite: 3 }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Invite members' }))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await continueToCheck()
+    const overview = heldRequest('*/api/gatherings/5/overview')
+    server.use(overview.handler)
+    stopClockOfPage()
+    await userEvent.click(screen.getByRole('button', { name: /^Send/ }))
+    await overview.asked()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Rehearsal weekend' })).toBeNull()
+    server.use(getOverviewMockHandler({ ...noResponses, rows: [rowOf(ada)], leftToInvite: 2 }))
+    overview.answer(HttpResponse.json({ ...noResponses, rows: [rowOf(ada)], leftToInvite: 2 }))
+    await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })
+    expect(screen.getAllByText(/Lovelace/).length).toBeGreaterThan(0)
+  })
+
+  const secondAda: Member = { ...ada, id: 9 }
+
+  it.each([
+    ['offers to invite a member added after the overview was read', [miriam, ada, hannah], [], 2, 'Invite more members'],
+    ['counts both namesakes when somebody else invited one of them', [ada, secondAda], [rowOf(ada)], 1, undefined],
+  ])('%s while the overview still loads again', async (_, list, rows, leftToInvite, linkAfterwards) => {
+    recordInvite()
+    const { queryClient } = openChoice({ list }, '/gatherings/5')
+    server.use(getOverviewMockHandler({ ...noResponses, leftToInvite: 2 }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Invite members' }))
+    await waitFor(() => expect(rowBoxes()).toHaveLength(list.length))
+    for (const checkbox of rowBoxes().slice(0, 2)) await userEvent.click(checkbox)
+    await continueToCheck()
+    server.use(getOverviewMockHandler({ ...noResponses, rows, leftToInvite }))
+    await queryClient.query({ ...getOverviewQueryOptions(5), staleTime: 0 })
+    const reload = heldRequest('*/api/gatherings/5/overview')
+    server.use(reload.handler)
+    await userEvent.click(screen.getByRole('button', { name: 'Send 2 invitations' }))
+    await screen.findByText('2 members invited.')
+    await reload.asked()
+    expect(screen.queryByRole('link', { name: /^Invite/ })?.textContent).toBe(linkAfterwards)
+    reload.answer(HttpResponse.json({ ...noResponses, rows, leftToInvite: 0 }))
+  })
+
+  it('counts a namesake invited by a second send while the invitations and the overview still load again', async () => {
+    recordInvite()
+    openChoice({ list: [ada, secondAda] }, '/gatherings/5')
+    server.use(getOverviewMockHandler({ ...noResponses, leftToInvite: 2 }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Invite members' }))
+    await waitFor(() => expect(rowBoxes()).toHaveLength(2))
+    await userEvent.click(rowBoxes()[0]!)
+    await continueToCheck()
+    const invitations = heldRequest('*/api/gatherings/5/invitations')
+    server.use(invitations.handler, getOverviewMockHandler({ ...noResponses, rows: [rowOf(ada)], leftToInvite: 1 }))
+    await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Invite more members' }))
+    await invitations.asked()
+    await waitFor(() => expect(rowBoxes().filter((checkbox) => !checkbox.hasAttribute('disabled'))).toHaveLength(1))
+    await userEvent.click(headBox())
+    await continueToCheck()
+    const reload = heldRequest('*/api/gatherings/5/overview')
+    server.use(reload.handler)
+    await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+    await screen.findByText('One member invited.')
+    await reload.asked()
+    expect(screen.getByText('Every active member is invited.')).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /^Invite/ })).toBeNull()
+    reload.answer(HttpResponse.json({ ...noResponses, rows: [rowOf(ada), rowOf(secondAda)], leftToInvite: 0 }))
+    invitations.answer(HttpResponse.json([invitation(5, ada), invitation(5, secondAda)]))
+  })
+
+  it('says nothing about who is invited after a send that invited nobody until the overview loads', async () => {
+    openChoice({}, '/gatherings/5')
+    server.use(getOverviewMockHandler({ ...noResponses, leftToInvite: 3 }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Invite members' }))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await continueToCheck()
+    const overview = heldRequest('*/api/gatherings/5/overview')
+    server.use(overview.handler, http.post('*/api/gatherings/5/invitations', () => HttpResponse.json({ count: 0 }, { status: 201 })))
+    await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+    await screen.findByText('Nobody new to invite.')
+    await overview.asked()
+    expect(screen.getByRole('heading', { name: 'Invitations' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /^Invite/ })).toBeNull()
+    expect(screen.queryByText('Every active member is invited.')).toBeNull()
+    overview.answer(HttpResponse.json({ ...noResponses, leftToInvite: 2 }))
+    expect(await screen.findByRole('heading', { name: 'Nobody invited yet' })).toBeTruthy()
+    expect(await screen.findByRole('link', { name: 'Invite members' })).toBeTruthy()
+  })
+
+  it('still counts the first invited members when the page of the gathering opens again and its overview fails to load', async () => {
+    recordInvite()
+    const { router } = openChoice({}, '/gatherings/5')
+    server.use(getOverviewMockHandler({ ...noResponses, leftToInvite: 3 }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Invite members' }))
+    await waitFor(() => expect(rowBoxes()).toHaveLength(3))
+    await userEvent.click(headBox())
+    await continueToCheck()
+    server.use(http.get('*/api/gatherings/5/overview', failure))
+    await userEvent.click(screen.getByRole('button', { name: 'Send 3 invitations' }))
+    await screen.findByText('3 members invited.')
+    await act(() => router.navigate({ to: '/gatherings' }))
+    await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
+    expect(await screen.findByText('Every active member is invited.')).toBeTruthy()
+    expect(screen.queryByText('3 members invited.')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Invitations' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Nobody invited yet' })).toBeNull()
+  })
+
+  it('requests the overview once and the invitations not at all after a send', async () => {
+    recordInvite()
+    openChoice({}, '/gatherings/5')
+    server.use(getOverviewMockHandler({ ...noResponses, leftToInvite: 3 }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Invite members' }))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Lovelace/ }))
+    await continueToCheck()
+    const [overview, invitations, refreshed] = [heldRequest('*/api/gatherings/5/overview'), heldRequest('*/api/gatherings/5/invitations'), heldRequest('*/api/projects')]
+    server.use(overview.handler, invitations.handler, refreshed.handler)
+    await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+    await screen.findByText('One member invited.')
+    await refreshed.asked()
+    expect(overview.count()).toBe(1)
+    expect(invitations.count()).toBe(0)
+    overview.answer(HttpResponse.json({ ...noResponses, rows: [rowOf(ada)], leftToInvite: 2 }))
+    refreshed.answer(HttpResponse.json([]))
+  })
+
+  it('requests the lists of the choice while the gathering has no answer yet', async () => {
+    handlers({})
+    const gathering = heldRequest('*/api/gatherings/5')
+    const lists = ['*/api/members', '*/api/sections', '*/api/gatherings/5/invitations'].map((path) => heldRequest(path))
+    server.use(gathering.handler, ...lists.map((list) => list.handler))
+    renderApp('/gatherings/5/invite')
+    await gathering.asked()
+    for (const list of lists) await list.asked()
+    gathering.answer(HttpResponse.json(weekend))
+    for (const list of lists) list.answer(HttpResponse.json([]))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Invite members' })).toBeTruthy()
+  })
+
+  it('shows the choice together with its title once the lists have answered', async () => {
+    handlers({})
+    const lists = heldRequest('*/api/gatherings/5/invitations')
+    server.use(getOverviewMockHandler({ ...noResponses, leftToInvite: 3 }), lists.handler)
+    const { router } = renderApp('/gatherings/5')
+    const link = await screen.findByRole('link', { name: 'Invite members' })
+    const clock = stopClockOfPage()
+    await userEvent.click(link)
+    await lists.asked()
+    await clock.pass(3000)
+    expect(screen.queryByRole('heading', { level: 1, name: 'Invite members' })).toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: 'Rehearsal weekend' })).toBeTruthy()
+    lists.answer(HttpResponse.json([]))
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    expect(rowBoxes()).toHaveLength(3)
+    expect(router.state.location.pathname).toBe('/gatherings/5/invite')
+  })
+
+  it('shows the choice together with its title when a list answers after the gathering went out of date', async () => {
+    handlers({})
+    const invitations = heldRequest('*/api/gatherings/5/invitations')
+    server.use(getOverviewMockHandler({ ...noResponses, leftToInvite: 3 }), invitations.handler)
+    renderApp('/gatherings/5')
+    const link = await screen.findByRole('link', { name: 'Invite members' })
+    const clock = stopClockOfPage()
+    await userEvent.click(link)
+    await invitations.asked()
+    await clock.pass(11_000)
+    const gathering = heldRequest('*/api/gatherings/5')
+    server.use(gathering.handler)
+    invitations.answer(HttpResponse.json([]))
+    await screen.findByRole('heading', { level: 1, name: 'Invite members' })
+    expect(rowBoxes()).toHaveLength(3)
+    expect(gathering.count()).toBe(0)
+  })
+
+  it('shows the choice at once from lists the client holds while they load again', async () => {
+    const { router, queryClient } = openChoice()
+    await waitFor(() => expect(rowBoxes()).toHaveLength(3))
+    server.use(getOverviewMockHandler({ ...noResponses, leftToInvite: 3 }))
+    await act(() => router.navigate({ to: '/gatherings/$gatheringId', params: { gatheringId: '5' } }))
+    const link = await screen.findByRole('link', { name: 'Invite members' })
+    await queryClient.invalidateQueries({ queryKey: getListInvitationsQueryKey(5), refetchType: 'none' })
+    const invitations = heldRequest('*/api/gatherings/5/invitations')
+    server.use(invitations.handler)
+    await userEvent.click(link)
+    await invitations.asked()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Invite members' })).toBeTruthy()
+    expect(rowBoxes()).toHaveLength(3)
+    invitations.answer(HttpResponse.json([]))
   })
 
   it('refetches the gathering and the gatherings of its projects after sending', async () => {
