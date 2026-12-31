@@ -70,7 +70,10 @@
           repository = import ./nix/repository.nix {
             inherit pkgs tools;
             source = self;
-            targets = self.packages.${system} // self.checks.${system};
+            targets = {
+              packages = self.packages.${system};
+              checks = self.checks.${system};
+            };
           };
         in
         {

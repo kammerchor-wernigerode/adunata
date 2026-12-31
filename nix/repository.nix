@@ -119,7 +119,12 @@ in
   targetDescriptions =
     let
       isDescribed = target: (target.meta.description or "") != "";
-      undescribed = lib.attrNames (lib.filterAttrs (_: target: !isDescribed target) targets);
+      undescribedOf =
+        output: members:
+        map (name: "${output}.${name}") (
+          lib.attrNames (lib.filterAttrs (_: target: !isDescribed target) members)
+        );
+      undescribed = lib.concatLists (lib.mapAttrsToList undescribedOf targets);
     in
     pkgs.runCommand "check-target-descriptions"
       { meta.description = "Whether every check and package of the flake has a description"; }
