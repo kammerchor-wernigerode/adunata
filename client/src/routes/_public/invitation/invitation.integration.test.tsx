@@ -2042,4 +2042,21 @@ describe('wait for a gathering that moved into a project', () => {
     expect(seen).not.toContain('skeleton')
     expect(loadingRegion().textContent).toBe('')
   })
+
+  it('takes a shown gathering away when its link stops working and the project fails to load', async () => {
+    silenceProvokedErrors('The API answered with status 500')
+    const { invitation, project, queryClient } = openHeldLink()
+    await invitation.asked()
+    invitation.answer(HttpResponse.json(page))
+    await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })
+    const reload = act(() => queryClient.refetchQueries({ queryKey: invitationQueryKey(secret) }))
+    await waitFor(() => expect(invitation.count()).toBe(2))
+    invitation.answer(gone())
+    await project.asked()
+    project.answer(failure())
+    await reload
+    expect(await screen.findByRole('heading', { level: 1, name: 'The page is not loading right now' })).toBeTruthy()
+    expect(mainText()).not.toContain('Rehearsal weekend')
+    expect(project.count()).toBe(1)
+  })
 })

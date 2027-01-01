@@ -22,7 +22,9 @@ export function useInvitationPage(secret: string) {
       queryKey: invitationQueryKey(secret),
       queryFn: async ({ client }) => {
         const invitation = await invitationPage(authorization(secret))
-        if (invitation.status === 404) await loadProject(client)
+        if (invitation.status === 404) await loadProject(client).catch((error: unknown) => {
+          if (client.getQueryData(invitationQueryKey(secret)) === undefined) throw error
+        })
         return invitation
       },
       enabled: secret !== '',
