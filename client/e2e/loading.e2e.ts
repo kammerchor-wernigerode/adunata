@@ -167,7 +167,7 @@ for (const viewport of viewports) {
       await answerPage(page)
       const earlier = Array.from({ length: 30 }, (_, index) => ({ gathering: { ...gathering, id: 100 + index, title: `Rehearsal ${index}`, start: { date: '2027-02-01' }, end: { date: '2027-02-01' } }, counts }))
       await page.route('**/api/gatherings', (route) => route.fulfill({ json: { upcoming: [...earlier, { gathering, counts }], past: [], projects: [] } }))
-      const release = await hold(page, 'gatherings/5', gathering)
+      const release = await hold(page, 'gatherings/5', storedGathering)
       await page.goto('/gatherings')
       const link = page.getByRole('link', { name: gathering.title, exact: true })
       await link.scrollIntoViewIfNeeded()
@@ -221,6 +221,42 @@ for (const viewport of viewports) {
   })
 }
 
+const storedGathering = { ...gathering, places: [], placesProbable: false, daysProbable: false, description: null }
+
+for (const viewport of viewports) {
+  test.describe(`skeleton of the form of a gathering at ${viewport.width} px`, () => {
+    test.use({ viewport })
+
+    for (const { situation, projects } of [
+      { situation: 'without projects', projects: [] },
+      { situation: 'with projects', projects: [sommer, { ...sommer, id: 8, name: 'Winter' }] },
+    ]) {
+      const answerForm = async (page: Page) => {
+        await answerPage(page)
+        await page.route('**/api/gatherings', (route) => route.fulfill({ json: { ...listWith(gathering), projects } }))
+        await page.route('**/api/gatherings/5/counts', (route) => route.fulfill({ json: counts }))
+        await page.route('**/api/projects', (route) => route.fulfill({ json: projects }))
+        await page.goto('/gatherings')
+        await expect(page.getByRole('link', { name: gathering.title, exact: true })).toBeVisible()
+      }
+
+      test(`has its parts where a new gathering has them ${situation}`, async ({ page }) => {
+        await answerForm(page)
+        const release = await hold(page, 'projects', projects)
+        await page.goto('/gatherings/new')
+        await expectShapeKept(page, { frame: frame(page), release, content: page.getByLabel('Title') })
+      })
+
+      test(`has its parts where a stored gathering has them ${situation}`, async ({ page }) => {
+        await answerForm(page)
+        const release = await hold(page, 'gatherings/5', storedGathering)
+        await page.goto('/gatherings/5/edit')
+        await expectShapeKept(page, { frame: frame(page), release, content: page.getByLabel('Title'), comesWithAnswer: ['day-strip'] })
+      })
+    }
+  })
+}
+
 test('skeleton shows a bar for the times while the time zone of the instance is unknown', async ({ page }) => {
   const at = (day: string) => ({ dateTime: `${day}T18:00:00+01:00`, timeZone: 'Europe/Berlin' })
   const timed = { ...gathering, start: at('2027-03-12'), end: at('2027-03-14') }
@@ -237,7 +273,7 @@ test('skeleton shows a bar for the times while the time zone of the instance is 
 test('skeleton that appears later pulses together with the first one', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await answerPage(page)
-  const releaseGathering = await hold(page, 'gatherings/5', gathering)
+  const releaseGathering = await hold(page, 'gatherings/5', storedGathering)
   await hold(page, 'gatherings/5/overview', overview)
   await page.goto('/gatherings/5')
   await expect(frame(page)).toHaveCount(1)

@@ -417,9 +417,13 @@ The data of a page are critical or secondary.
 |Kind|Meaning|Failure|
 |-|-|-|
 |Critical|The title or the main content needs them, except a list whose title needs no data.|The whole page shows its error notice at once.|
-|Secondary|They belong to an [area of the page](12-glossary.md) or only give a link its target or a field its suggestions.|For data of an area, only the area shows a failure with its own retry.|
+|Secondary|They belong to an [area of the page](12-glossary.md) or to a field of a form, or they only give a link its target or a field its suggestions.|For data of an area or a field, only the area or the field shows a failure with its own retry.|
 
 A list whose title needs no data is secondary, although it is the main content. The title and the actions of the page then stand and work while the list loads and after it failed, and a failure stands in place of the list. Treating such a list as critical was rejected, because a failure would take away actions that need no list.
+
+Secondary data can belong to a field of a form, such as the projects in the form of a gathering. Their failure stands at that field, and the other fields and the save work without them. Treating them as critical was rejected, because a failure would take away a form that is usable without them.
+
+A form appears in one piece, once every part of it has answered or failed since the press. Until then its skeleton stands, also while the client holds older data of a part. Once the form has appeared, a later reload never brings the skeleton back, so no input is lost. Showing each field as soon as its data are there was rejected, because fields would move while a person types.
 
 Secondary data that only give a link its target, such as the list of gatherings for the links to the previous and the next gathering, belong to no area. The link is disabled until they are there, and no failure shows. When they fail to load again, the link keeps its target without a warning. A failure notice was rejected, because the page that lists the targets reports the failure and offers the retry.
 

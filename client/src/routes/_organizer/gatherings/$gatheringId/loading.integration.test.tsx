@@ -842,7 +842,7 @@ describe('remembered shape of the skeleton', () => {
     localStorage.setItem(shapeKey, JSON.stringify({ sections: 4, projects: true, lineUp: 3 }))
     await pressedGathering()
     await screen.findByRole('heading', { level: 2, name: answered })
-    await waitFor(() => expect(remembered()).toEqual({ sections: 0, projects: true, lineUp: 3 }))
+    await waitFor(() => expect(remembered()).toEqual({ sections: 0, projects: false, lineUp: 3 }))
   })
 
   it('draws the staffing with a row for each section of the last visit', async () => {

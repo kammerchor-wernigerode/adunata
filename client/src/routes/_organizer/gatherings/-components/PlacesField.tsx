@@ -133,7 +133,7 @@ export function PlacesField({ id, value, used, onChange, probable, onProbableCha
 
   return (
     <>
-      <Field data-invalid={error ? true : undefined}>
+      <Field data-part="places" data-invalid={error ? true : undefined}>
         <FieldLabel id={`${id}-label`} htmlFor={id}>
           {translate('gathering-places')}
         </FieldLabel>
@@ -232,6 +232,7 @@ export function PlacesField({ id, value, used, onChange, probable, onProbableCha
       </Field>
       <LabelledCheckbox
         id={`${id}-probable`}
+        part="places-probable"
         label={translate('gathering-places-probable')}
         accessibleName={translate('gathering-places-probable-name')}
         checked={hasPlace && probable}
