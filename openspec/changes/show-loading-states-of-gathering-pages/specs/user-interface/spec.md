@@ -18,7 +18,7 @@ On a page with a skeleton of its own, a list whose title needs no data SHALL be 
 - **THEN** the list shows and the main heading "Gatherings" has the focus
 
 ### Requirement: Form that appears in one piece
-On a page with a skeleton of its own, a form SHALL appear once every part of it has answered or failed since the press. Until then its skeleton SHALL stand and no field SHALL be usable, also while the client holds older data of a part. Data that only give a field its suggestions are no part of the form. Once the form has appeared, its skeleton SHALL not come back.
+On a page with a skeleton of its own, a form SHALL appear once every part of it has answered or failed since the press. Until then its skeleton SHALL stand and no field SHALL be usable, also while the client holds older data of a part. Data that only give a field its suggestions are no part of the form. A failed part that is critical SHALL lead to "Page that does not load" instead of the form. Once the form has appeared, its skeleton SHALL not come back.
 
 #### Scenario: One part is missing
 - **WHEN** an organizer opens the form of a new gathering and the list of projects has no answer after 1 second
@@ -34,11 +34,11 @@ On a page with a skeleton of its own, a form SHALL appear once every part of it 
 - **THEN** the form stays with its text and no skeleton shows
 
 ### Requirement: Failure of a part of a form
-When secondary data of a form fail on the first load, the notice with "Try again", in German "Erneut versuchen", SHALL stand at the field that needs them, and the rest of the form SHALL stay usable. "Try again" SHALL load only these data and SHALL keep every input.
+When secondary data of a form fail on the first load, the notice with "Try again", in German "Erneut versuchen", SHALL stand at the field that needs them, and the rest of the form SHALL stay usable. "Try again" SHALL load only these data and SHALL keep every input. The time zone of the instance in the form of a gathering is the exception, which "Time zone as a part of the form of a gathering" of `gatherings` describes.
 
 #### Scenario: Field without its data
-- **WHEN** an organizer opens the form of a new gathering, the list of projects fails, the organizer enters a title and presses "Try again" at the field "Projects", in German "Projekte", and the list loads
-- **THEN** the field shows its checkboxes and the title is still there
+- **WHEN** an organizer opens the form of a new member, the list of sections fails, the organizer enters a first name and presses "Try again" at the field "Section", in German "Register", and the list loads
+- **THEN** the field shows its choices and the first name is still there
 
 ### Requirement: Title that needs no data
 On a page with a skeleton of its own, a title that needs no data SHALL stand as real text above the skeleton, also for a screen reader, and SHALL name the browser tab as on the loaded page. It SHALL stay the same heading when the data arrive, so it keeps the focus.
@@ -54,7 +54,7 @@ On a page with a skeleton of its own, a title that needs no data SHALL stand as 
 ## MODIFIED Requirements
 
 ### Requirement: Page after 1 second
-From 1 second after the press a page with a skeleton of its own SHALL appear with what is there, and each missing area SHALL show its skeleton. While critical data are missing, the whole page SHALL appear as a skeleton. Critical data are those that the title or the main content needs, except a list whose title needs no data. All others are secondary and belong to an area or a field, except data that only give a link its target or a field its suggestions.
+From 1 second after the press a page with a skeleton of its own SHALL appear with what is there, and each missing area SHALL show its skeleton. While critical data are missing, the whole page SHALL appear as a skeleton, except a title that needs no data. Critical data are those that the title or the main content needs, except a list whose title needs no data. All others are secondary and belong to an area or a field, except data that only give a link its target or a field its suggestions.
 
 #### Scenario: Area is missing
 - **WHEN** an organizer opens a gathering, the gathering has its answer and the responses have none after 1 second
