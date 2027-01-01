@@ -16,6 +16,6 @@ export function projectQueryOptions(secret: string) {
 }
 
 /** The project and the gatherings the link with this secret opens, or the 404 of a link that does not work. */
-export function useProjectPage(secret: string) {
-  return useQuery({ ...projectQueryOptions(secret), enabled: ({ state }) => secret !== '' && (state.data !== undefined || state.status !== 'error' || failedBeforePress({ state })) })
+export function useProjectPage(secret: string, options = projectQueryOptions(secret)) {
+  return useQuery({ ...options, enabled: ({ state }) => secret !== '' && (state.data !== undefined || state.status !== 'error' || failedBeforePress({ state })) })
 }

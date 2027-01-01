@@ -13,7 +13,6 @@ import { Section } from '@/components/Section'
 import { ResponseForm, type SaveResult } from '@/participation/ResponseForm'
 import { oncePerLink } from '@/participation/oncePerLink'
 import { useLinkWait } from '@/participation/useLinkWait'
-import { useProjectPage } from '@/participation/useProjectPage'
 import { formatDay } from '@/l10n/dates'
 import { joinPlaces, placesWithMonth } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
@@ -31,7 +30,7 @@ import { CalendarSection } from './-components/CalendarSection'
 import { ProjectOfLink } from './-components/ProjectOfLink'
 import { ResponseSkeleton } from './-components/ResponseSkeleton'
 import { ResponseSummary } from './-components/ResponseSummary'
-import { invitationQueryKey, useInvitationPage } from './-personalLink'
+import { invitationQueryKey, useInvitationPage, useProjectOfLink } from './-personalLink'
 
 export const Route = createFileRoute('/_public/invitation/')({ component: oncePerLink(ResponsePage) })
 
@@ -45,7 +44,7 @@ function ResponsePage({ secret }: { secret: string }) {
   const queryClient = useQueryClient()
   const page = useInvitationPage(secret)
   const unknown = page.data?.status === 404
-  const project = useProjectPage(unknown ? secret : '')
+  const project = useProjectOfLink(unknown ? secret : '')
   const moved = project.data?.status === 200
   const legalLinks = useLegalLinks()
   const wait = useLinkWait({ loading: secret !== '' && (page.isPending || (unknown && project.isPending)), completing: moved && legalLinks.isPending })
