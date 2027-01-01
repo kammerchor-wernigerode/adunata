@@ -8,7 +8,7 @@ Tests of the timing hold a request with `heldRequest` and do not sleep. Each ske
 - [x] 1.2 Record with `rememberShape` whether the answered list holds projects, and verify with an integration test that the record changes to no after the last project is gone.
 - [x] 1.3 Add the skeleton of the list with the choice "Order" and the line of a project as the spec says. Verify with end-to-end tests at 1280 px and 390 px that its parts keep their place, without projects and in the order by project.
 - [x] 1.4 Update section 8 of `docs/arc42/` with the exception for a list, and verify that `python3 dev/markdown_links.py` prints nothing.
-- [x] 1.5 Take a deleted project and a saved gathering into the list that the client holds before the list opens, and verify with integration tests that a held list shows the change below its notice.
+- [x] 1.5 Take a deleted project and a saved gathering into the list that the client holds before the list opens, and verify with integration tests that a held list shows the change below its notice, also when the list was loading during the save and when the gathering moved into a project that the list lacks.
 
 ## 2. Form of a gathering
 
