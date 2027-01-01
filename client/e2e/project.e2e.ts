@@ -181,11 +181,11 @@ test('page of a project for an asked member with 1, 4 and 12 gatherings', async 
   expect(new Set(wide).size, 'Yes, Maybe and No side by side in a wide card').toBe(1)
 })
 
-async function circles(answers: Locator): Promise<{ fill: string; edge: string }[]> {
+async function circles(answers: Locator): Promise<{ fill: string; edge: string; icon: string }[]> {
   return answers.locator('span[aria-hidden="true"]').evaluateAll((signs) =>
     signs.map((sign) => {
-      const { backgroundColor, borderTopColor } = getComputedStyle(sign)
-      return { fill: backgroundColor, edge: borderTopColor }
+      const { backgroundColor, borderTopColor, color } = getComputedStyle(sign)
+      return { fill: backgroundColor, edge: borderTopColor, icon: color }
     }),
   )
 }
@@ -193,8 +193,8 @@ async function circles(answers: Locator): Promise<{ fill: string; edge: string }
 async function circleLooks(page: Page) {
   const primary = await tokenColour(page, '--primary')
   return {
-    outlined: { fill: await tokenColour(page, '--card'), edge: await tokenColour(page, '--input') },
-    filled: { fill: primary, edge: primary },
+    outlined: { fill: await tokenColour(page, '--card'), edge: await tokenColour(page, '--input'), icon: await tokenColour(page, '--foreground') },
+    filled: { fill: primary, edge: primary, icon: await tokenColour(page, '--primary-foreground') },
   }
 }
 
