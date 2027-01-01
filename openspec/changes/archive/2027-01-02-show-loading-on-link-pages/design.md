@@ -49,7 +49,7 @@ Both skeletons use `PageSkeleton`, `Section`, `SkeletonLine` and the shadcn comp
 
 ### The secret stays where it is
 
-The issue speaks of the body of a request. The client sends the secret in the header `Authorization`, as [personal links](../../../docs/arc42/08-cross-cutting-concepts.md#personal-links) says, and that stays. The secret remains part of the query keys and becomes a React key. Both live only in the memory of the page.
+The issue speaks of the body of a request. The client sends the secret in the header `Authorization`, as [personal links](../../../../docs/arc42/08-cross-cutting-concepts.md#personal-links) says, and that stays. The secret remains part of the query keys and becomes a React key. Both live only in the memory of the page.
 
 ## Effects on the architecture documentation
 

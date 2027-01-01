@@ -14,11 +14,18 @@ Adunata SHALL offer German and English. English SHALL be the fallback language f
 - **THEN** Adunata shows the English text instead of a key or an empty string
 
 ### Requirement: Text from catalogs
-Adunata SHALL take every user-visible text in the browser client and in mail from a translation catalog. Texts SHALL support placeholders and plural rules of each language.
+Adunata SHALL take every user-visible text in the browser client and in mail from a translation catalog, except for the texts of "Texts outside the catalogs". Texts SHALL support placeholders and plural rules of each language.
 
 #### Scenario: Plural form
 - **WHEN** a text states a count, such as the number of attendees
 - **THEN** Adunata uses the grammatically correct form for that count in the shown language
+
+### Requirement: Texts outside the catalogs
+Texts that show before a catalog has loaded SHALL be an exception to "Text from catalogs". These are the lines of "Words of the start" in the capability `user-interface` and the notice of "Texts that do not load at the start". The client SHALL hold them itself, in German and in English. The title of the entry page, which "Name of the product in texts" allows, SHALL be an exception too, in one form for both languages.
+
+#### Scenario: Text before a catalog
+- **WHEN** no catalog has loaded and the client shows a text in the window
+- **THEN** the text stands there in German and in English, and each marks its language
 
 ### Requirement: Language of the browser client
 Adunata SHALL show the browser client in the language that the browser prefers among the supported languages. A person SHALL be able to switch the language. The client SHALL remember that choice on the device. Switching SHALL not change the language stored for the member's mail.
@@ -243,7 +250,7 @@ When the texts of a chosen language fail to load, the page SHALL stay in the lan
 - **THEN** the client shows the earlier language
 
 ### Requirement: Texts that do not load at the start
-When the texts fail to load as the client starts, it SHALL show its notice in German and in English with the button "Neu laden" and the button "Reload". Each button SHALL load the document again. These are the only texts that the client holds itself.
+When the texts fail to load as the client starts, it SHALL show its notice in German and in English with the button "Neu laden" and the button "Reload". Each button SHALL load the document again.
 
 #### Scenario: Start without texts
 - **WHEN** someone opens the client and every request for the texts fails
@@ -254,7 +261,7 @@ When the texts fail to load as the client starts, it SHALL show its notice in Ge
 - **THEN** the browser loads the document again
 
 ### Requirement: Name of the product in texts
-No text of an interface and no mail SHALL name the product "Adunata". Exceptions SHALL be the header and the browser tab where the capability `user-interface` shows the name, the title of the entry page until the client sets one, also when no catalog loads, and the `PRODID` of a calendar file, as the capability `responses` describes. A value that a person or the operator entered, such as the name of the ensemble or the sender of the mail, SHALL stay as entered.
+No text of an interface and no mail SHALL name the product "Adunata". Exceptions SHALL be the header and the browser tab where the capability `user-interface` shows the name, its "Words of the start", the title of the entry page until the client sets one, also when no catalog loads, and the `PRODID` of a calendar file, as the capability `responses` describes. A value that a person or the operator entered, such as the name of the ensemble or the sender of the mail, SHALL stay as entered.
 
 #### Scenario: Catalogs
 - **WHEN** the catalogs of both languages are checked
