@@ -3,7 +3,8 @@ import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import path from 'node:path'
 import { AxeBuilder } from '@axe-core/playwright'
-import { expect, test, type Page } from './fixtures.ts'
+import { tokenColour } from './fill.ts'
+import { expect, test, type Locator, type Page } from './fixtures.ts'
 import { checkTriggerSpanningCard } from './foldTrigger.ts'
 import { session } from './session.ts'
 import { untilSettled } from './settled.ts'
@@ -48,6 +49,14 @@ function project({ name, gatherings, inLineUp = false }: { name: string; gatheri
     link AS (INSERT INTO participation.project_links (project_id, member_id, secret_hash, asked) SELECT project.id, member.id, sha256('${secret}'::bytea), ${!inLineUp} FROM project, member)
     ${lineUp}
     SELECT 1`)
+  return secret
+}
+
+function invitationAfterDeadline(): string {
+  const secret = randomBytes(32).toString('hex')
+  sql(`WITH member AS (INSERT INTO roster.members (first_name, last_name, mail, language, active) VALUES ('Clara', 'Schulz', 'late-${secret.slice(0, 12)}@example.org', 'en', false) RETURNING id),
+    gathering AS (INSERT INTO planning.gatherings (title, places, first_day, last_day, response_deadline_days) VALUES ('Probe', ARRAY['Kloster Drübeck'], CURRENT_DATE + 10, CURRENT_DATE + 10, 30) RETURNING id)
+    INSERT INTO participation.invitations (gathering_id, member_id, secret_hash, notified) SELECT gathering.id, member.id, sha256('${secret}'::bytea), true FROM gathering, member`)
   return secret
 }
 
@@ -170,6 +179,49 @@ test('page of a project for an asked member with 1, 4 and 12 gatherings', async 
   await untilSettled(page)
   const wide = await choice.getByRole('radio').evaluateAll((radios) => radios.map((radio) => radio.getBoundingClientRect().top))
   expect(new Set(wide).size, 'Yes, Maybe and No side by side in a wide card').toBe(1)
+})
+
+async function circles(answers: Locator): Promise<{ fill: string; edge: string }[]> {
+  return answers.locator('span[aria-hidden="true"]').evaluateAll((signs) =>
+    signs.map((sign) => {
+      const { backgroundColor, borderTopColor } = getComputedStyle(sign)
+      return { fill: backgroundColor, edge: borderTopColor }
+    }),
+  )
+}
+
+async function circleLooks(page: Page) {
+  const primary = await tokenColour(page, '--primary')
+  return {
+    outlined: { fill: await tokenColour(page, '--card'), edge: await tokenColour(page, '--input') },
+    filled: { fill: primary, edge: primary },
+  }
+}
+
+test('only the circle of the chosen answer is filled', async ({ page }) => {
+  await page.goto(`/project#${project({ name: 'Magnificat', gatherings: 1 })}`)
+  const answers = page.getByRole('radiogroup').first().getByRole('radio')
+  await expect(answers).toHaveCount(3)
+  const { outlined, filled } = await circleLooks(page)
+  expect(await circles(answers), 'circles before a choice').toEqual([outlined, outlined, outlined])
+  await page.getByRole('radio', { name: 'Maybe' }).click()
+  expect(await circles(answers), 'circles after Maybe').toEqual([outlined, filled, outlined])
+  await page.getByRole('radio', { name: 'No', exact: true }).click()
+  expect(await circles(answers), 'circles after No').toEqual([outlined, outlined, filled])
+  await page.getByRole('radio', { name: 'Yes', exact: true }).click()
+  expect(await circles(answers), 'circles after Yes').toEqual([filled, outlined, outlined])
+})
+
+test('circle of "I decline" is filled only while the button is pressed', async ({ page }) => {
+  await page.goto(`/invitation#${invitationAfterDeadline()}`)
+  const decline = page.getByRole('button', { name: 'I decline' })
+  await expect(decline).toBeVisible()
+  const { outlined, filled } = await circleLooks(page)
+  expect(await circles(decline), 'circle before a press').toEqual([outlined])
+  await decline.click()
+  expect(await circles(decline), 'circle after a press').toEqual([filled])
+  await decline.click()
+  expect(await circles(decline), 'circle after a second press').toEqual([outlined])
 })
 
 test('first Yes of an asked member joins the line-up', async ({ page }) => {

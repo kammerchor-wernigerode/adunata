@@ -35,6 +35,8 @@ const statuses: Status[] = ['accepted', 'tentative', 'declined']
 const bedChoices: Beds[] = ['need', 'offer', 'none']
 const carChoices = ['yes', 'no', 'ride'] as const
 const ends = ['arrival', 'departure'] as const
+const answerSign =
+  'size-6 border-input bg-card text-foreground group-data-checked/choice:border-primary group-data-checked/choice:bg-primary group-data-checked/choice:text-primary-foreground group-aria-pressed/button:border-primary group-aria-pressed/button:bg-primary group-aria-pressed/button:text-primary-foreground'
 
 type Car = (typeof carChoices)[number]
 type End = (typeof ends)[number]
@@ -461,7 +463,7 @@ export function ResponseForm({
                 onClick={() => answer(status === 'declined' ? '' : 'declined')}
                 className="relative w-full overflow-hidden aria-pressed:border-primary aria-pressed:bg-selected aria-pressed:after:absolute aria-pressed:after:inset-x-0 aria-pressed:after:bottom-0 aria-pressed:after:h-0.75 aria-pressed:after:bg-primary forced-colors:aria-pressed:border-3 forced-colors:aria-pressed:border-[Highlight]"
               >
-                <StatusSign status="declined" className="size-6" />
+                <StatusSign status="declined" className={answerSign} />
                 {translate('response-decline')}
               </Button>
             ) : (
@@ -474,7 +476,7 @@ export function ResponseForm({
                 className={cn(inCard && '@max-[19rem]/field-group:grid-cols-1')}
               >
                 {statuses.map((option) => (
-                  <RadioGroupChoice key={option} id={`${id}-status-${option}`} value={option} sign={<StatusSign status={option} className="size-6" />}>
+                  <RadioGroupChoice key={option} id={`${id}-status-${option}`} value={option} sign={<StatusSign status={option} className={answerSign} />}>
                     {translate(`response-status-${option}`)}
                   </RadioGroupChoice>
                 ))}
