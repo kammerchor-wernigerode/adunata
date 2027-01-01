@@ -2,7 +2,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { getListGatheringsQueryKey, type listGatheringsResponse } from '@/api/generated/api'
 import type { Gathering, GatheringList, ListedGathering, ListedProject } from '@/api/generated/model'
 import { changeCached } from '@/lib/changeCached'
-import { dayOf } from '@/lib/dayOrTime'
+import { respanProjects } from './respanProjects'
 
 export function changeListedGathering(queryClient: QueryClient, saved: Gathering) {
   changeCached<listGatheringsResponse>(queryClient, getListGatheringsQueryKey(), (cached) =>
@@ -10,13 +10,18 @@ export function changeListedGathering(queryClient: QueryClient, saved: Gathering
   )
 }
 
-function withSaved({ upcoming, past, projects }: GatheringList, saved: Gathering): GatheringList {
-  const replace = (listed: ListedGathering) => (listed.gathering.id === saved.id ? { ...listed, gathering: saved } : listed)
-  return { upcoming: upcoming.map(replace), past: past.map(replace), projects: [...projects, ...projectsMissingIn(projects, saved)] }
+export function withSaved(list: GatheringList, saved: Gathering): GatheringList {
+  const before = [...list.upcoming, ...list.past].find(({ gathering }) => gathering.id === saved.id)
+  if (!before) return list
+  const replace = (listed: ListedGathering) => (listed === before ? { ...listed, gathering: saved } : listed)
+  return respanProjects(
+    { upcoming: list.upcoming.map(replace), past: list.past.map(replace), projects: [...list.projects, ...projectsMissingIn(list.projects, saved)] },
+    [...before.gathering.projectIds, ...saved.projectIds],
+  )
 }
 
-function projectsMissingIn(projects: ListedProject[], { projects: joined, start, end, ended }: Gathering): ListedProject[] {
-  return joined
+function projectsMissingIn(projects: ListedProject[], saved: Gathering): ListedProject[] {
+  return saved.projects
     .filter(({ id }) => !projects.some((project) => project.id === id))
-    .map(({ id, name }) => ({ id, name, firstDay: dayOf(start), lastDay: dayOf(end), gatheringCount: 1, past: ended, activeLineUpCount: 0 }))
+    .map(({ id, name }) => ({ id, name, firstDay: null, lastDay: null, gatheringCount: 0, past: false, activeLineUpCount: 0 }))
 }

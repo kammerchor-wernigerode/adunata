@@ -263,7 +263,8 @@ describe('way back of a form opened from a row', () => {
     await press('Save')
     await userEvent.click(await screen.findByRole('button', { name: 'Save and add to the project' }))
     await expectFocusedNotice()
-    expect(screen.getByRole('heading', { level: 3, name: /^Winter/ })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 3, name: /^Winter.*December 5, 2099/ })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 3, name: /^Sommer.*No gatherings yet/ })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Generalprobe' })).toBeTruthy()
   })
 
