@@ -2,6 +2,7 @@
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test, type Page } from './fixtures.ts'
 import { untilSettled } from './settled.ts'
+import { expectShapeKept } from './skeletonShape.ts'
 
 test.use({ locale: 'en-US' })
 
@@ -43,17 +44,26 @@ const overview = {
   cancellationMails: 20,
   leftToInvite: 0,
 }
+const counts = { accepted: 8, tentative: 4, declined: 4, pending: 4, notified: 20 }
+const withAllTexts = { ...gathering, lastDayToAnswer: '2027-03-01', description: 'Bring your own sheets.' }
+const withLongTexts = {
+  ...withAllTexts,
+  title: 'Rehearsal weekend before the concerts of the spring',
+  description: 'Bring your own sheets, a pencil and a stand. We rehearse in the large hall and eat together in the old refectory of the abbey.\n\nShoes that leave no marks are welcome.',
+}
 const viewports = [
   { width: 1280, height: 720 },
   { width: 390, height: 844 },
 ]
 
-async function answerPage(page: Page): Promise<void> {
+const listWith = (shown: typeof gathering) => ({ upcoming: [{ gathering: shown, counts }], past: [], projects: [] })
+
+async function answerPage(page: Page, shown: typeof gathering = gathering): Promise<void> {
   await page.route('**/api/session', (route) => route.fulfill({ json: organizer }))
   await page.route('**/api/sections', (route) => route.fulfill({ json: sections }))
   await page.route('**/api/settings', (route) => route.fulfill({ json: { settings: [], mailPasswordSet: true } }))
-  await page.route('**/api/gatherings', (route) => route.fulfill({ json: { upcoming: [], past: [], projects: [] } }))
-  await page.route('**/api/gatherings/5', (route) => route.fulfill({ json: gathering }))
+  await page.route('**/api/gatherings', (route) => route.fulfill({ json: listWith(shown) }))
+  await page.route('**/api/gatherings/5', (route) => route.fulfill({ json: shown }))
   await page.route('**/api/gatherings/5/line-up', (route) => route.fulfill({ json: [] }))
   await page.route('**/api/gatherings/5/overview', (route) => route.fulfill({ json: overview }))
 }
@@ -82,11 +92,6 @@ async function violations(page: Page): Promise<string[]> {
   return results.violations.map(({ id, help }) => `${id}: ${help}`)
 }
 
-async function tops(page: Page, search: string): Promise<number[]> {
-  const parts = [page.locator('main section').nth(0), page.locator('main section').nth(1), page.locator(search)]
-  return Promise.all(parts.map((part) => part.evaluate((element) => element.getBoundingClientRect().top)))
-}
-
 for (const viewport of viewports) {
   test.describe(`skeleton of the responses at ${viewport.width} px`, () => {
     test.use({ viewport })
@@ -95,22 +100,18 @@ for (const viewport of viewports) {
       test.describe(`in the language ${language}`, () => {
         test.use({ locale: language })
 
-        test('has its cards where the responses have them, its parts in order and the invitations below the window', async ({ page, context }) => {
+        test('has its parts where the responses have them and the invitations below the window', async ({ page, context }) => {
           await rememberShape(page)
           const nextSession = await context.newPage()
           await answerPage(nextSession)
           const release = await hold(nextSession, 'gatherings/5/overview', overview)
           await nextSession.goto('/gatherings/5')
           await expect(frame(nextSession)).toHaveCount(3)
+          await expect(frame(nextSession).locator('[data-part=actions]')).toBeVisible()
           await untilSettled(nextSession)
-          const before = await tops(nextSession, '[data-part=search]')
-          expect(before).toEqual(before.toSorted((one, other) => one - other))
           const invitations = await nextSession.getByRole('heading', { name: invitationsTitle }).boundingBox()
           expect(invitations!.y).toBeGreaterThan(viewport.height)
-          release()
-          await expect(answered(nextSession)).toBeVisible()
-          const after = await tops(nextSession, 'main input[type=search]')
-          for (const [index, top] of before.entries()) expect(Math.abs(top - after[index]!), `part ${index} from ${top} to ${after[index]}`).toBeLessThanOrEqual(1)
+          await expectShapeKept(nextSession, { frame: frame(nextSession).first(), release, content: answered(nextSession) })
         })
       })
     }
@@ -145,6 +146,69 @@ for (const viewport of viewports) {
     })
   })
 }
+
+for (const viewport of viewports) {
+  test.describe(`skeleton of the page at ${viewport.width} px`, () => {
+    test.use({ viewport })
+
+    for (const [texts, shown] of [['a deadline and texts of several lines', withLongTexts], ['neither a deadline nor a description', gathering]] as const) {
+      test(`has the lines of a gathering from the list with ${texts}`, async ({ page, context }) => {
+        await rememberShape(page)
+        const nextSession = await context.newPage()
+        await answerPage(nextSession, shown)
+        const release = await hold(nextSession, 'gatherings/5', shown)
+        await nextSession.goto('/gatherings')
+        await nextSession.getByRole('link', { name: shown.title, exact: true }).click()
+        await expectShapeKept(nextSession, { frame: frame(nextSession), release, content: answered(nextSession) })
+      })
+    }
+
+    test('starts at the top after a press far down in the list', async ({ page }) => {
+      await answerPage(page)
+      const earlier = Array.from({ length: 30 }, (_, index) => ({ gathering: { ...gathering, id: 100 + index, title: `Rehearsal ${index}`, start: { date: '2027-02-01' }, end: { date: '2027-02-01' } }, counts }))
+      await page.route('**/api/gatherings', (route) => route.fulfill({ json: { upcoming: [...earlier, { gathering, counts }], past: [], projects: [] } }))
+      const release = await hold(page, 'gatherings/5', gathering)
+      await page.goto('/gatherings')
+      const link = page.getByRole('link', { name: gathering.title, exact: true })
+      await link.scrollIntoViewIfNeeded()
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(viewport.height)
+      await link.click()
+      await expect(frame(page)).toBeVisible()
+      await expect(page.locator('#main-content')).toBeFocused()
+      expect(await page.evaluate(() => window.scrollY)).toBe(0)
+      release()
+      await expect(page.getByRole('heading', { level: 1, name: gathering.title })).toBeFocused()
+      expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    })
+
+    test('leaves out on a direct visit what only the answer tells', async ({ page, context }) => {
+      await rememberShape(page)
+      const nextSession = await context.newPage()
+      await answerPage(nextSession, withAllTexts)
+      const releases = [await hold(nextSession, 'gatherings/5', withAllTexts), await hold(nextSession, 'gatherings', listWith(withAllTexts))]
+      await nextSession.goto('/gatherings/5')
+      await expectShapeKept(nextSession, {
+        frame: frame(nextSession),
+        release: () => releases.forEach((release) => release()),
+        content: answered(nextSession),
+        comesWithAnswer: ['edit', 'deadline', 'description', 'actions'],
+      })
+    })
+  })
+}
+
+test('skeleton shows a bar for the times while the time zone of the instance is unknown', async ({ page }) => {
+  const at = (day: string) => ({ dateTime: `${day}T18:00:00+01:00`, timeZone: 'Europe/Berlin' })
+  const timed = { ...gathering, start: at('2027-03-12'), end: at('2027-03-14') }
+  await answerPage(page)
+  await page.route('**/api/gatherings', (route) => route.fulfill({ json: { upcoming: [{ gathering: timed, counts }], past: [], projects: [] } }))
+  await hold(page, 'gatherings/5', timed)
+  await hold(page, 'settings', { settings: [], mailPasswordSet: true })
+  await page.goto('/gatherings/5')
+  const bar = frame(page).locator('[data-part=times] [data-slot=skeleton]').first()
+  await expect(bar).toBeAttached()
+  expect(await bar.evaluate((element) => element.getBoundingClientRect().width)).toBeGreaterThan(0)
+})
 
 test('skeleton that appears later pulses together with the first one', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })

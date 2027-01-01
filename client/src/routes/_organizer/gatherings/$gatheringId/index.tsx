@@ -16,13 +16,11 @@ import type { Gathering } from '@/api/generated/model'
 import { NotFound } from '@/app/NotFound'
 import { destinationSteps, gatheringStep } from '@/app/steps'
 import { DayStrip } from '@/components/DayStrip'
-import { GatheringTimes } from '@/components/GatheringTimes'
 import { LastState } from '@/components/LastState'
 import { PageTitle } from '@/components/PageTitle'
 import { Button } from '@/components/ui/button'
 import { shownLongEnough } from '@/hooks/actionStore'
 import { settingsUntilFailure } from '@/hooks/useInstanceTimeZone'
-import { formatDay } from '@/l10n/dates'
 import { placesWithMonth } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
 import { dayOf, hasTimes } from '@/lib/dayOrTime'
@@ -32,10 +30,11 @@ import { type GatheringLoad, loadGathering } from '../-components/loadGathering'
 import { DeleteGathering } from './-components/DeleteGathering'
 import { dropFromList } from './-components/dropFromList'
 import { GatheringSkeleton } from './-components/GatheringSkeleton'
+import { HeadLines } from './-components/HeadLines'
 import { InvitationActions } from './-components/InvitationActions'
 import { NeighbourLinks } from './-components/NeighbourLinks'
+import { offersEdit } from './-components/optionalLines'
 import { Overview } from './-components/Overview'
-import { PartOfProjects } from './-components/PartOfProjects'
 import { showsResponses } from './-components/showsResponses'
 import { useInvitationQueries } from './-components/useInvitationQueries'
 
@@ -83,7 +82,7 @@ function GatheringPage() {
   if ([gathering, overview, ...besidesOverview].some(isGone)) return <NotFound data="gathering" />
   const data = loadedData(gathering)
   if (!data) return null
-  const { title, start, end, description, cancelled, ended, lastDayToAnswer, deadlinePassed } = data
+  const { title, start, end, cancelled } = data
   const responsesShow = showsResponses(availableData(overview))
   const above = queriesAbovePage(responsesShow ? [gathering] : [gathering, overview], responsesShow ? [[overview], besidesOverview] : [besidesOverview], retriedAbove)
   const warnedAbove = above.length > 0
@@ -94,37 +93,23 @@ function GatheringPage() {
       <LastState queries={above} areas={['overview-answered', 'invitations-heading']} onRetryChange={setRetriedAbove} />
       <div className="flex min-w-0 flex-col gap-3">
         <NeighbourLinks gatheringId={data.id} deleted={deleted} />
-        <p className="font-heading font-medium text-muted-foreground italic">{placesWithMonth(data, firstDay, locale, translate)}</p>
-        <PageTitle
-          title={title}
-          action={
-            !ended &&
-            !cancelled && (
-              <Button asChild variant="outline">
-                <Link to="/gatherings/$gatheringId/edit" params={{ gatheringId }}>
-                  {translate('gathering-edit')}
-                </Link>
-              </Button>
-            )
-          }
-        />
-        <DayStrip firstDay={firstDay} lastDay={lastDay} cancelled={cancelled} />
-        <GatheringTimes gathering={data} className={cancelled ? 'text-muted-foreground' : undefined} />
-        <PartOfProjects projects={data.projects} />
-        {cancelled && (
-          <p id="gathering-cancelled" tabIndex={-1} className="font-semibold">
-            {translate('gathering-cancelled')}
-          </p>
-        )}
-        {ended && <p className="font-semibold">{translate('gathering-ended')}</p>}
-        {lastDayToAnswer && (
-          <p className="text-muted-foreground">
-            {translate(deadlinePassed ? 'gathering-deadline-passed' : 'gathering-deadline-ahead', {
-              day: formatDay(lastDayToAnswer, locale),
-            })}
-          </p>
-        )}
-        {description && <p className="max-w-reading wrap-anywhere whitespace-pre-line">{description}</p>}
+        <p data-part="place" className="font-heading font-medium text-muted-foreground italic">{placesWithMonth(data, firstDay, locale, translate)}</p>
+        <div data-part="title">
+          <PageTitle
+            title={title}
+            action={
+              offersEdit(data) && (
+                <Button asChild variant="outline" data-part="edit">
+                  <Link to="/gatherings/$gatheringId/edit" params={{ gatheringId }}>
+                    {translate('gathering-edit')}
+                  </Link>
+                </Button>
+              )
+            }
+          />
+        </div>
+        <DayStrip data-part="days" firstDay={firstDay} lastDay={lastDay} cancelled={cancelled} />
+        <HeadLines gathering={data} />
       </div>
       <Overview key={`overview-${data.id}`} gathering={data} deleted={deleted} warnedAbove={warnedAbove} />
       <InvitationActions key={`invitations-${data.id}`} gathering={data} deleted={deleted} warnedAbove={warnedAbove} />

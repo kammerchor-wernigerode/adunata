@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react'
 import { eachDayOfInterval, parseISO } from 'date-fns'
 import { useWidthInRem } from '@/hooks/useWidthInRem'
 import { useLocale, useTranslate } from '@/l10n/translate'
@@ -7,7 +8,7 @@ import { cn } from '@/lib/utils'
 const narrowestCell = 2.5
 
 /** The days of a gathering, one cell per day with weekday and day of the month. A gathering of more than 7 days, or a strip too narrow for a cell of 2.5rem per day, shows the first day, the number of days and the last day instead. A screen reader reads the strip as one image named with the dates. A cancelled gathering has a dashed edge and struck days. */
-export function DayStrip({ firstDay, lastDay, cancelled = false }: { firstDay: string; lastDay: string; cancelled?: boolean }) {
+export function DayStrip({ firstDay, lastDay, cancelled = false, ...props }: Omit<ComponentProps<'div'>, 'children' | 'className'> & { firstDay: string; lastDay: string; cancelled?: boolean }) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const [measure, width] = useWidthInRem()
@@ -31,6 +32,7 @@ export function DayStrip({ firstDay, lastDay, cancelled = false }: { firstDay: s
 
   return (
     <div
+      {...props}
       ref={measure}
       role="img"
       aria-label={name}

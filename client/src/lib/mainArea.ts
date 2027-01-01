@@ -1,12 +1,11 @@
 export const mainId = 'main-content'
 
-export function focusMain() {
+export function focusMain(options?: FocusOptions) {
   const main = document.getElementById(mainId)
   if (!main) return
   main.tabIndex = -1
   main.addEventListener('blur', releaseMain)
-  main.focus()
-  if (main.getBoundingClientRect().top < 0) main.scrollIntoView()
+  main.focus(options)
 }
 
 function releaseMain(event: FocusEvent) {

@@ -9,6 +9,7 @@ import { useTranslate, type Message, type Translate } from '@/l10n/translate'
 import { NotifyMembers } from './NotifyMembers'
 import { bedTests, statuses } from './rows'
 import { RemindPending } from './RemindPending'
+import { takesReminders } from './takesReminders'
 
 function bedSentence(translate: Translate, { rows, totals }: Overview): string {
   const needing = rows.filter(bedTests.need).length
@@ -37,7 +38,7 @@ export function OverviewSummary({ gathering, overview, lastState, notice, focusN
   const { rows, totals } = overview
   const answered = totals.accepted + totals.tentative + totals.declined
   const remindable = rows.filter((row) => row.remindable).length
-  const remindOpen = !gathering.cancelled && !gathering.begun && !gathering.deadlinePassed
+  const remindOpen = takesReminders(gathering)
   const notifiable = rows.filter((row) => row.notifiable)
   const notifyOpen = !gathering.cancelled && !gathering.ended && notifiable.length > 0
   const failedMails = rows.filter((row) => row.mail === 'failed').length
@@ -48,7 +49,7 @@ export function OverviewSummary({ gathering, overview, lastState, notice, focusN
   }, [focusNotice, notice])
 
   return (
-    <Section aria-label={translate('overview-title')} className="grid gap-4 @columns/page:grid-cols-[minmax(0,1fr)_min(var(--overview-side-share),var(--container-overview-side))] @columns/page:gap-8">
+    <Section data-part="summary" aria-label={translate('overview-title')} className="grid gap-4 @columns/page:grid-cols-[minmax(0,1fr)_min(var(--overview-side-share),var(--container-overview-side))] @columns/page:gap-8">
       <div className="flex flex-col gap-3">
         <h2 id="overview-answered" tabIndex={-1}>{translate('overview-answered', { answered, total: rows.length })}</h2>
         {lastState}
@@ -61,7 +62,7 @@ export function OverviewSummary({ gathering, overview, lastState, notice, focusN
           ))}
         </p>
         {((remindOpen && remindable > 0) || notifyOpen || failedMails > 0) && (
-          <div className="flex flex-wrap items-center gap-3">
+          <div data-part="actions" className="flex flex-wrap items-center gap-3">
             {remindOpen && remindable > 0 && <RemindPending gathering={gathering} count={remindable} onReminded={onReminded} />}
             {notifyOpen && <NotifyMembers gathering={gathering} rows={notifiable} onNotified={onNotified} />}
             {failedMails > 0 && (
