@@ -26,6 +26,11 @@
 - [x] 4.2 Add the comparison of a skeleton with its content, for which the test itself answers the requests, to the row "End to end" in the section "Testing" of `docs/arc42/08-cross-cutting-concepts.md`. Verify with `python3 dev/markdown_links.py`.
 - [x] 4.3 Add the exception of a line that only the answer tells to the entry "Skeleton" in `docs/arc42/12-glossary.md`. Verify with `python3 dev/markdown_links.py`.
 
-## 5. Integration
+## 5. Place of the window
 
-- [x] 5.1 Run `pnpm run build`, `pnpm run lint`, `pnpm run test:integration`, `pnpm run e2e` and `python3 dev/comments.py`. Verify that all of them pass.
+- [x] 5.1 Let the helper compare how far the window is scrolled before and after the data arrive, and add a test for "Press far down in the list" to `loading.e2e.ts` at both widths. Verify that they fail on an assertion.
+- [x] 5.2 Set the window to the top when the skeleton of a page appears after a press and focus the main area without scrolling. Keep the scrolling of the link to skip to the content. Verify that the tests from 5.1 and the existing tests of that link pass.
+
+## 6. Integration
+
+- [x] 6.1 Run `pnpm run build`, `pnpm run lint`, `pnpm run test:integration`, `pnpm run e2e` and `python3 dev/comments.py`. Verify that all of them pass.

@@ -162,6 +162,24 @@ for (const viewport of viewports) {
       })
     }
 
+    test('starts at the top after a press far down in the list', async ({ page }) => {
+      await answerPage(page)
+      const earlier = Array.from({ length: 30 }, (_, index) => ({ gathering: { ...gathering, id: 100 + index, title: `Rehearsal ${index}`, start: { date: '2027-02-01' }, end: { date: '2027-02-01' } }, counts }))
+      await page.route('**/api/gatherings', (route) => route.fulfill({ json: { upcoming: [...earlier, { gathering, counts }], past: [], projects: [] } }))
+      const release = await hold(page, 'gatherings/5', gathering)
+      await page.goto('/gatherings')
+      const link = page.getByRole('link', { name: gathering.title, exact: true })
+      await link.scrollIntoViewIfNeeded()
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(viewport.height)
+      await link.click()
+      await expect(frame(page)).toBeVisible()
+      await expect(page.locator('#main-content')).toBeFocused()
+      expect(await page.evaluate(() => window.scrollY)).toBe(0)
+      release()
+      await expect(page.getByRole('heading', { level: 1, name: gathering.title })).toBeFocused()
+      expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    })
+
     test('leaves out on a direct visit what only the answer tells', async ({ page, context }) => {
       await rememberShape(page)
       const nextSession = await context.newPage()

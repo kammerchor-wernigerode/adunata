@@ -49,3 +49,11 @@ The skeleton of the responses SHALL show a place for the actions of the summary 
 #### Scenario: Everyone has answered
 - **WHEN** the skeleton of the responses shows for an open gathering and the gathering list counts no pending member
 - **THEN** the skeleton holds no place for a button in the summary
+
+### Requirement: Place of the window while a page loads
+When the skeleton of a page appears after a press, the window SHALL stand at the top of the page, also when the page before was scrolled or the focus goes to the main area. Once the title is there, the window SHALL stand at the top too, so it does not move for a person who has not scrolled.
+
+#### Scenario: Press far down in the list
+- **WHEN** an organizer scrolls down the gathering list, presses a gathering and the skeleton of its page appears
+- **THEN** the window stands at the top of the page and the main area has the focus
+- **AND** the window still stands at the top once the gathering has arrived and its title has the focus

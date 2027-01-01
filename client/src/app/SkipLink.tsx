@@ -22,4 +22,6 @@ function skipToMain(event: MouseEvent) {
   if (event.ctrlKey || event.metaKey || event.shiftKey) return
   event.preventDefault()
   focusMain()
+  const main = document.getElementById(mainId)
+  if (main && main.getBoundingClientRect().top < 0) main.scrollIntoView()
 }

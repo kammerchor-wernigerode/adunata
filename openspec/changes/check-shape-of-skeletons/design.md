@@ -69,7 +69,7 @@ The list is grouped by section or by status unless the organizer chooses otherwi
 
 The gathering list answers with whole gatherings and their counts, and the loader of the page asks for it anyway. So the skeleton looks up its gathering there, next to `neighboursOf`, and needs no new request and no new memory on the device. Most visits come from the list, where the answer is already on the client.
 
-- **Found.** The skeleton draws the optional lines that the gathering has: times, projects, cancelled, ended, deadline and description. It draws the place for the button to edit only when the page offers it. Known texts go into `SkeletonWords`, which holds the room of the real text, so a line break falls where it falls on the loaded page. `SkeletonWords` draws three bars, which stays the default. The description asks for 40 through a prop, which is enough for a window. The text itself holds the room, so a longer one only lacks bars below the window, and bars beyond a shorter text are already cut off. The line of the times takes one line while the settings with the time zone are missing, as on the page.
+- **Found.** The skeleton draws the optional lines that the gathering has: times, projects, cancelled, ended, deadline and description. It draws the place for the button to edit only when the page offers it. Known texts go into `SkeletonWords`, which holds the room of the real text, so a line break falls where it falls on the loaded page. `SkeletonWords` draws three bars, which stays the default. The description and the line of the projects ask for 40 through a prop, which is enough for a window, and the title and the place for 10. The text itself holds the room, so a longer one only lacks bars below the window, and bars beyond a shorter text are already cut off. The line of the times takes one line while the settings with the time zone are missing, as on the page.
 - **Not found.** The skeleton draws links, place, title and day strip, with one line for each text. It leaves out the button to edit, because an ended or cancelled gathering has none. So the day strip of an open gathering moves down on a direct visit. Drawing the button as the usual case would be an exception that other pages copy.
 - **The list arrives while the skeleton stands.** The skeleton takes over what the list tells. The content moves once either way, and this way it moves earlier.
 
@@ -83,6 +83,12 @@ Alternatives:
 - Drawing the usual case, as today, promises lines that then vanish.
 - Showing the gathering from the list instead of a skeleton would avoid the wait, but it shows data that may be out of date as if they were current, and it changes when a page appears. That is a question of its own.
 - Moving the optional lines below the responses would avoid the jump, but the deadline belongs to the head.
+
+### The skeleton focuses the main area without scrolling
+
+The browser scrolls to an element that takes the focus, and the router scrolls to the top once the page has loaded. Together that is a jump down and back. `PageSkeleton` sets the window to the top before the browser paints and focuses the main area with `preventScroll`. The link to skip to the content still scrolls, because its purpose is to pass the header. So the scrolling moves from `focusMain` into `SkipLink`.
+
+The helper measures from the start of the document and would not see this jump. So it also compares how far the window is scrolled before and after the data arrive.
 
 ## Architecture documentation
 
