@@ -149,6 +149,17 @@ function movedAnswer() {
   return HttpResponse.json(movedProject(null))
 }
 
+function holdProjectCode(router: ReturnType<typeof renderApp>['router']) {
+  const component: unknown = router.routesById['/_public/project/'].options.component
+  if (typeof component !== 'function') throw new Error('The page of the project has no component')
+  let release: (() => void) | undefined
+  const code = new Promise<void>((resolve) => (release = resolve))
+  const preload = vi.fn<() => Promise<void>>(() => code)
+  Object.assign(component, { preload })
+  onTestFinished(() => void Reflect.deleteProperty(component, 'preload'))
+  return { asked: () => waitFor(() => expect(preload).toHaveBeenCalled()), arrive: () => act(async () => release?.()) }
+}
+
 function recordMain() {
   const seen: string[] = []
   const note = () => {
@@ -2058,5 +2069,57 @@ describe('wait for a gathering that moved into a project', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'The page is not loading right now' })).toBeTruthy()
     expect(mainText()).not.toContain('Rehearsal weekend')
     expect(project.count()).toBe(1)
+  })
+
+  it('keeps the notice after "Try again" until the code of the project page has arrived', async () => {
+    silenceProvokedErrors('The API answered with status 500')
+    const { clock, invitation, project, queryClient, router } = openHeldLink()
+    await invitation.asked()
+    invitation.answer(HttpResponse.json(page))
+    await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })
+    const reload = act(() => queryClient.refetchQueries({ queryKey: invitationQueryKey(secret) }))
+    await waitFor(() => expect(invitation.count()).toBe(2))
+    invitation.answer(gone())
+    await project.asked()
+    project.answer(failure())
+    await reload
+    const notice = await screen.findByRole('heading', { level: 1, name: 'The page is not loading right now' })
+    const code = holdProjectCode(router)
+    const seen = recordMain()
+    await userEvent.setup({ advanceTimers: clock.pass }).click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(project.count()).toBe(2))
+    project.answer(movedAnswer())
+    await code.asked()
+    await clock.pass(2000)
+    expect(document.contains(notice)).toBe(true)
+    expect(screen.getByRole('main').childElementCount).toBeGreaterThan(0)
+    expect(seen).not.toContain('empty')
+    expect(router.state.location.pathname).toBe('/invitation')
+    await code.arrive()
+    await projectTitle()
+    expect(router.state.location.pathname).toBe('/project')
+  })
+
+  it('keeps the page of an invalid link until the code of the project page has arrived', async () => {
+    const { clock, invitation, project, queryClient, router } = openHeldLink()
+    await invitation.asked()
+    invitation.answer(gone())
+    await project.asked()
+    project.answer(gone())
+    const invalid = await screen.findByRole('heading', { level: 1, name: 'This link is not valid' })
+    const code = holdProjectCode(router)
+    const seen = recordMain()
+    const reload = act(() => queryClient.refetchQueries({ queryKey: projectQueryKey(secret) }))
+    await waitFor(() => expect(project.count()).toBe(2))
+    project.answer(movedAnswer())
+    await code.asked()
+    await clock.pass(2000)
+    expect(document.contains(invalid)).toBe(true)
+    expect(seen).not.toContain('empty')
+    expect(router.state.location.pathname).toBe('/invitation')
+    await code.arrive()
+    await reload
+    await projectTitle()
+    expect(router.state.location.pathname).toBe('/project')
   })
 })
