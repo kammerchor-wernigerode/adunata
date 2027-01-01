@@ -237,7 +237,7 @@ Below the head SHALL stand the notice after an action.
 - **THEN** the notice stands below the head and above the description
 
 ### Requirement: Long description on the page of a project
-After the notice SHALL follow the description in reading width with its line breaks. A description over 600 characters SHALL show eight lines and the button "Full description", in German "Ganze Beschreibung", which shows the rest. Without a description that part SHALL be left out.
+After the notice SHALL follow the description in reading width with its line breaks. A description over 600 characters SHALL show eight lines and the button "Read more", in German "Weiterlesen", which looks like a link and shows the rest. Without a description that part SHALL be left out.
 
 #### Scenario: Project without a description
 - **WHEN** an organizer opens the page of a project without a description and without a gathering
@@ -245,11 +245,11 @@ After the notice SHALL follow the description in reading width with its line bre
 
 #### Scenario: Long description
 - **WHEN** an organizer opens the page of a project with a description of 2000 characters
-- **THEN** the description shows eight lines and the button "Full description", and pressing it shows the whole description with its line breaks
+- **THEN** the description shows eight lines and the button "Read more", and pressing it shows the whole description with its line breaks
 
 #### Scenario: Description changed elsewhere
 - **WHEN** the page of a project shows a short description and a refetch brings a description of 2000 characters
-- **THEN** the description shows eight lines and the button "Full description"
+- **THEN** the description shows eight lines and the button "Read more"
 
 ### Requirement: Title of the page of a project
 The browser tab SHALL show the name of the project.
@@ -1036,10 +1036,10 @@ For a member of the line-up the paragraph SHALL read "Hello {firstName}, you are
 - **THEN** the paragraph reads "Hello Ben, you are in the line-up of this project. If you cannot take part after all, decline the gatherings and speak with the people who plan the project." followed by "You can also write to orga@example.org."
 
 ### Requirement: Description on the page of a project
-The description of the project SHALL stand with its line breaks. Without one it SHALL be missing. Over 600 characters it SHALL show eight lines and the button "Full description", in German "Ganze Beschreibung", which shows the rest.
+The description of the project SHALL stand with its line breaks. Without one it SHALL be missing. Over 600 characters it SHALL show eight lines and the button "Read more", in German "Weiterlesen", which looks like a link and shows the rest.
 
 #### Scenario: Long description
-- **WHEN** a member opens the link to a project with a description of 2000 characters and presses "Full description"
+- **WHEN** a member opens the link to a project with a description of 2000 characters and presses "Read more"
 - **THEN** the page first shows eight lines of it and then the whole description
 
 ### Requirement: Status line of the page of a project
