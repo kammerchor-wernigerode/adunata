@@ -13,7 +13,7 @@ export function ProjectSkeleton() {
       <Section>
         <div data-part="title">
           <SkeletonLine className={pageTitleText} bar="w-44" />
-          <SkeletonLine bar="w-64" />
+          <SkeletonLine data-part="subtitle" bar="w-64" />
         </div>
       </Section>
       {gatherings.map((gathering) => (
