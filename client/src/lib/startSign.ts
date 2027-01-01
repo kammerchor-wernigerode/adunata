@@ -1,5 +1,15 @@
+const startSign = () => document.querySelector('[data-slot=start-sign]')
+
+export function countStartSignFromItsFirstFrame(): void {
+  const layer = startSign()?.firstElementChild
+  layer?.addEventListener('animationstart', ({ target }) => {
+    const [shortestTime] = layer.getAnimations()
+    if (target === layer && shortestTime?.effect) shortestTime.currentTime = shortestTime.effect.getComputedTiming().delay ?? null
+  })
+}
+
 export function endStartSign(): void {
-  const sign = document.querySelector('[data-slot=start-sign]')
+  const sign = startSign()
   const layer = sign?.firstElementChild
   if (!sign || !layer) return
   const remove = () => sign.remove()

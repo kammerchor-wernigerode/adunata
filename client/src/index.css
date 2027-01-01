@@ -266,7 +266,7 @@
     }
   }
   [data-slot='start-sign'] > div {
-    animation: start-sign 500ms 1s backwards !important;
+    animation: start-sign 500ms step-start 1s backwards !important;
   }
 }
 

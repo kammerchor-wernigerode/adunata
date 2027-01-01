@@ -7,11 +7,13 @@ import { config } from 'zod/v4/core'
 import { TooltipProvider } from './components/ui/tooltip'
 import { LocalizationProvider } from './l10n/LocalizationProvider'
 import { createQueryClient } from './lib/queryClient'
+import { countStartSignFromItsFirstFrame } from './lib/startSign'
 import { createAppRouter } from './router'
 
 const cspNonce = document.querySelector<HTMLMetaElement>('meta[property="csp-nonce"]')?.nonce
 if (cspNonce) setNonce(cspNonce)
 config({ jitless: true })
+countStartSignFromItsFirstFrame()
 
 const queryClient = createQueryClient()
 const router = createAppRouter(queryClient)
