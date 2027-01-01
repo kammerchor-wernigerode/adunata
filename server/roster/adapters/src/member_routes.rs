@@ -14,6 +14,7 @@ use utoipa_axum::routes;
 use web::{ErrorCode, FieldError, Wired, action, field_error, invalid};
 
 use crate::sections::failed;
+use crate::sheet_music::SheetMusicForm;
 use crate::{Database, MemberInput, Organizer, OrganizerCheck, Tables, member_details};
 
 pub trait MemberPorts: OrganizerCheck + Clone + 'static {
@@ -38,6 +39,8 @@ pub struct Member {
     pub active: bool,
     /// The section the member belongs to, if any. Only organizers see it.
     pub section_id: Option<i64>,
+    /// The form in which the member uses sheet music, if specified. Only organizers see it.
+    pub sheet_music_form: Option<SheetMusicForm>,
 }
 
 impl From<MemberView> for Member {
@@ -50,6 +53,7 @@ impl From<MemberView> for Member {
             language: member.language,
             active: member.active,
             section_id: member.section.map(|section| section.0),
+            sheet_music_form: member.sheet_music_form.map(SheetMusicForm::from),
         }
     }
 }
@@ -66,6 +70,7 @@ pub struct NewMember {
     pub mail: String,
     pub language: String,
     pub section_id: Option<i64>,
+    pub sheet_music_form: Option<SheetMusicForm>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -80,6 +85,7 @@ pub struct MemberChange {
     pub language: String,
     pub active: bool,
     pub section_id: Option<i64>,
+    pub sheet_music_form: Option<SheetMusicForm>,
     pub new_links: Option<bool>,
 }
 
@@ -139,7 +145,12 @@ async fn add_member<S: MemberPorts>(
         language: member.language,
     };
     let languages = state.languages();
-    let details = match member_details(&input, member.section_id, &languages) {
+    let details = match member_details(
+        &input,
+        member.section_id,
+        member.sheet_music_form.map(Into::into),
+        &languages,
+    ) {
         Ok(details) => details,
         Err(errors) => return action("add a member", invalid(errors)),
     };
@@ -178,7 +189,12 @@ async fn change_member<S: MemberPorts>(
         language: change.language,
     };
     let languages = state.languages();
-    let details = match member_details(&input, change.section_id, &languages) {
+    let details = match member_details(
+        &input,
+        change.section_id,
+        change.sheet_music_form.map(Into::into),
+        &languages,
+    ) {
         Ok(details) => details,
         Err(errors) => return action("change a member", invalid(errors)),
     };

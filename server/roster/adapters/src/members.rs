@@ -1,6 +1,6 @@
 use roster_application::{
     Applicant, Language, MailAddress, MemberDetails, PersonName, Refusal, SectionId,
-    SupportedLanguages,
+    SheetMusicForm, SupportedLanguages,
 };
 use web::{ErrorCode, FieldError, field_error};
 
@@ -81,6 +81,7 @@ fn check(input: &MemberInput, languages: &impl SupportedLanguages) -> Checked {
 pub fn member_details(
     input: &MemberInput,
     section: Option<i64>,
+    sheet_music_form: Option<SheetMusicForm>,
     languages: &impl SupportedLanguages,
 ) -> Result<MemberDetails, Vec<FieldError>> {
     match check(input, languages) {
@@ -96,6 +97,7 @@ pub fn member_details(
             mail,
             language,
             section: section.map(SectionId),
+            sheet_music_form,
         }),
         checked => Err(checked.errors),
     }

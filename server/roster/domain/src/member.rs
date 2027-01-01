@@ -78,6 +78,12 @@ impl Language {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SheetMusicForm {
+    Paper,
+    Digital,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MemberDetails {
     pub first_name: PersonName,
@@ -85,6 +91,7 @@ pub struct MemberDetails {
     pub mail: MailAddress,
     pub language: Language,
     pub section: Option<SectionId>,
+    pub sheet_music_form: Option<SheetMusicForm>,
 }
 
 impl MemberDetails {
@@ -199,6 +206,7 @@ mod tests {
             mail: MailAddress::new("anna@example.org").unwrap(),
             language: Language::new("de").unwrap(),
             section: None,
+            sheet_music_form: None,
         }
     }
 

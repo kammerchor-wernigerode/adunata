@@ -6,6 +6,7 @@ mod organizer;
 mod postgres;
 mod section_store;
 mod sections;
+mod sheet_music;
 
 pub use export::ExportedMember;
 pub use member_routes::{Member, MemberChange, MemberPorts, NewMember};

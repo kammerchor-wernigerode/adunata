@@ -1,5 +1,5 @@
 INSERT INTO roster.sections (id, name, position) OVERRIDING SYSTEM VALUE VALUES (100, 'Alto', 0);
-INSERT INTO roster.members (id, first_name, last_name, mail, language, active, section_id, created_at) OVERRIDING SYSTEM VALUE VALUES (1200, 'Anna', 'Bergmann', 'anna@example.org', 'de', true, 100, '2026-01-05T09:00:00Z');
+INSERT INTO roster.members (id, first_name, last_name, mail, language, active, section_id, sheet_music_form, created_at) OVERRIDING SYSTEM VALUE VALUES (1200, 'Anna', 'Bergmann', 'anna@example.org', 'de', true, 100, 'digital', '2026-01-05T09:00:00Z');
 INSERT INTO planning.gatherings (id, title, places, first_day, last_day, cancelled_at) OVERRIDING SYSTEM VALUE VALUES
     (300, 'Rehearsal weekend', ARRAY['Drübeck Abbey'], '2027-03-14', '2027-03-16', NULL),
     (301, 'Concert', ARRAY['Drübeck Abbey'], '2020-05-01', '2020-05-02', '2020-04-01T00:00:00Z');

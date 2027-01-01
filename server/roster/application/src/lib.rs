@@ -21,7 +21,7 @@ pub use ports::{
 pub use record::{MemberRecord, record_of_member_in};
 pub use roster_domain::{
     Direction, Language, MailAddress, MemberDetails, MemberEvent, MemberId, PersonName, Refusal,
-    SectionId, SectionName, holds_character_refused_in_mail_address,
+    SectionId, SectionName, SheetMusicForm, holds_character_refused_in_mail_address,
 };
 pub use sections::{
     SectionChange, SectionOutcome, SectionRefusal, SectionView, add_section, add_section_in,

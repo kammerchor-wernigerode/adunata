@@ -34,6 +34,7 @@ pub fn details(first_name: &str) -> MemberDetails {
         mail: MailAddress::new(&format!("{first_name}@example.org")).unwrap(),
         language: Language::new("de").unwrap(),
         section: None,
+        sheet_music_form: None,
     }
 }
 

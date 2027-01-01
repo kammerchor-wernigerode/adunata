@@ -188,6 +188,7 @@ mod integration {
             "member": {
                 "id": MEMBER, "firstName": "Anna", "lastName": "Bergmann", "mail": "anna@example.org",
                 "language": "de", "active": true, "section": { "id": 100, "name": "Alto" },
+                "sheetMusicForm": "digital",
                 "createdAt": "2026-01-05T09:00:00Z",
             },
             "invitations": [
@@ -284,6 +285,7 @@ mod integration {
         let anna = instance.member("Anna").await;
         let file = export(&instance, anna).await;
         assert_eq!(file["member"].get("section"), Some(&Value::Null));
+        assert_eq!(file["member"].get("sheetMusicForm"), Some(&Value::Null));
         for list in ["invitations", "projects", "mails"] {
             assert_eq!(file[list], json!([]), "{list}");
         }
@@ -584,7 +586,7 @@ mod integration {
 
         use super::*;
 
-        const EXPORTED: [(&str, &str); 61] = [
+        const EXPORTED: [(&str, &str); 62] = [
             ("roster.members.id", "/member/id"),
             ("roster.members.first_name", "/member/firstName"),
             ("roster.members.last_name", "/member/lastName"),
@@ -593,6 +595,7 @@ mod integration {
             ("roster.members.active", "/member/active"),
             ("roster.members.created_at", "/member/createdAt"),
             ("roster.members.section_id", "/member/section/id"),
+            ("roster.members.sheet_music_form", "/member/sheetMusicForm"),
             ("participation.invitations.id", "/invitations/1/id"),
             (
                 "participation.invitations.gathering_id",

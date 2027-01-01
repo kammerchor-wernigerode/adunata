@@ -3,6 +3,7 @@
  * Do not edit manually.
  */
 import type { Section } from './section';
+import type { SheetMusicForm } from './sheetMusicForm';
 
 /**
  * The stored record of a member.
@@ -15,5 +16,6 @@ export interface ExportedMember {
   language: string;
   active: boolean;
   section?: Section | null;
+  sheetMusicForm?: SheetMusicForm | null;
   createdAt: string;
 }
