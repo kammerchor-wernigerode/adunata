@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { format, parseISO, subDays } from 'date-fns'
 import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { answer } from '@/api/generated/api'
+import { answer, useLegalLinks } from '@/api/generated/api'
 import type { ResponseValues } from '@/api/generated/model'
 import { DayStrip } from '@/components/DayStrip'
 import { GatheringTimes } from '@/components/GatheringTimes'
@@ -11,7 +11,10 @@ import { LastState } from '@/components/LastState'
 import { PageTitle } from '@/components/PageTitle'
 import { Section } from '@/components/Section'
 import { ResponseForm, type SaveResult } from '@/participation/ResponseForm'
+import { oncePerLink } from '@/participation/oncePerLink'
+import { useLinkWait } from '@/participation/useLinkWait'
 import { useProjectPage } from '@/participation/useProjectPage'
+import { useClearedLoadingAnnouncement } from '@/hooks/loadingAnnouncement'
 import { formatDay } from '@/l10n/dates'
 import { joinPlaces, placesWithMonth } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
@@ -26,30 +29,39 @@ import { reloadAfterSave } from '@/lib/reloadAfterSave'
 import { linkTexts } from '@/participation/responseTexts'
 import { Attendees } from './-components/Attendees'
 import { CalendarSection } from './-components/CalendarSection'
+import { ResponseSkeleton } from './-components/ResponseSkeleton'
 import { ResponseSummary } from './-components/ResponseSummary'
-import { invitationQueryKey, useInvitationPage, usePersonalLinkSecret } from './-personalLink'
+import { invitationQueryKey, useInvitationPage } from './-personalLink'
 
-export const Route = createFileRoute('/_public/invitation/')({ component: ResponsePage })
+export const Route = createFileRoute('/_public/invitation/')({ component: oncePerLink(ResponsePage) })
 
 /** What the section of the response shows for one personal link: the form, or the stored response after a save made through it. The values always come from the server. The receipt of the save shows only while the server still reports what was saved. `form` comes from changing a stored response and moves the focus to the question, `answering` keeps the form while the member answers, so a refetch never replaces a draft. Without a choice for the current link the page shows the stored response or, without one, the form. */
 type View = 'form' | 'answering' | { saved: ResponseValues }
 
 /** The page a member reaches through the personal link of an invitation. A link the gathering does not know may be the old link of a gathering that joined a project, which then opens the page of the project. */
-function ResponsePage() {
+function ResponsePage({ secret }: { secret: string }) {
   const translate = useTranslate()
   const { locale } = useLocale()
   const queryClient = useQueryClient()
-  const secret = usePersonalLinkSecret()
   const page = useInvitationPage(secret)
-  const moved = useProjectPage(page.data?.status === 404 ? secret : '')
-  const [chosen, setChosen] = useState<{ secret: string; view: View } | null>(null)
-  if (chosen !== null && chosen.secret !== secret) setChosen(null)
-  const view = chosen?.secret === secret ? chosen.view : null
+  const unknown = page.data?.status === 404
+  const project = useProjectPage(unknown ? secret : '')
+  const moved = project.data?.status === 200
+  const legalLinks = useLegalLinks()
+  const wait = useLinkWait({ loading: secret !== '' && (page.isPending || (unknown && project.isPending)), completing: moved && legalLinks.isPending })
+  const [view, choose] = useState<View | null>(null)
+  useClearedLoadingAnnouncement()
 
-  if (moved.data?.status === 200) return <Navigate to="/project" hash={secret} replace />
-  if (moved.isError && !moved.data) throw moved.error
-  if (page.data?.status === 404 && moved.isPending) return null
-  if (secret === '' || page.data?.status === 404) return <InvalidLink text={translate('invitation-invalid')} />
+  if (!wait.over || moved) {
+    return (
+      <>
+        {wait.skeleton && <ResponseSkeleton />}
+        {wait.over && <Navigate to="/project" hash={secret} replace />}
+      </>
+    )
+  }
+  if (project.isError && !project.data) throw project.error
+  if (secret === '' || unknown) return <InvalidLink text={translate('invitation-invalid')} />
   const data = loadedData(page)
   if (!data) return null
   const { gathering, state, firstName, response, attendees, calendar, instanceTimeZone } = data
@@ -72,7 +84,6 @@ function ResponsePage() {
     return { status: 'failed', failure: messageOfAnswer(result, linkTexts) }
   }
 
-  const choose = (next: View) => setChosen({ secret, view: next })
   const saved = (values: ResponseValues) => choose({ saved: values })
   const change = () => choose('form')
   const editing = view === 'form' || view === 'answering'
@@ -85,7 +96,6 @@ function ResponsePage() {
     return (
       <Section>
         <ResponseForm
-          key={secret}
           question={translate('response-question', { firstName })}
           intro={lastDayToAnswer && <p>{translate('response-last-day', { day: lastDayToAnswer })}</p>}
           visibility={translate('response-visibility')}
@@ -120,7 +130,6 @@ function ResponsePage() {
     return (
       <Section>
         <ResponseForm
-          key={secret}
           question={translate('response-deadline-passed-title')}
           intro={
             <>
@@ -155,29 +164,31 @@ function ResponsePage() {
 
   return (
     <>
-      <LastState key={`last-state-${secret}`} queries={[page]} />
+      <LastState queries={[page]} />
       <Section>
-        <p className="font-heading font-medium text-muted-foreground italic">
+        <p data-part="place" className="font-heading font-medium text-muted-foreground italic">
           {placesWithMonth(gathering, firstDay, locale, translate, translate('place-to-follow'))}
         </p>
-        <PageTitle
-          title={gathering.title}
-          tabTitle={state === 'cancelled' ? translate('invitation-cancelled-tab', { title: gathering.title }) : gathering.title}
-        />
+        <div data-part="title">
+          <PageTitle
+            title={gathering.title}
+            tabTitle={state === 'cancelled' ? translate('invitation-cancelled-tab', { title: gathering.title }) : gathering.title}
+          />
+        </div>
         <div className="mt-3">
-          <DayStrip firstDay={firstDay} lastDay={lastDay} cancelled={state === 'cancelled'} />
+          <DayStrip data-part="days" firstDay={firstDay} lastDay={lastDay} cancelled={state === 'cancelled'} />
         </div>
         <GatheringTimes gathering={gathering} instanceTimeZone={instanceTimeZone} className={cn('mt-2', state === 'cancelled' && 'text-muted-foreground')} />
         {gathering.projectNames.length > 0 && (
           <p className="mt-2 text-sm wrap-anywhere text-muted-foreground">{translate('gathering-part-of', { count: gathering.projectNames.length, names: joinPlaces(gathering.projectNames, locale) })}</p>
         )}
-        {gathering.description && <p className="mt-4 whitespace-pre-line">{gathering.description}</p>}
+        {gathering.description && <p data-part="description" className="mt-4 whitespace-pre-line">{gathering.description}</p>}
       </Section>
       {state === 'open' && open()}
       {state === 'deadlinePassed' && deadlinePassed()}
       {(state === 'cancelled' || state === 'begun' || state === 'ended') && closed(state)}
       {state === 'takenOut' && closed('taken-out')}
-      {calendar && <CalendarSection key={secret} secret={secret} />}
+      {calendar && <CalendarSection secret={secret} />}
       {attendees && <Attendees attendees={attendees} />}
     </>
   )

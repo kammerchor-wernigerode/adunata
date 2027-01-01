@@ -7,13 +7,14 @@ export function projectQueryKey(secret: string) {
   return ['project', secret] as const
 }
 
+export function projectQueryOptions(secret: string) {
+  return withCheckedAnswer({
+    queryKey: projectQueryKey(secret),
+    queryFn: () => projectPage(authorization(secret)),
+  })
+}
+
 /** The project and the gatherings the link with this secret opens, or the 404 of a link that does not work. */
 export function useProjectPage(secret: string) {
-  return useQuery(
-    withCheckedAnswer({
-      queryKey: projectQueryKey(secret),
-      queryFn: () => projectPage(authorization(secret)),
-      enabled: secret !== '',
-    }),
-  )
+  return useQuery({ ...projectQueryOptions(secret), enabled: secret !== '' })
 }

@@ -1,23 +1,30 @@
-import { useQuery } from '@tanstack/react-query'
+import { type QueryClient, useQuery } from '@tanstack/react-query'
+import { useRouter } from '@tanstack/react-router'
 import { withCheckedAnswer } from '@/api/checkedAnswer'
 import { invitationPage } from '@/api/generated/api'
-import { useFragmentSecret } from '@/hooks/useFragmentSecret'
 import { authorization } from '@/participation/personalLink'
-
-/** The secret of the personal link. It leaves the client only in the `Authorization` header. */
-export function usePersonalLinkSecret(): string {
-  return useFragmentSecret()[0]
-}
+import { projectQueryOptions } from '@/participation/useProjectPage'
 
 export function invitationQueryKey(secret: string) {
   return ['invitation', secret] as const
 }
 
 export function useInvitationPage(secret: string) {
+  const router = useRouter()
+
+  async function loadProject(client: QueryClient) {
+    const project = await client.query(projectQueryOptions(secret))
+    if (project.status === 200) await router.loadRouteChunk(router.routesById['/_public/project/'])
+  }
+
   return useQuery(
     withCheckedAnswer({
       queryKey: invitationQueryKey(secret),
-      queryFn: () => invitationPage(authorization(secret)),
+      queryFn: async ({ client }) => {
+        const invitation = await invitationPage(authorization(secret))
+        if (invitation.status === 404) await loadProject(client)
+        return invitation
+      },
       enabled: secret !== '',
     }),
   )

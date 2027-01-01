@@ -284,6 +284,12 @@ const invitation = {
   calendar: false,
   instanceTimeZone: 'Europe/Berlin',
 }
+const invitationWithAllParts = {
+  ...invitation,
+  gathering: { ...invitation.gathering, description: 'Bring your own sheets.' },
+  attendees: { coming: [{ name: 'Ada Lovelace', status: 'accepted' }], declined: 1, pending: 2 },
+  calendar: true,
+}
 const project = {
   name: 'Concerts of the spring',
   description: null,
@@ -296,6 +302,18 @@ const project = {
 for (const viewport of viewports) {
   test.describe(`skeletons of the pages behind a link at ${viewport.width} px`, () => {
     test.use({ viewport })
+
+    test('response page keeps the place of question and answers for a gathering without further lines', async ({ page }) => {
+      const release = await hold(page, 'invitation', invitation)
+      await page.goto('/invitation#secret')
+      await expectShapeKept(page, { frame: frame(page), release, content: page.getByRole('heading', { name: 'Are you coming, Grace?' }) })
+    })
+
+    test('response page keeps the lines of the gathering when a description, a calendar and attendees arrive', async ({ page }) => {
+      const release = await hold(page, 'invitation', invitationWithAllParts)
+      await page.goto('/invitation#secret')
+      await expectShapeKept(page, { frame: frame(page), release, content: page.getByRole('heading', { name: 'Who is coming' }), comesWithAnswer: ['description'] })
+    })
 
     test('page of a project keeps the place of title and span', async ({ page }) => {
       const release = await hold(page, 'project', project)

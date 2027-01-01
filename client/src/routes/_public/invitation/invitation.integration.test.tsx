@@ -12,13 +12,15 @@ import type { InvitationPage, ProjectPage, ProjectPageGathering, ResponseValues 
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { failedText, failure, gone, notAcceptedInForm, withoutReason } from '@/testing/answers'
-import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { focusedHeading, loadingRegion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { renderInBrowser } from '@/testing/browserHistory'
 import { emulateCoarsePointer } from '@/testing/fields'
 import { heldRequest } from '@/testing/heldRequest'
 import { lastStateWarnings, retryIn, warningAbovePage } from '@/testing/lastState'
 import { plain } from '@/testing/plain'
 import { setupApiServer } from '@/testing/server'
 import { isLocked, showSignsAtOnce, spinningControls } from '@/testing/signs'
+import { stopClock } from '@/testing/stoppedClock'
 
 const server = setupApiServer()
 const secret = 'f'.repeat(64)
@@ -109,6 +111,60 @@ function openFragment(target: string) {
   })
 }
 
+function skeleton() {
+  return document.querySelector('main [data-slot="skeleton-frame"]')
+}
+
+function mainText() {
+  return screen.getByRole('main').textContent
+}
+
+function openHeldLink(contactMail?: string) {
+  const clock = stopClock()
+  const invitation = heldRequest('*/api/invitation')
+  const project = heldRequest('*/api/project')
+  server.use(
+    getLegalLinksMockHandler({ contactMail }),
+    http.get('*/api/session', () => new HttpResponse(null, { status: 401 })),
+    invitation.handler,
+    project.handler,
+  )
+  return { clock, invitation, project, ...renderInBrowser(`/invitation#${secret}`) }
+}
+
+function openFragmentInBrowser(target: string) {
+  return act(async () => {
+    const changed = new Promise((resolve) => window.addEventListener('hashchange', resolve, { once: true }))
+    window.location.hash = target
+    await changed
+  })
+}
+
+function projectTitle() {
+  return screen.findByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })
+}
+
+function movedAnswer() {
+  return HttpResponse.json(movedProject(null))
+}
+
+function recordMain() {
+  const seen: string[] = []
+  const note = () => {
+    const content = document.querySelector('main')?.childElementCount ? 'content' : 'empty'
+    const now = skeleton() ? 'skeleton' : content
+    if (seen.at(-1) !== now) seen.push(now)
+  }
+  const observer = new MutationObserver(note)
+  observer.observe(document.body, { childList: true, subtree: true })
+  onTestFinished(() => observer.disconnect())
+  return seen
+}
+
+function paul() {
+  return HttpResponse.json({ ...page, firstName: 'Paul' })
+}
+
 function formAlert() {
   return within(screen.getByRole('form')).getByRole('alert')
 }
@@ -123,8 +179,26 @@ function gatheringOf(firstDay: string, lastDay: string): InvitationPage {
 
 describe('response page', () => {
   it('sends the secret only in the Authorization header', async () => {
+    const logged = (['log', 'info', 'warn', 'error', 'debug'] as const).map((method) => vi.spyOn(console, method))
+    onTestFinished(() => logged.forEach((spy) => spy.mockRestore()))
+    const addresses: string[] = []
+    const record = ({ request }: { request: Request }) => void addresses.push(request.url)
+    server.events.on('request:start', record)
+    onTestFinished(() => server.events.removeListener('request:start', record))
+    const clock = stopClock()
     const { requests, container } = openLink(() => HttpResponse.json(page))
+    const invitation = heldRequest('*/api/invitation')
+    server.use(http.get('*/api/invitation', ({ request }) => void requests.push(request)), invitation.handler)
+    await invitation.asked()
+    await clock.pass(1000)
+    expect(skeleton()).toBeTruthy()
+    invitation.answer(HttpResponse.json(page))
+    await clock.pass(500)
     const heading = await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })
+    expect(addresses.filter((address) => address.includes(secret))).toEqual([])
+    const stored = [localStorage, sessionStorage].flatMap((storage) => Object.entries<string>(storage).flat())
+    const messages = logged.flatMap((spy) => spy.mock.calls).map((values: unknown[]) => values.map(String).join(' '))
+    expect([...stored, ...messages].filter((text) => text.includes(secret))).toEqual([])
     const first = heading.closest('section')!
     expect(first.textContent).toMatch(/^Drübeck Abbey, March 2027Rehearsal weekend.*We rehearse the April programme\.$/)
     expect(within(first).getByRole('img', { name: /March/ })).toBeTruthy()
@@ -1714,5 +1788,215 @@ describe('response page that fails to load again', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'This link is not valid' })).toBeTruthy()
     expect(screen.queryByRole('form')).toBeNull()
     expect(lastStateWarnings()).toHaveLength(0)
+  })
+})
+
+describe('wait of the response page', () => {
+  it('keeps the main area empty below the header until an answer within the second', async () => {
+    const { clock, invitation } = openHeldLink()
+    await invitation.asked()
+    await clock.pass(900)
+    expect(screen.getByRole('combobox', { name: 'Language' })).toBeTruthy()
+    expect(screen.getByRole('main').childElementCount).toBe(0)
+    invitation.answer(HttpResponse.json(page))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })).toBeTruthy()
+    expect(loadingRegion().textContent).toBe('')
+  })
+
+  it.each([
+    { answer: () => HttpResponse.json(page), heading: 'Rehearsal weekend' },
+    { answer: () => failure(), heading: 'The page is not loading right now' },
+    { answer: () => gone(), heading: 'This link is not valid' },
+  ])('keeps an announced skeleton of two cards for 500 ms before "$heading"', async ({ answer, heading }) => {
+    silenceProvokedErrors('The API answered with status 500')
+    const { clock, invitation } = openHeldLink()
+    server.use(http.get('*/api/project', gone))
+    await invitation.asked()
+    await clock.pass(999)
+    expect(skeleton()).toBeNull()
+    await clock.pass(1)
+    expect(skeleton()!.querySelectorAll('section')).toHaveLength(2)
+    expect([...skeleton()!.querySelectorAll('section')].map((card) => card.querySelectorAll('[data-slot="skeleton"]').length)).toEqual([3, 4])
+    expect(loadingRegion().textContent).toBe('The page is loading.')
+    await clock.pass(100)
+    invitation.answer(answer())
+    await clock.pass(399)
+    expect(skeleton()).toBeTruthy()
+    await clock.pass(1)
+    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeTruthy()
+    expect(skeleton()).toBeNull()
+  })
+
+  it('shows a failure within the second at once', async () => {
+    silenceProvokedErrors('The API answered with status 500')
+    const { clock, invitation } = openHeldLink()
+    await invitation.asked()
+    await clock.pass(200)
+    invitation.answer(failure())
+    expect(await screen.findByRole('heading', { level: 1, name: 'The page is not loading right now' })).toBeTruthy()
+    expect(skeleton()).toBeNull()
+  })
+
+  it('leaves the focus where it was when the skeleton appears and when the page replaces it', async () => {
+    const { clock, invitation } = openHeldLink()
+    await invitation.asked()
+    await clock.pass(1000)
+    expect(skeleton()).toBeTruthy()
+    expect(document.activeElement).toBe(document.body)
+    const language = screen.getByRole('combobox', { name: 'Language' })
+    act(() => language.focus())
+    invitation.answer(HttpResponse.json(page))
+    await clock.pass(500)
+    await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })
+    expect(document.activeElement).toBe(language)
+    expect(focusedHeading()).toBeUndefined()
+  })
+})
+
+describe('wait for another link in the same tab', () => {
+  const other = 'e'.repeat(64)
+
+  it('starts a new second with an empty main area and shows held data at once after the return', async () => {
+    const { clock, invitation } = openHeldLink()
+    await invitation.asked()
+    await clock.pass(1000)
+    invitation.answer(HttpResponse.json(page))
+    await clock.pass(500)
+    await screen.findByRole('heading', { level: 2, name: 'Are you coming, Clara?' })
+    expect(loadingRegion().textContent).toBe('Everything is loaded.')
+    await openFragmentInBrowser(other)
+    expect(screen.getByRole('main').childElementCount).toBe(0)
+    expect(loadingRegion().textContent).toBe('')
+    await clock.pass(999)
+    expect(skeleton()).toBeNull()
+    await clock.pass(1)
+    expect(skeleton()).toBeTruthy()
+    await openFragmentInBrowser(secret)
+    expect(screen.getByRole('heading', { level: 2, name: 'Are you coming, Clara?' })).toBeTruthy()
+    expect(skeleton()).toBeNull()
+  })
+
+  it('shows a second link that answers within its own second without a skeleton', async () => {
+    const { clock, invitation } = openHeldLink()
+    await invitation.asked()
+    invitation.answer(HttpResponse.json(page))
+    await screen.findByRole('heading', { level: 2, name: 'Are you coming, Clara?' })
+    await clock.pass(5000)
+    await openFragmentInBrowser(other)
+    await waitFor(() => expect(invitation.count()).toBe(2))
+    await clock.pass(900)
+    expect(screen.getByRole('main').childElementCount).toBe(0)
+    invitation.answer(paul())
+    expect(await screen.findByRole('heading', { level: 2, name: 'Are you coming, Paul?' })).toBeTruthy()
+  })
+
+  it('takes the skeleton of the first link away and ignores its late answer', async () => {
+    const { clock } = openHeldLink()
+    const [first, second] = [heldRequest('*/api/invitation'), heldRequest('*/api/invitation')]
+    server.use(http.get('*/api/invitation', (info) => (info.request.headers.get('authorization') === `Bearer ${secret}` ? undefined : second.handler.run({ ...info, requestId: 'second' }).then((result) => result?.response))), first.handler)
+    await first.asked()
+    await clock.pass(1000)
+    expect(skeleton()).toBeTruthy()
+    await openFragmentInBrowser(other)
+    expect(screen.getByRole('main').childElementCount).toBe(0)
+    first.answer(HttpResponse.json(page))
+    await clock.pass(999)
+    expect(screen.getByRole('main').childElementCount).toBe(0)
+    await clock.pass(1)
+    expect(skeleton()).toBeTruthy()
+    expect(mainText()).not.toContain('Rehearsal weekend')
+  })
+
+  it('gives a second link after a failed first one a second of its own in place of the notice', async () => {
+    silenceProvokedErrors('The API answered with status 500')
+    const { clock, invitation } = openHeldLink()
+    await invitation.asked()
+    invitation.answer(failure())
+    await screen.findByRole('heading', { level: 1, name: 'The page is not loading right now' })
+    await clock.pass(5000)
+    await openFragmentInBrowser(other)
+    await waitFor(() => expect(invitation.count()).toBe(2))
+    expect(screen.getByRole('main').childElementCount).toBe(0)
+    await clock.pass(999)
+    expect(screen.getByRole('main').childElementCount).toBe(0)
+    await clock.pass(1)
+    expect(skeleton()).toBeTruthy()
+    invitation.answer(paul())
+    await clock.pass(500)
+    expect(await screen.findByRole('heading', { level: 2, name: 'Are you coming, Paul?' })).toBeTruthy()
+  })
+})
+
+describe('wait for a gathering that moved into a project', () => {
+  it('opens the project without a skeleton when all answers arrive within the second', async () => {
+    const { clock, invitation, project } = openHeldLink('orga@example.org')
+    const legalLinks = heldRequest('*/api/legal-links')
+    server.use(legalLinks.handler)
+    const seen = recordMain()
+    await invitation.asked()
+    await clock.pass(400)
+    invitation.answer(gone())
+    await project.asked()
+    await clock.pass(400)
+    project.answer(HttpResponse.json({ ...movedProject(null), inLineUp: true }))
+    await clock.pass(100)
+    expect(screen.getByRole('main').childElementCount).toBe(0)
+    legalLinks.answer(HttpResponse.json({ contactMail: 'orga@example.org' }))
+    await projectTitle()
+    expect(screen.getByRole('link', { name: 'orga@example.org' })).toBeTruthy()
+    expect(seen).not.toContain('skeleton')
+  })
+
+  it('keeps one clock and one skeleton until the page of a slow project replaces it', async () => {
+    const { clock, invitation, project, router } = openHeldLink()
+    const seen = recordMain()
+    await invitation.asked()
+    await clock.pass(900)
+    invitation.answer(gone())
+    await project.asked()
+    await clock.pass(100)
+    const standing = skeleton()
+    expect(standing).toBeTruthy()
+    await clock.pass(100)
+    project.answer(movedAnswer())
+    await clock.pass(399)
+    expect(skeleton()).toBe(standing)
+    await clock.pass(1)
+    await projectTitle()
+    expect(router.state.location.pathname).toBe('/project')
+    expect(seen.slice(seen.indexOf('skeleton'))).toEqual(['skeleton', 'content'])
+  })
+
+  it('keeps the same skeleton when the link turns out to be unknown while it stands', async () => {
+    const { clock, invitation, project } = openHeldLink()
+    const seen = recordMain()
+    await invitation.asked()
+    await clock.pass(1000)
+    await clock.pass(500)
+    const standing = skeleton()
+    invitation.answer(gone())
+    await project.asked()
+    await clock.pass(2000)
+    expect(skeleton()).toBe(standing)
+    project.answer(movedAnswer())
+    await projectTitle()
+    expect(seen.slice(seen.indexOf('skeleton'))).toEqual(['skeleton', 'content'])
+  })
+
+  it('keeps the notice without a skeleton until a retry leads to the project', async () => {
+    silenceProvokedErrors('The API answered with status 500')
+    const { clock, invitation, project } = openHeldLink()
+    await invitation.asked()
+    invitation.answer(failure())
+    const notice = await screen.findByRole('heading', { level: 1, name: 'The page is not loading right now' })
+    await userEvent.setup({ advanceTimers: clock.pass }).click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(invitation.count()).toBe(2))
+    invitation.answer(gone())
+    await project.asked()
+    await clock.pass(2000)
+    expect(document.contains(notice)).toBe(true)
+    expect(skeleton()).toBeNull()
+    project.answer(movedAnswer())
+    await projectTitle()
   })
 })
