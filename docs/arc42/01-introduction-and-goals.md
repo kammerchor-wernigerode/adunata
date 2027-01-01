@@ -29,7 +29,7 @@ The goals are ordered by priority.
 |Priority|Goal|What it means for Adunata|
 |-|-|-|
 |1|Operability|An operator without operations experience installs, configures, updates and monitors an instance by following the documentation.|
-|2|Data protection and security|Adunata stores only the personal data that gatherings need, shows each person only what their role allows and keeps secrets and invitation links out of logs and storage.|
+|2|Data protection and security|Adunata stores only the personal data that gatherings and the planning of projects need, shows each person only what their role allows and keeps secrets and invitation links out of logs and storage.|
 |3|Reliability|An action either completes or changes nothing, also when it touches several parts of the server. Two people who change the same data at the same time never lose a change. A technical error reaches the person only as an identifier and leaves one entry in the log.|
 |4|Maintainability|A change stays inside the building block that owns the rule. Rules run in tests without a service. A maintainer or a coding agent finds the place of a rule from the documentation and from the path of a file.|
 |5|Accessibility|Members and organizers use every function with a keyboard, a screen reader or enlarged text, also on a phone.|
