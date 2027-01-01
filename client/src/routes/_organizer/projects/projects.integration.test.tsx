@@ -7,7 +7,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { getListLineUpQueryKey } from '@/api/generated/api'
+import { getListGatheringsQueryKey, getListLineUpQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringCountsMockHandler,
@@ -33,6 +33,7 @@ import { resultRendered } from '@/lib/resultRendered'
 import { failedText, failure as serverFailure, gone, refusal } from '@/testing/answers'
 import { closeQuestion, confirmQuestion, expectFailureInQuestion, focusedHeading, followDestination, openQuestion, pressSkipLink, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { chooseToday } from '@/testing/fields'
+import { heldRequest } from '@/testing/heldRequest'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { notFoundAheadOfGathering, setupApiServer } from '@/testing/server'
 import { isLocked, labelOf } from '@/testing/signs'
@@ -573,6 +574,24 @@ describe('deletion of a project', () => {
     act(() => router.history.back())
     await screen.findByRole('heading', { level: 1, name: 'Gatherings' })
     expect(screen.queryByText('Weihnachtsoratorium was deleted.')).toBeNull()
+  })
+
+  it('opens the gathering list without the project while the list loads again', async () => {
+    signedIn()
+    const probe: Gathering = { id: 5, title: 'Probe', places: [], placesProbable: false, daysProbable: false, description: null, start: { date: '2099-12-05' }, end: { date: '2099-12-05' }, cancelled: false, deadlinePassed: false, begun: false, ended: false, projectIds: [7], projects: [{ id: 7, name: 'Weihnachtsoratorium' }] }
+    const before = { upcoming: [{ gathering: probe, counts: pendingInvitations(0) }], past: [], projects: [{ ...oratorio, gatheringCount: 1 }, { ...oratorio, id: 8, name: 'Passion' }] }
+    const list = heldRequest('*/api/gatherings')
+    const { queryClient } = renderApp('/projects/7/edit')
+    await screen.findByRole('button', { name: 'Delete project' })
+    queryClient.setQueryData(getListGatheringsQueryKey(), { status: 200, data: before, headers: new Headers() })
+    server.use(list.handler)
+    await confirmQuestion('Delete project')
+    await screen.findByText('Weihnachtsoratorium was deleted.')
+    expect(list.count()).toBe(1)
+    expect(screen.getByRole('link', { name: 'Passion' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Weihnachtsoratorium' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Probe' })).toBeTruthy()
+    list.answer(HttpResponse.json({ upcoming: [], past: [], projects: [] }))
   })
 
   it('treats a project already gone as deleted and forgets it', async () => {

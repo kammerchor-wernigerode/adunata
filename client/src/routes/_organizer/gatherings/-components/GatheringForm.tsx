@@ -50,6 +50,7 @@ import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAn
 import { schemaResolver } from '@/lib/schemaCheck'
 import { finished, orFallback } from '@/lib/succeeded'
 import { ChangeMailQuestion } from './ChangeMailQuestion'
+import { changeListedGathering } from './changeListedGathering'
 import { LabelledCheckbox } from './LabelledCheckbox'
 import { JoinCheckStep } from './JoinCheckStep'
 import { PlacesField, type PlacesFieldHandle } from './PlacesField'
@@ -377,6 +378,7 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
 
   async function settle(result: changeGatheringResponse | createGatheringResponse, values: GatheringInput, addAnother: boolean, fromStep: boolean) {
     if (result.status === 200 || result.status === 201) {
+      changeListedGathering(queryClient, result.data)
       void reloadGatherings()
       await changeOverviewRows(queryClient, result.data.id, (row) => withReminder(row, result.data))
       await queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(result.data.id) })

@@ -23,6 +23,7 @@ import {
 import type { Gathering, GatheringInput, ListedProject } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import { renderApp, violations } from '@/testing/app'
+import { heldRequest } from '@/testing/heldRequest'
 import { pendingInvitations } from '@/testing/pendingInvitations'
 import { notFoundAheadOfGathering, recordRequests, setupApiServer } from '@/testing/server'
 
@@ -192,6 +193,20 @@ describe('way back of a form opened from a row', () => {
     expect(history.location.pathname).toBe('/gatherings')
     expect(screen.getByRole('link', { name: 'Probe' })).toBeTruthy()
     expect(requests.filter((request) => !request.startsWith('GET'))).toEqual([])
+  })
+
+  it('saves to the gathering list with the new title while the list loads again', async () => {
+    serve()
+    await openFromRow('/gatherings')
+    await rename()
+    const list = heldRequest('*/api/gatherings')
+    server.use(list.handler)
+    await press('Save')
+    await expectFocusedNotice()
+    await list.asked()
+    expect(screen.getByRole('link', { name: 'Generalprobe' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Probe' })).toBeNull()
+    list.answer(HttpResponse.json({ upcoming: [], past: [], projects: [] }))
   })
 
   it('cancels to the gathering list after a reload of the form', async () => {
