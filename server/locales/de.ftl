@@ -831,6 +831,10 @@ member-mail = Mailadresse
 member-language = Sprache der Mails
 member-section = Register
 member-section-none = Kein Register
+member-sheet-music = Notenform
+member-sheet-music-none = Keine Angabe
+member-sheet-music-paper = Papier
+member-sheet-music-digital = Digital
 member-status = Status
 member-active = Aktiv
 member-inactive = Inaktiv
@@ -1063,6 +1067,10 @@ line-up-inactive = { $count ->
         [one] davon eines inaktiv
        *[other] davon { $count } inaktiv
     }
+line-up-sheet-music = Noten: { $parts }
+line-up-sheet-music-paper = { $count } auf Papier
+line-up-sheet-music-digital = { $count } digital
+line-up-sheet-music-none = { $count } ohne Angabe
 line-up-set = Mitwirkende festlegen
 line-up-remind = Mitwirkende erinnern ({ $count })
 line-up-remind-title = Mitwirkende erinnern?

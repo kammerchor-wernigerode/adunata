@@ -91,6 +91,7 @@ export * from './setting';
 export * from './settingChange';
 export * from './settingChanges';
 export * from './settingSource';
+export * from './sheetMusicForm';
 export * from './shortlistChange';
 export * from './shortlistedMember';
 export * from './signedInOrganizer';

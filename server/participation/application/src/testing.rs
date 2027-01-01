@@ -184,6 +184,7 @@ impl Ports {
             mail: format!("{id}@example.org"),
             language: "de".to_owned(),
             section: Some(SectionId(1)),
+            sheet_music_form: None,
             active,
         });
         self

@@ -19,6 +19,7 @@ mod tests {
                 mail: "member@example.org".to_owned(),
                 language: "en".to_owned(),
                 section: None,
+                sheet_music_form: None,
                 active: true,
             },
             standing: Standing {
@@ -347,11 +348,11 @@ mod integration {
     }
 
     #[tokio::test]
-    async fn personal_link_holds_no_section() {
+    async fn personal_link_holds_neither_section_nor_sheet_music_form() {
         let database = fresh_database().await;
         let pool = database.pool();
         let secret = invited(&pool, 10, 12).await;
-        sqlx::query("WITH alto AS (INSERT INTO roster.sections (name, position) VALUES ('Alto', 1) RETURNING id) UPDATE roster.members SET section_id = (SELECT id FROM alto) WHERE first_name = 'Clara'")
+        sqlx::query("WITH alto AS (INSERT INTO roster.sections (name, position) VALUES ('Alto', 1) RETURNING id) UPDATE roster.members SET section_id = (SELECT id FROM alto), sheet_music_form = 'digital' WHERE first_name = 'Clara'")
             .execute(&pool)
             .await
             .unwrap();
@@ -359,15 +360,16 @@ mod integration {
         assert_eq!(status, StatusCode::OK);
         let text = page.to_string();
         assert!(!text.contains("sectionId"), "{text}");
+        assert!(!text.contains("sheetMusicForm"), "{text}");
         assert!(!text.contains("Alto"), "{text}");
     }
 
     #[tokio::test]
-    async fn attendees_hold_no_section() {
+    async fn attendees_hold_neither_section_nor_sheet_music_form() {
         let database = fresh_database().await;
         let pool = database.pool();
         let secret = gathering_with(&pool, &[("Anna", Some("accepted"), None)]).await;
-        sqlx::query("WITH alto AS (INSERT INTO roster.sections (name, position) VALUES ('Alto', 1) RETURNING id) UPDATE roster.members SET section_id = (SELECT id FROM alto)")
+        sqlx::query("WITH alto AS (INSERT INTO roster.sections (name, position) VALUES ('Alto', 1) RETURNING id) UPDATE roster.members SET section_id = (SELECT id FROM alto), sheet_music_form = 'digital'")
             .execute(&pool)
             .await
             .unwrap();
@@ -375,6 +377,7 @@ mod integration {
         let text = page["attendees"].to_string();
         assert!(text.contains("Anna"), "{text}");
         assert!(!text.contains("section"), "{text}");
+        assert!(!text.contains("sheetMusicForm"), "{text}");
         assert!(!text.contains("Alto"), "{text}");
     }
 

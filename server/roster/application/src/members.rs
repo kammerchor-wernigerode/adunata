@@ -1,5 +1,6 @@
 use roster_domain::{
     Language, MailAddress, Member, MemberDetails, MemberEvent, MemberId, PersonName, SectionId,
+    SheetMusicForm,
 };
 use use_case::{Failure, Transactions, finish};
 
@@ -17,6 +18,7 @@ pub struct MemberView {
     pub language: String,
     pub active: bool,
     pub section: Option<SectionId>,
+    pub sheet_music_form: Option<SheetMusicForm>,
 }
 
 impl From<&Member> for MemberView {
@@ -30,6 +32,7 @@ impl From<&Member> for MemberView {
             language: details.language.as_str().to_owned(),
             active: member.is_active(),
             section: details.section,
+            sheet_music_form: details.sheet_music_form,
         }
     }
 }
@@ -257,6 +260,7 @@ pub async fn admit_member_in<C: Send, R: MemberRepository<C>, E: MemberEvents<C>
         mail: applicant.mail.clone(),
         language: applicant.language,
         section: None,
+        sheet_music_form: None,
     };
     match members.insert(connection, &details, true).await? {
         Ok(member) => Ok(Ok(MemberView::from(&member))),

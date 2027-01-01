@@ -501,6 +501,48 @@ describe('member form', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/members/2'))
   })
 
+  describe('sheet music', () => {
+    it('stores the chosen form and follows the section', async () => {
+      signedIn(undefined, voices)
+      const body = saved()
+      const { container } = renderApp('/members/2')
+      const section = await screen.findByLabelText('Section')
+      const select = screen.getByLabelText('Sheet music')
+      expect(select.textContent).toBe('Not specified')
+      expect(section.compareDocumentPosition(select) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(select.hasAttribute('aria-describedby')).toBe(false)
+      const options = (await openSelect(select)).getAllByRole('option').map((option) => option.textContent)
+      await userEvent.keyboard('{Escape}')
+      expect(options).toEqual(['Not specified', 'Paper', 'Digital'])
+      expect(await violations(container)).toEqual([])
+      await chooseOption(select, 'Digital')
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      expect((await body).sheetMusicForm).toBe('digital')
+      expect((['member-sheet-music', 'member-sheet-music-none', 'member-sheet-music-paper', 'member-sheet-music-digital'] as const).map((id) => deutsch(id))).toEqual(['Notenform', 'Keine Angabe', 'Papier', 'Digital'])
+    })
+
+    it('shows the stored form and removes it', async () => {
+      signedIn([{ ...clara, sheetMusicForm: 'paper' }])
+      const body = saved()
+      renderApp('/members/2')
+      const select = await screen.findByLabelText('Sheet music')
+      expect(select.textContent).toBe('Paper')
+      await chooseOption(select, 'Not specified')
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      expect((await body).sheetMusicForm).toBeNull()
+    })
+
+    it('follows the language on the form of a new member without sections', async () => {
+      signedIn()
+      renderApp('/members/new')
+      const language = await screen.findByLabelText('Language of mail')
+      const select = screen.getByLabelText('Sheet music')
+      expect(select.textContent).toBe('Not specified')
+      expect(screen.queryByLabelText('Section')).toBeNull()
+      expect(language.compareDocumentPosition(select) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+  })
+
   describe('section', () => {
     it('offers the sections in their order after the language', async () => {
       signedIn(undefined, voices)

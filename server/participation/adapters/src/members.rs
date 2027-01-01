@@ -1,4 +1,6 @@
-use participation_application::{Member, MemberId, MemberOrder, Members, Section, SectionId};
+use participation_application::{
+    Member, MemberId, MemberOrder, Members, Section, SectionId, SheetMusicForm,
+};
 use roster_application::{
     MemberQueries, MemberView, SectionRepository, active_members_in,
     hold_members_against_deletion_in, hold_members_in, members_in, sections_in,
@@ -8,6 +10,13 @@ use use_case::Failure;
 
 use crate::Contexts;
 
+fn form(form: roster_application::SheetMusicForm) -> SheetMusicForm {
+    match form {
+        roster_application::SheetMusicForm::Paper => SheetMusicForm::Paper,
+        roster_application::SheetMusicForm::Digital => SheetMusicForm::Digital,
+    }
+}
+
 fn member(view: MemberView) -> Member {
     Member {
         id: view.id,
@@ -16,6 +25,7 @@ fn member(view: MemberView) -> Member {
         mail: view.mail,
         language: view.language,
         section: view.section.map(|section| SectionId(section.0)),
+        sheet_music_form: view.sheet_music_form.map(form),
         active: view.active,
     }
 }

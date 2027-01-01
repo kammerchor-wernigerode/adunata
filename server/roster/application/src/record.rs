@@ -1,7 +1,7 @@
 use time::OffsetDateTime;
 use use_case::Failure;
 
-use crate::{MemberId, MemberQueries, OrganizerProof, SectionView};
+use crate::{MemberId, MemberQueries, OrganizerProof, SectionView, SheetMusicForm};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MemberRecord {
@@ -12,6 +12,7 @@ pub struct MemberRecord {
     pub language: String,
     pub active: bool,
     pub section: Option<SectionView>,
+    pub sheet_music_form: Option<SheetMusicForm>,
     pub created_at: OffsetDateTime,
 }
 

@@ -578,6 +578,7 @@ mod tests {
             language: "de".to_owned(),
             active: true,
             section: None,
+            sheet_music_form: None,
         };
         let gathering = PlannedGathering {
             times: None,

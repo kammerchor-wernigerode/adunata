@@ -138,11 +138,15 @@ mod integration {
         }
 
         async fn root(&self) -> Value {
+            self.stored(&json!(self.root)).await
+        }
+
+        async fn stored(&self, id: &Value) -> Value {
             let (_, list) = self.send("GET", "/api/members", &Value::Null).await;
             list.as_array()
                 .unwrap()
                 .iter()
-                .find(|member| member["id"] == self.root)
+                .find(|member| member["id"] == *id)
                 .unwrap()
                 .clone()
         }
@@ -241,6 +245,58 @@ mod integration {
                 .active_mail_addresses()
                 .await
                 .contains(&"Ada@Example.org".to_owned())
+        );
+    }
+
+    #[tokio::test]
+    async fn sheet_music_form_is_stored_changed_and_removed() {
+        let instance = instance().await;
+        assert_eq!(
+            instance.root().await.get("sheetMusicForm"),
+            Some(&Value::Null)
+        );
+        let mut ada = ada();
+        ada["sheetMusicForm"] = json!("paper");
+        let mut ada = instance.add(&ada).await;
+        assert_eq!(ada["sheetMusicForm"], "paper");
+
+        ada["sheetMusicForm"] = json!("digital");
+        let (status, changed) = instance.change(&ada).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(changed["sheetMusicForm"], "digital");
+
+        let section = json!({ "name": "Alto", "memberIds": [ada["id"]] });
+        let (status, _) = instance.send("POST", "/api/sections", &section).await;
+        assert_eq!(status, StatusCode::CREATED);
+        let stored = instance.stored(&ada["id"]).await;
+        assert!(stored["sectionId"].is_i64(), "{stored}");
+        assert_eq!(stored["sheetMusicForm"], "digital");
+
+        ada.as_object_mut().unwrap().remove("sheetMusicForm");
+        let (status, _) = instance.change(&ada).await;
+        assert_eq!(status, StatusCode::OK);
+        let stored = instance.stored(&ada["id"]).await;
+        assert_eq!(stored["sheetMusicForm"], Value::Null);
+    }
+
+    #[tokio::test]
+    async fn unknown_sheet_music_form_stores_nothing() {
+        let instance = instance().await;
+        let mut added = instance.add(&ada()).await;
+        added["sheetMusicForm"] = json!("both");
+        added["firstName"] = json!("Augusta");
+        let (status, _) = instance.change(&added).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(instance.stored(&added["id"]).await["firstName"], "Ada");
+
+        added["mail"] = json!("augusta@example.org");
+        let (status, _) = instance.send("POST", "/api/members", &added).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(
+            !instance
+                .active_mail_addresses()
+                .await
+                .contains(&"augusta@example.org".to_owned())
         );
     }
 
@@ -692,7 +748,7 @@ mod integration {
             mail: text("mail"),
             language: text("language"),
         };
-        member_details(&input, member["sectionId"].as_i64(), &Catalogs).unwrap()
+        member_details(&input, member["sectionId"].as_i64(), None, &Catalogs).unwrap()
     }
 
     async fn deactivate_through_roster(

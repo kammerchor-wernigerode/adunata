@@ -2968,6 +2968,16 @@
               }
             ]
           },
+          "sheetMusicForm": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SheetMusicForm"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -4062,6 +4072,16 @@
             ],
             "format": "int64"
           },
+          "sheetMusicForm": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SheetMusicForm"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "active": {
             "type": "boolean"
           },
@@ -4214,6 +4234,17 @@
             ],
             "format": "int64",
             "description": "The section the member belongs to, if any. Only organizers see it."
+          },
+          "sheetMusicForm": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SheetMusicForm",
+                "description": "The form in which the member uses sheet music, if specified. Only organizers see it."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -4260,6 +4291,16 @@
               "null"
             ],
             "format": "int64"
+          },
+          "sheetMusicForm": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SheetMusicForm"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "newLinks": {
             "type": [
@@ -4436,6 +4477,16 @@
               "null"
             ],
             "format": "int64"
+          },
+          "sheetMusicForm": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SheetMusicForm"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -5144,6 +5195,14 @@
           "operator",
           "database",
           "default"
+        ]
+      },
+      "SheetMusicForm": {
+        "type": "string",
+        "description": "The form in which a member uses sheet music.",
+        "enum": [
+          "paper",
+          "digital"
         ]
       },
       "ShortlistChange": {

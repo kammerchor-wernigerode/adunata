@@ -69,5 +69,5 @@ pub use suppliers::{
     Clock, Instance, InvitationMailKind, JoinObstacle, JoinRefusal, KeptAnswer, Mail, MailSubject,
     Mails, Member, MemberOrder, Members, Messages, NamedProject, NewestMail, PlannedGathering,
     PlannedProject, PlannedTime, PlannedTimes, ProjectMailKind, Revision, Schedule, Secret,
-    Secrets, Section, SectionId, Suppliers, ZoneRule,
+    Secrets, Section, SectionId, SheetMusicForm, Suppliers, ZoneRule,
 };

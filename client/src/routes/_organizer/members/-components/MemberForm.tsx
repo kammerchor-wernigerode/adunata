@@ -30,7 +30,7 @@ import { memberSchema, type MemberValues } from './memberSchema'
 import { memberTexts } from './memberTexts'
 import { NewLinksQuestion } from './NewLinksQuestion'
 
-const fields = ['firstName', 'lastName', 'mail', 'language', 'active', 'organizer', 'sectionId'] as const
+const fields = ['firstName', 'lastName', 'mail', 'language', 'active', 'organizer', 'sectionId', 'sheetMusicForm'] as const
 
 type MemberFormProps = { member?: Member; organizer?: boolean; onDeleteQuestionChange?: (open: boolean) => void }
 
@@ -63,7 +63,7 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
   const sections = loadedSections ?? []
   const sectionsMissing = !loadedSections && failedToLoad(sectionsQuery)
   const form = useForm<MemberValues>({
-    defaultValues: { firstName: '', lastName: '', mail: '', language: 'de', active: true, sectionId: null, ...member, organizer: shownRole },
+    defaultValues: { firstName: '', lastName: '', mail: '', language: 'de', active: true, sectionId: null, sheetMusicForm: null, ...member, organizer: shownRole },
     resolver: schemaResolver(memberSchema),
     shouldFocusError: false,
   })
@@ -262,6 +262,29 @@ export function MemberForm({ member, organizer = false, onDeleteQuestionChange }
                   {errorOf('sectionId')}
                 </Field>
               )}
+              <Field data-invalid={errors.sheetMusicForm ? true : undefined}>
+                <FieldLabel htmlFor={`${id}-sheetMusicForm`}>{translate('member-sheet-music')}</FieldLabel>
+                <Controller
+                  control={form.control}
+                  name="sheetMusicForm"
+                  render={({ field: { ref, value, onChange } }) => (
+                    <SelectField
+                      ref={ref}
+                      id={`${id}-sheetMusicForm`}
+                      label={translate('member-sheet-music')}
+                      value={value ?? ''}
+                      onChange={(chosen) => onChange(chosen === '' ? null : chosen)}
+                      options={[
+                        { value: '', label: translate('member-sheet-music-none') },
+                        { value: 'paper', label: translate('member-sheet-music-paper') },
+                        { value: 'digital', label: translate('member-sheet-music-digital') },
+                      ]}
+                      {...described('sheetMusicForm')}
+                    />
+                  )}
+                />
+                {errorOf('sheetMusicForm')}
+              </Field>
               {member && (
                 <>
                   <Field orientation="horizontal" data-invalid={errors.active ? true : undefined}>

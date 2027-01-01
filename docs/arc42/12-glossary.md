@@ -4,12 +4,13 @@
 |-|-|-|
 |Ensemble|all|A choir or an instrumental ensemble that uses Adunata.|
 |Member|Roster|A person who belongs to an ensemble and can be invited to gatherings. A member has a first and a last name, a mail address that no other member has in any case, a language for mail and is active or inactive. Only active members receive new invitations.|
-|Member|Participation|Someone who stands at a gathering. Participation knows a member by its identifier and asks Roster for names and sections.|
+|Member|Participation|Someone who stands at a gathering. Participation knows a member by its identifier and asks Roster for names, sections and sheet music forms.|
 |Member|Access|Someone who may sign in. Access knows a member by its identifier and the organizer role and asks Roster for everything else.|
 |Member|Delivery|A recipient of a mail, with a mail address and a name.|
 |Organizer|Access|An active member with the organizer role. Organizers keep the member list, create gatherings and invite members.|
 |Organizer role|Access|The right to use organizer functions. Organizers grant it to active members and revoke it. An instance always keeps at least one active organizer.|
 |Section|Roster|A voice or instrument group of an ensemble, such as alto or first violin. German calls it Register. Organizers keep the sections with unique names in an order they set.|
+|Sheet music form|Roster|Whether a member uses sheet music on paper or digitally. German calls it Notenform. It holds for every project, and only organizers see it. Without an entry it is not specified.|
 |Gathering|Planning|A continuous span of one or more days on which an ensemble meets to rehearse or to give concerts, such as a rehearsal weekend, a rehearsal camp during the week or a concert.|
 |Invitation|Participation|The request to one member to attend one gathering. An invitation gets its own personal link with its first mail, with a mail of a project that names its gathering or with the first answer of its member through a link to a project. Until then it is not notified yet.|
 |Organizer session|Access|The signed-in state of an organizer in one browser. It ends after 14 days, on sign-out or when the member loses the role or is deactivated.|

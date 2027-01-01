@@ -14,6 +14,12 @@ pub struct Section {
     pub name: String,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SheetMusicForm {
+    Paper,
+    Digital,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Member {
     pub id: MemberId,
@@ -22,6 +28,7 @@ pub struct Member {
     pub mail: String,
     pub language: String,
     pub section: Option<SectionId>,
+    pub sheet_music_form: Option<SheetMusicForm>,
     pub active: bool,
 }
 

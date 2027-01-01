@@ -734,7 +734,8 @@ export const ListMembersResponseItem = zod.object({
   "mail": zod.string(),
   "language": zod.string().describe('Language of the member\'s mail, `de` or `en`.'),
   "active": zod.boolean(),
-  "sectionId": zod.int().nullish().describe('The section the member belongs to, if any. Only organizers see it.')
+  "sectionId": zod.int().nullish().describe('The section the member belongs to, if any. Only organizers see it.'),
+  "sheetMusicForm": zod.union([zod.enum(['paper', 'digital']).describe('The form in which the member uses sheet music, if specified. Only organizers see it.'),zod.null()]).optional()
 }).describe('A person in the ensemble whom organizers can invite.')
 export const ListMembersResponse = zod.array(ListMembersResponseItem)
 
@@ -761,7 +762,8 @@ export const AddMemberBody = zod.object({
   "lastName": zod.string().min(addMemberBodyLastNameMin).max(addMemberBodyLastNameMax).regex(addMemberBodyLastNameRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.'),
   "mail": zod.string().min(addMemberBodyMailMin).max(addMemberBodyMailMax).regex(addMemberBodyMailRegExp).describe('One line without control characters. The server drops white space at both ends before it counts the length.'),
   "language": zod.string(),
-  "sectionId": zod.int().nullish()
+  "sectionId": zod.int().nullish(),
+  "sheetMusicForm": zod.union([zod.enum(['paper', 'digital']).describe('The form in which a member uses sheet music.'),zod.null()]).optional()
 }).describe('What an organizer enters for a new member. A new member is active.')
 
 export const AddMemberResponse = zod.object({
@@ -771,7 +773,8 @@ export const AddMemberResponse = zod.object({
   "mail": zod.string(),
   "language": zod.string().describe('Language of the member\'s mail, `de` or `en`.'),
   "active": zod.boolean(),
-  "sectionId": zod.int().nullish().describe('The section the member belongs to, if any. Only organizers see it.')
+  "sectionId": zod.int().nullish().describe('The section the member belongs to, if any. Only organizers see it.'),
+  "sheetMusicForm": zod.union([zod.enum(['paper', 'digital']).describe('The form in which the member uses sheet music, if specified. Only organizers see it.'),zod.null()]).optional()
 }).describe('A person in the ensemble whom organizers can invite.')
 
 
@@ -803,6 +806,7 @@ export const ChangeMemberBody = zod.object({
   "language": zod.string(),
   "active": zod.boolean(),
   "sectionId": zod.int().nullish(),
+  "sheetMusicForm": zod.union([zod.enum(['paper', 'digital']).describe('The form in which a member uses sheet music.'),zod.null()]).optional(),
   "newLinks": zod.boolean().nullish()
 })
 
@@ -813,7 +817,8 @@ export const ChangeMemberResponse = zod.object({
   "mail": zod.string(),
   "language": zod.string().describe('Language of the member\'s mail, `de` or `en`.'),
   "active": zod.boolean(),
-  "sectionId": zod.int().nullish().describe('The section the member belongs to, if any. Only organizers see it.')
+  "sectionId": zod.int().nullish().describe('The section the member belongs to, if any. Only organizers see it.'),
+  "sheetMusicForm": zod.union([zod.enum(['paper', 'digital']).describe('The form in which the member uses sheet music, if specified. Only organizers see it.'),zod.null()]).optional()
 }).describe('A person in the ensemble whom organizers can invite.')
 
 
@@ -938,6 +943,7 @@ export const ExportMemberResponse = zod.object({
   "id": zod.int(),
   "name": zod.string()
 }).describe('A voice or instrument group of the ensemble.'),zod.null()]).optional(),
+  "sheetMusicForm": zod.union([zod.enum(['paper', 'digital']).describe('The form in which a member uses sheet music.'),zod.null()]).optional(),
   "createdAt": zod.iso.datetime({"offset":true})
 }).describe('The stored record of a member.'),
   "mails": zod.array(zod.object({
@@ -1353,6 +1359,7 @@ export const ListLineUpResponseItem = zod.object({
   "firstName": zod.string(),
   "lastName": zod.string(),
   "sectionId": zod.int().nullish(),
+  "sheetMusicForm": zod.union([zod.enum(['paper', 'digital']).describe('The form in which a member uses sheet music.'),zod.null()]).optional(),
   "active": zod.boolean(),
   "counts": zod.object({
   "accepted": zod.int(),

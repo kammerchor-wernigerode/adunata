@@ -72,7 +72,7 @@ The technical building block [web](#web) holds what the HTTP adapters of all con
 
 #### Reason for the cut
 
-The cut follows the structure of the domain, which the [glossary](12-glossary.md) and the specs describe, and not the modules of the code. Inside a context each term has one meaning. A member is a person with a name, an address, a language, a section and a state in Roster. In Participation a member stands at a gathering. In Access a member may sign in. In Delivery a member is a recipient. Each context has its own model of the member.
+The cut follows the structure of the domain, which the [glossary](12-glossary.md) and the specs describe, and not the modules of the code. Inside a context each term has one meaning. A member is a person with a name, an address, a language, a section, a [sheet music form](12-glossary.md) and a state in Roster. In Participation a member stands at a gathering. In Access a member may sign in. In Delivery a member is a recipient. Each context has its own model of the member.
 
 |Context|Subject|Kind|
 |-|-|-|

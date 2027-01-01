@@ -748,6 +748,10 @@ member-mail = Mail address
 member-language = Language of mail
 member-section = Section
 member-section-none = No section
+member-sheet-music = Sheet music
+member-sheet-music-none = Not specified
+member-sheet-music-paper = Paper
+member-sheet-music-digital = Digital
 member-status = Status
 member-active = Active
 member-inactive = Inactive
@@ -977,6 +981,10 @@ line-up-inactive = { $count ->
         [one] one of them inactive
        *[other] { $count } of them inactive
     }
+line-up-sheet-music = Sheet music: { $parts }
+line-up-sheet-music-paper = { $count } on paper
+line-up-sheet-music-digital = { $count } digital
+line-up-sheet-music-none = { $count } not specified
 line-up-set = Set line-up
 line-up-remind = Remind line-up ({ $count })
 line-up-remind-title = Remind the line-up?

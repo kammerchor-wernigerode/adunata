@@ -1,7 +1,7 @@
 # member-roster Specification
 
 ## Purpose
-Keeps the list of ensemble members that organizers invite, with only the data that invitations need.
+Keeps the list of ensemble members that organizers invite, with only the data that invitations and the planning of projects need.
 
 ## Requirements
 

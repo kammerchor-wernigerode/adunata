@@ -869,6 +869,31 @@ describe('line-up of a project', () => {
     expect(deutsch('line-up-inactive', { count: 2 })).toBe('davon 2 inaktiv')
   })
 
+  it('counts the forms of sheet music of a line-up with an inactive member', async () => {
+    signedIn()
+    withLineUp(lineUp(6, () => null, [0]).map((member, index) => Object.assign(member, { sheetMusicForm: index < 3 ? 'paper' : index < 5 ? 'digital' : null })))
+    renderApp('/projects/7')
+    const line = await screen.findByText('Sheet music: 3 on paper, 2 digital, 1 not specified')
+    expect(line.previousElementSibling?.textContent).toBe('one of them inactive')
+    const parts = [deutsch('line-up-sheet-music-paper', { count: 3 }), deutsch('line-up-sheet-music-digital', { count: 2 }), deutsch('line-up-sheet-music-none', { count: 1 })].join(', ')
+    expect(deutsch('line-up-sheet-music', { parts })).toBe('Noten: 3 auf Papier, 2 digital, 1 ohne Angabe')
+  })
+
+  it('leaves out a form of sheet music that nobody uses', async () => {
+    signedIn()
+    withLineUp(lineUp(5).map((member, index) => Object.assign(member, { sheetMusicForm: index < 4 ? 'paper' : null })))
+    renderApp('/projects/7')
+    expect(await screen.findByText('Sheet music: 4 on paper, 1 not specified')).toBeTruthy()
+  })
+
+  it('shows no line about sheet music while no member of the line-up has a form', async () => {
+    signedIn()
+    withLineUp(lineUp(5))
+    renderApp('/projects/7')
+    await screen.findByText('First4 Last04')
+    expect(screen.queryByText(/Sheet music/)).toBeNull()
+  })
+
   it('groups 25 members by section with those without a section last', async () => {
     signedIn()
     containersOf(1280)

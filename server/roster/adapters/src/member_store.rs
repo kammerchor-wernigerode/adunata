@@ -1,6 +1,6 @@
 use roster_application::{
     Language, MailAddress, MemberConflict, MemberDetails, MemberId, MemberOrder, MemberQueries,
-    MemberRecord, MemberRepository, MemberView, PersonName, SectionId, SectionView,
+    MemberRecord, MemberRepository, MemberView, PersonName, SectionId, SectionView, SheetMusicForm,
 };
 use roster_domain::Member;
 use sqlx::{Acquire, PgConnection};
@@ -10,9 +10,43 @@ use use_case::Failure;
 use crate::Tables;
 use crate::postgres::{is_foreign_key_violation, is_unique_violation};
 
-type Row = (i64, String, String, String, String, bool, Option<i64>);
+type Row = (
+    i64,
+    String,
+    String,
+    String,
+    String,
+    bool,
+    Option<i64>,
+    Option<StoredSheetMusicForm>,
+);
 
-fn view((id, first_name, last_name, mail, language, active, section): Row) -> MemberView {
+#[derive(Clone, Copy, sqlx::Type)]
+#[sqlx(type_name = "text", rename_all = "lowercase")]
+enum StoredSheetMusicForm {
+    Paper,
+    Digital,
+}
+
+impl From<SheetMusicForm> for StoredSheetMusicForm {
+    fn from(form: SheetMusicForm) -> Self {
+        match form {
+            SheetMusicForm::Paper => Self::Paper,
+            SheetMusicForm::Digital => Self::Digital,
+        }
+    }
+}
+
+impl From<StoredSheetMusicForm> for SheetMusicForm {
+    fn from(form: StoredSheetMusicForm) -> Self {
+        match form {
+            StoredSheetMusicForm::Paper => Self::Paper,
+            StoredSheetMusicForm::Digital => Self::Digital,
+        }
+    }
+}
+
+fn view((id, first_name, last_name, mail, language, active, section, form): Row) -> MemberView {
     MemberView {
         id: MemberId(id),
         first_name,
@@ -21,6 +55,7 @@ fn view((id, first_name, last_name, mail, language, active, section): Row) -> Me
         language,
         active,
         section: section.map(SectionId),
+        sheet_music_form: form.map(SheetMusicForm::from),
     }
 }
 
@@ -35,6 +70,7 @@ struct RecordRow {
     created_at: OffsetDateTime,
     section_id: Option<i64>,
     section_name: Option<String>,
+    sheet_music_form: Option<StoredSheetMusicForm>,
 }
 
 impl From<RecordRow> for MemberRecord {
@@ -51,19 +87,21 @@ impl From<RecordRow> for MemberRecord {
                 id: SectionId(id),
                 name,
             }),
+            sheet_music_form: row.sheet_music_form.map(SheetMusicForm::from),
             created_at: row.created_at,
         }
     }
 }
 
 fn member(row: Row) -> Member {
-    let (id, first_name, last_name, mail, language, active, section) = row;
+    let (id, first_name, last_name, mail, language, active, section, form) = row;
     let details = MemberDetails {
         first_name: PersonName::restored(&first_name),
         last_name: PersonName::restored(&last_name),
         mail: MailAddress::restored(&mail),
         language: Language::restored(&language),
         section: section.map(SectionId),
+        sheet_music_form: form.map(SheetMusicForm::from),
     };
     Member::new(MemberId(id), details, active)
 }
@@ -98,7 +136,7 @@ impl MemberRepository<PgConnection> for Tables {
     ) -> Result<Result<Member, MemberConflict>, Failure> {
         let mut savepoint = connection.begin().await?;
         let inserted: Result<Row, sqlx::Error> = sqlx::query_as(
-            "INSERT INTO roster.members (first_name, last_name, mail, language, active, section_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, first_name, last_name, mail, language, active, section_id",
+            "INSERT INTO roster.members (first_name, last_name, mail, language, active, section_id, sheet_music_form) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, first_name, last_name, mail, language, active, section_id, sheet_music_form",
         )
         .bind(details.first_name.as_str())
         .bind(details.last_name.as_str())
@@ -106,6 +144,7 @@ impl MemberRepository<PgConnection> for Tables {
         .bind(details.language.as_str())
         .bind(active)
         .bind(details.section.map(|section| section.0))
+        .bind(details.sheet_music_form.map(StoredSheetMusicForm::from))
         .fetch_one(&mut *savepoint)
         .await;
         match inserted {
@@ -129,7 +168,7 @@ impl MemberRepository<PgConnection> for Tables {
         id: MemberId,
     ) -> Result<Option<Member>, Failure> {
         let row: Option<Row> = sqlx::query_as(
-            "SELECT id, first_name, last_name, mail, language, active, section_id FROM roster.members WHERE id = $1 FOR NO KEY UPDATE",
+            "SELECT id, first_name, last_name, mail, language, active, section_id, sheet_music_form FROM roster.members WHERE id = $1 FOR NO KEY UPDATE",
         )
         .bind(id.0)
         .fetch_optional(connection)
@@ -143,7 +182,7 @@ impl MemberRepository<PgConnection> for Tables {
         mail: &MailAddress,
     ) -> Result<Option<Member>, Failure> {
         let row: Option<Row> = sqlx::query_as(
-            "SELECT id, first_name, last_name, mail, language, active, section_id FROM roster.members WHERE lower(mail) = lower($1) FOR NO KEY UPDATE",
+            "SELECT id, first_name, last_name, mail, language, active, section_id, sheet_music_form FROM roster.members WHERE lower(mail) = lower($1) FOR NO KEY UPDATE",
         )
         .bind(mail.as_str())
         .fetch_optional(connection)
@@ -157,7 +196,7 @@ impl MemberRepository<PgConnection> for Tables {
         id: MemberId,
     ) -> Result<Option<Member>, Failure> {
         let row: Option<Row> = sqlx::query_as(
-            "SELECT id, first_name, last_name, mail, language, active, section_id FROM roster.members WHERE id = $1 FOR UPDATE",
+            "SELECT id, first_name, last_name, mail, language, active, section_id, sheet_music_form FROM roster.members WHERE id = $1 FOR UPDATE",
         )
         .bind(id.0)
         .fetch_optional(connection)
@@ -173,7 +212,7 @@ impl MemberRepository<PgConnection> for Tables {
         let details = member.details();
         let mut savepoint = connection.begin().await?;
         let updated = sqlx::query(
-            "UPDATE roster.members SET first_name = $2, last_name = $3, mail = $4, language = $5, active = $6, section_id = $7 WHERE id = $1",
+            "UPDATE roster.members SET first_name = $2, last_name = $3, mail = $4, language = $5, active = $6, section_id = $7, sheet_music_form = $8 WHERE id = $1",
         )
         .bind(member.id().0)
         .bind(details.first_name.as_str())
@@ -182,6 +221,7 @@ impl MemberRepository<PgConnection> for Tables {
         .bind(details.language.as_str())
         .bind(member.is_active())
         .bind(details.section.map(|section| section.0))
+        .bind(details.sheet_music_form.map(StoredSheetMusicForm::from))
         .execute(&mut *savepoint)
         .await;
         match updated {
@@ -261,7 +301,7 @@ impl MemberRepository<PgConnection> for Tables {
 impl MemberQueries<PgConnection> for Tables {
     async fn all_members(&self, connection: &mut PgConnection) -> Result<Vec<MemberView>, Failure> {
         let rows: Vec<Row> = sqlx::query_as(
-            "SELECT id, first_name, last_name, mail, language, active, section_id FROM roster.members ORDER BY lower(last_name), lower(first_name), id",
+            "SELECT id, first_name, last_name, mail, language, active, section_id, sheet_music_form FROM roster.members ORDER BY lower(last_name), lower(first_name), id",
         )
         .fetch_all(connection)
         .await?;
@@ -273,7 +313,7 @@ impl MemberQueries<PgConnection> for Tables {
         connection: &mut PgConnection,
     ) -> Result<Vec<MemberView>, Failure> {
         let rows: Vec<Row> = sqlx::query_as(
-            "SELECT id, first_name, last_name, mail, language, active, section_id FROM roster.members WHERE active ORDER BY id",
+            "SELECT id, first_name, last_name, mail, language, active, section_id, sheet_music_form FROM roster.members WHERE active ORDER BY id",
         )
         .fetch_all(connection)
         .await?;
@@ -288,9 +328,9 @@ impl MemberQueries<PgConnection> for Tables {
     ) -> Result<Vec<MemberView>, Failure> {
         let ids: Vec<i64> = ids.iter().map(|id| id.0).collect();
         let rows: Vec<Row> = sqlx::query_as(match order {
-            MemberOrder::Identifier => "SELECT id, first_name, last_name, mail, language, active, section_id FROM roster.members WHERE id = ANY($1) ORDER BY id",
-            MemberOrder::LastNameFirst => "SELECT id, first_name, last_name, mail, language, active, section_id FROM roster.members WHERE id = ANY($1) ORDER BY lower(last_name), lower(first_name), id",
-            MemberOrder::FirstNameFirst => "SELECT id, first_name, last_name, mail, language, active, section_id FROM roster.members WHERE id = ANY($1) ORDER BY lower(first_name), lower(last_name), id",
+            MemberOrder::Identifier => "SELECT id, first_name, last_name, mail, language, active, section_id, sheet_music_form FROM roster.members WHERE id = ANY($1) ORDER BY id",
+            MemberOrder::LastNameFirst => "SELECT id, first_name, last_name, mail, language, active, section_id, sheet_music_form FROM roster.members WHERE id = ANY($1) ORDER BY lower(last_name), lower(first_name), id",
+            MemberOrder::FirstNameFirst => "SELECT id, first_name, last_name, mail, language, active, section_id, sheet_music_form FROM roster.members WHERE id = ANY($1) ORDER BY lower(first_name), lower(last_name), id",
         })
         .bind(&ids)
         .fetch_all(connection)
@@ -319,7 +359,7 @@ impl MemberQueries<PgConnection> for Tables {
         id: MemberId,
     ) -> Result<Option<MemberView>, Failure> {
         let row: Option<Row> = sqlx::query_as(
-            "SELECT id, first_name, last_name, mail, language, active, section_id FROM roster.members WHERE id = $1 FOR SHARE",
+            "SELECT id, first_name, last_name, mail, language, active, section_id, sheet_music_form FROM roster.members WHERE id = $1 FOR SHARE",
         )
         .bind(id.0)
         .fetch_optional(connection)
@@ -334,7 +374,7 @@ impl MemberQueries<PgConnection> for Tables {
     ) -> Result<Vec<MemberView>, Failure> {
         let ids: Vec<i64> = ids.iter().map(|id| id.0).collect();
         let rows: Vec<Row> = sqlx::query_as(
-            "SELECT id, first_name, last_name, mail, language, active, section_id FROM roster.members WHERE id = ANY($1) ORDER BY id FOR SHARE",
+            "SELECT id, first_name, last_name, mail, language, active, section_id, sheet_music_form FROM roster.members WHERE id = ANY($1) ORDER BY id FOR SHARE",
         )
         .bind(&ids)
         .fetch_all(connection)
@@ -348,7 +388,7 @@ impl MemberQueries<PgConnection> for Tables {
         mail: &str,
     ) -> Result<Option<MemberView>, Failure> {
         let row: Option<Row> = sqlx::query_as(
-            "SELECT id, first_name, last_name, mail, language, active, section_id FROM roster.members WHERE lower(mail) = lower($1)",
+            "SELECT id, first_name, last_name, mail, language, active, section_id, sheet_music_form FROM roster.members WHERE lower(mail) = lower($1)",
         )
         .bind(mail.trim())
         .fetch_optional(connection)
@@ -361,7 +401,7 @@ impl MemberQueries<PgConnection> for Tables {
         connection: &mut PgConnection,
         id: MemberId,
     ) -> Result<Option<MemberRecord>, Failure> {
-        let row: Option<RecordRow> = sqlx::query_as("SELECT members.id, members.first_name, members.last_name, members.mail, members.language, members.active, members.created_at, sections.id AS section_id, sections.name AS section_name FROM roster.members LEFT JOIN roster.sections ON sections.id = members.section_id WHERE members.id = $1")
+        let row: Option<RecordRow> = sqlx::query_as("SELECT members.id, members.first_name, members.last_name, members.mail, members.language, members.active, members.created_at, sections.id AS section_id, sections.name AS section_name, members.sheet_music_form FROM roster.members LEFT JOIN roster.sections ON sections.id = members.section_id WHERE members.id = $1")
             .bind(id.0)
             .fetch_optional(connection)
             .await?;

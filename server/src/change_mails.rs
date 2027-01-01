@@ -139,6 +139,7 @@ mod tests {
                 language: self.language.to_owned(),
                 active: true,
                 section: None,
+                sheet_music_form: None,
             };
             let changed: ChangedParts = self
                 .heard

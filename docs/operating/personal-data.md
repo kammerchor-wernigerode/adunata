@@ -12,7 +12,7 @@ Adunata stores all of this data in its PostgreSQL database, unless this section 
 
 |Kind|Data|
 |-|-|
-|Member record|First name, last name, mail address, language of mail, whether the member is active, the section if the member has one and the time of creation|
+|Member record|First name, last name, mail address, language of mail, whether the member is active, the section if the member has one, whether the member uses sheet music on paper or digitally if an organizer specified it, and the time of creation|
 |Invitation to a gathering|The member and the gathering, the time of creation, the hash of the personal link, whether the member was notified and whether the member was taken out of the gathering|
 |Response to an invitation|The answer, arrival and departure, beds needed or offered with their number, whether the member comes by car, free seats, whether the member needs a ride, a comment, the time of the last change and whether the member or an organizer made it. Adunata does not store which organizer it was. A new response replaces the old one.|
 |Part in a project|Whether the member is shortlisted, asked to join or in the line-up, the hash of the link to the project and its time of creation|
@@ -138,7 +138,7 @@ The concept of [retention](../arc42/08-cross-cutting-concepts.md#retention-of-pe
 
 When the public URL starts with `http://`, whoever is on the way between browser and Adunata can read all traffic. [HTTPS](installation.md#http-instead-of-https) prevents that. Whether an instance uses it is part of the decision of the operator about the protection of the data.
 
-No member without the role of an organizer sees the mail address, section, arrival, departure, beds, car, ride or comment of another member. A personal link works without a password, so whoever has it sees and changes what the member can.
+No member without the role of an organizer sees the mail address, section, sheet music form, arrival, departure, beds, car, ride or comment of another member. A personal link works without a password, so whoever has it sees and changes what the member can.
 
 Adunata sends data to no other party. The server connects only to the database and the mail server. The pages load fonts and all other files from the instance itself. With [mail confinement](installation.md#mail-confinement) on a test instance, every mail goes to one mailbox instead of its recipient.
 

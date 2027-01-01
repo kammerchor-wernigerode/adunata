@@ -5,6 +5,7 @@ use time::serde::rfc3339;
 use utoipa::ToSchema;
 
 use crate::Section;
+use crate::sheet_music::SheetMusicForm;
 
 /// The stored record of a member.
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -17,6 +18,7 @@ pub struct ExportedMember {
     language: String,
     active: bool,
     section: Option<Section>,
+    sheet_music_form: Option<SheetMusicForm>,
     #[serde(with = "rfc3339")]
     created_at: OffsetDateTime,
 }
@@ -31,6 +33,7 @@ impl From<MemberRecord> for ExportedMember {
             language: record.language,
             active: record.active,
             section: record.section.map(Section::from),
+            sheet_music_form: record.sheet_music_form.map(SheetMusicForm::from),
             created_at: record.created_at,
         }
     }
