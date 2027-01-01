@@ -9,6 +9,7 @@ import { PartOfProjects } from './PartOfProjects'
 
 const linesThatFillWindow = 40
 const skeletonOf: Partial<Record<OptionalLine, { className?: string; mostLines?: number }>> = {
+  times: { className: 'min-w-60' },
   projects: { className: 'text-sm', mostLines: linesThatFillWindow },
   description: { mostLines: linesThatFillWindow },
 }
