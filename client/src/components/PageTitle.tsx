@@ -12,7 +12,7 @@ export function PageTitle({ id, title, tabTitle = title, subtitle, action }: { i
           <h1 id={id} tabIndex={-1} className="break-words">
             {title}
           </h1>
-          {subtitle && <p className="text-muted-foreground">{subtitle}</p>}
+          {subtitle && <p data-part="subtitle" className="text-muted-foreground">{subtitle}</p>}
         </div>
         {action}
       </div>

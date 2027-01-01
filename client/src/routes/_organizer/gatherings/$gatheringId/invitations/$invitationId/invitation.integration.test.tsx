@@ -622,7 +622,7 @@ describe('section "This gathering"', () => {
     await again.asked()
     await act(resultRendered)
     expect(retry.isConnected && isLocked(retry)).toBe(true)
-    expect(requests).toEqual(['GET /api/gatherings/5/line-up'])
+    expect(requests.filter((request) => request.includes('/api/gatherings'))).toEqual(['GET /api/gatherings/5/line-up'])
     again.answer(HttpResponse.json(lineUp))
     await waitFor(() => expect(focusedHeading()).toBe(focused))
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()

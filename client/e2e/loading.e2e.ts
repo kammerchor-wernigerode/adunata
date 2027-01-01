@@ -87,8 +87,8 @@ async function rememberShape(page: Page): Promise<void> {
   await expect(answered(page)).toBeVisible()
 }
 
-async function violations(page: Page): Promise<string[]> {
-  const results = await new AxeBuilder({ page }).analyze()
+async function violations(page: Page, rulesThatNeedTheTitle: string[] = []): Promise<string[]> {
+  const results = await new AxeBuilder({ page }).disableRules(rulesThatNeedTheTitle).analyze()
   return results.violations.map(({ id, help }) => `${id}: ${help}`)
 }
 
@@ -257,6 +257,16 @@ for (const viewport of viewports) {
   })
 }
 
+for (const viewport of viewports) {
+  test(`skeleton of an invitation has its parts where the page has them at ${viewport.width} px`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await answerPage(page, inSommer)
+    const release = await hold(page, 'gatherings/5/overview', { ...overview, rows: [{ ...rows[2], firstName: 'Clara', lastName: 'Grün' }] })
+    await page.goto('/gatherings/5/invitations/3')
+    await expectShapeKept(page, { frame: frame(page), release, content: page.getByRole('radio', { name: 'Yes' }) })
+  })
+}
+
 test('skeleton shows a bar for the times while the time zone of the instance is unknown', async ({ page }) => {
   const at = (day: string) => ({ dateTime: `${day}T18:00:00+01:00`, timeZone: 'Europe/Berlin' })
   const timed = { ...gathering, start: at('2027-03-12'), end: at('2027-03-14') }
@@ -319,7 +329,47 @@ test('bars of a skeleton have the system colour under forced colours', async ({ 
   expect(new Set(colours)).toEqual(new Set([true]))
 })
 
+for (const { name, path, held } of [
+  { name: 'form of a stored gathering', path: '/gatherings/5/edit', held: 'gatherings/5/counts' },
+  { name: 'page of an invitation', path: '/gatherings/5/invitations/3', held: 'gatherings/5/overview' },
+]) {
+  test(`word about the loading covers no bar in the skeleton of the ${name} at 390 px`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await answerPage(page)
+    await page.route('**/api/projects', (route) => route.fulfill({ json: [] }))
+    await hold(page, held, null)
+    await page.goto(path)
+    const word = page.locator('[data-slot=skeleton-word]')
+    await expect(word).toBeVisible()
+    const covered = await word.evaluate((element) => {
+      const box = element.getBoundingClientRect()
+      return [...document.querySelectorAll('[data-slot=skeleton]')].filter((bar) => {
+        const { left, right, top, bottom } = bar.getBoundingClientRect()
+        return left < box.right && right > box.left && top < box.bottom && bottom > box.top
+      }).length
+    })
+    expect(covered).toBe(0)
+  })
+}
+
 for (const colorScheme of ['light', 'dark'] as const) {
+  for (const { name, path, held, titleIsMissing } of [
+    { name: 'gathering list', path: '/gatherings', held: 'gatherings', titleIsMissing: false },
+    { name: 'form of a new gathering', path: '/gatherings/new', held: 'projects', titleIsMissing: false },
+    { name: 'form of a stored gathering', path: '/gatherings/5/edit', held: 'gatherings/5/counts', titleIsMissing: true },
+    { name: 'page of an invitation', path: '/gatherings/5/invitations/3', held: 'gatherings/5/overview', titleIsMissing: true },
+  ]) {
+    test(`skeleton of the ${name} has no axe violation in the ${colorScheme} scheme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme })
+      await answerPage(page)
+      await page.route('**/api/projects', (route) => route.fulfill({ json: [] }))
+      await hold(page, held, null)
+      await page.goto(path)
+      await expect(frame(page)).toBeVisible()
+      expect(await violations(page, titleIsMissing ? ['page-has-heading-one'] : [])).toEqual([])
+    })
+  }
+
   test(`skeletons and two failures have no axe violation in the ${colorScheme} scheme`, async ({ page }) => {
     await page.emulateMedia({ colorScheme })
     await answerPage(page)

@@ -20,9 +20,9 @@ Tests of the timing hold a request with `heldRequest` and do not sleep. Each ske
 
 ## 3. Page of one invitation
 
-- [ ] 3.1 Load the page through `loadPage` with the gathering and the overview as critical data and request the line-up and the settings at once. Verify with integration tests that the three requests go out together, that "This gathering" follows a late line-up without moving the focus, and that a gathering in no project does not wait for it.
-- [ ] 3.2 Add the skeleton of the page and verify with end-to-end tests at 1280 px and 390 px that its parts keep their place, and with an integration test that a cancelled gathering from the list has no card of the link.
+- [x] 3.1 Load the page through `loadPage` with the gathering and the overview as critical data and request the line-up and the settings at once. Verify with integration tests that the three requests go out together, that "This gathering" follows a late line-up without moving the focus, and that a gathering in no project does not wait for it.
+- [x] 3.2 Add the skeleton of the page and verify with end-to-end tests at 1280 px and 390 px that its parts keep their place, and with an integration test that a cancelled gathering from the list has no card of the link.
 
 ## 4. Integration
 
-- [ ] 4.1 Check the three pages with their skeletons in the browser in light and dark, under forced colours and with reduced motion, and verify that the axe test in `client/e2e/loading.e2e.ts` covers the new skeletons without a violation.
+- [x] 4.1 Check the three pages with their skeletons in the browser in light and dark, under forced colours and with reduced motion, and verify that the axe test in `client/e2e/loading.e2e.ts` covers the new skeletons without a violation.

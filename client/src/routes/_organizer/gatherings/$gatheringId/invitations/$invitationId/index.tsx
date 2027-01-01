@@ -1,9 +1,10 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import {
   answerForMember,
   getGathering,
+  getListLineUpAtQueryOptions,
   getOverviewQueryKey,
   getOverviewQueryOptions,
   getReadSettingsQueryOptions,
@@ -37,12 +38,16 @@ import { answeredData, availableData, dataUnlessGone, isGone, queriesAbovePage }
 import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { settingsUntilFailure, useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
 import { dayOf, hasTimes } from '@/lib/dayOrTime'
-import { reportMissing } from '@/lib/missingRecords'
+import { loadPage } from '@/lib/loadPage'
+import { type RecordLoad, reportMissing } from '@/lib/missingRecords'
 import { reloadAfterSave } from '@/lib/reloadAfterSave'
 import { formTexts, messageOfAnswerBelow } from '@/lib/refusal'
 import { loadGathering } from '../../../-components/loadGathering'
 import { changeOverviewRows, withInvitationQueued } from '../../../-components/overviewRows'
+import { InvitationSkeleton } from './-components/InvitationSkeleton'
 import { TakeOffGathering } from './-components/TakeOffGathering'
+
+type InvitationLoad = RecordLoad<{ gatheringId: string; invitationId: string }, { queryClient: QueryClient }>
 
 const invitationTexts = { gone: 'error-invitation-gone' }
 
@@ -59,16 +64,32 @@ const invitationStep: Step = {
 export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/invitations/$invitationId/')({
   staticData: { steps: [destinationSteps.gatherings, gatheringStep, invitationStep] },
   remountDeps: ({ params }) => params,
-  loader: async (load) => {
-    const { queryClient } = load.context
-    const { gatheringId, invitationId } = load.params
-    void queryClient.prefetchQuery(getReadSettingsQueryOptions({ query: settingsUntilFailure }))
-    const [, overview] = await Promise.all([loadGathering(load), queryClient.query(getOverviewQueryOptions(Number(gatheringId)))])
-    if (overview.status === 404) reportMissing('gathering', load)
-    else if (answeredData(overview)?.rows.every((row) => String(row.invitationId) !== invitationId)) reportMissing('invitation', load)
-  },
+  loader: (load) => loadInvitationPage(load),
+  pendingComponent: InvitationSkeleton,
   component: InvitationPage,
 })
+
+function loadInvitationPage(load: InvitationLoad) {
+  const { queryClient } = load.context
+  const id = Number(load.params.gatheringId)
+  const critical = Promise.all([loadGathering(load), loadInvitation(load)])
+  const lineUp = queryClient.prefetchQuery(getListLineUpAtQueryOptions(id))
+  const settings = queryClient.prefetchQuery(getReadSettingsQueryOptions({ query: settingsUntilFailure }))
+  return loadPage({
+    critical,
+    secondary: [lineUp, settings],
+    waitsFor: ([gathering]) => (gathering && offersLineUp(gathering) ? [lineUp, settings] : [settings]),
+  })
+}
+
+async function loadInvitation(load: InvitationLoad) {
+  const { gatheringId, invitationId } = load.params
+  const overview = await load.context.queryClient.query(getOverviewQueryOptions(Number(gatheringId)))
+  if (overview.status === 404) reportMissing('gathering', load)
+  else if (answeredData(overview)?.rows.every((row) => String(row.invitationId) !== invitationId)) reportMissing('invitation', load)
+}
+
+const offersLineUp = ({ projectIds, cancelled, ended }: Gathering) => projectIds.length > 0 && !cancelled && !ended
 
 /** One invitation as organizers manage it: the response on the member's behalf, the personal link and, for a member of a line-up, taking the member off this gathering. */
 function InvitationPage() {
@@ -91,9 +112,9 @@ function InvitationPage() {
   const { timeZone, pending: timeZonePending } = useInstanceTimeZone()
   const currentRow = overviewData?.rows.find((candidate) => String(candidate.invitationId) === invitationId)
   const row = useLast(currentRow)
-  const inProject = gatheringData !== undefined && gatheringData.projectIds.length > 0 && !gatheringData.cancelled && !gatheringData.ended
+  const inProject = gatheringData !== undefined && offersLineUp(gatheringData)
   const lineUpAt = useListLineUpAt(Number(gatheringId), { query: { enabled: inProject } })
-  const gatheringGone = [gathering, overview, lineUpAt].some(isGone)
+  const gatheringGone = [gathering, overview, ...(inProject ? [lineUpAt] : [])].some(isGone)
   if (!gatheringData) return null
   if (!row) return overviewData ? <NotFound data="invitation" /> : null
   const { invitationId: invitation, firstName } = row
@@ -141,9 +162,11 @@ function InvitationPage() {
     <>
       <RecordGone record={gatheringGone ? 'gathering' : 'invitation'} gone={gatheringGone || (overviewData !== undefined && !currentRow && !asking)} />
       <LastState queries={above} areas={['this-gathering-heading']} onRetryChange={setRetriedAbove} />
-      <PageTitle title={translate('invitation-page-title', { name })} subtitle={span} />
+      <div data-part="page-title">
+        <PageTitle title={translate('invitation-page-title', { name })} subtitle={span} />
+      </div>
       <NarrowColumn>
-        <p className="-mt-2 flex max-w-reading flex-wrap items-center gap-2">
+        <p data-part="status" className="-mt-2 flex max-w-reading flex-wrap items-center gap-2">
           <StatusBadge status={row.status} />
           {row.changedBy && row.changedAt && timeZone && isKnownTimeZone(timeZone) && (
             <span className="text-sm text-muted-foreground">
@@ -154,7 +177,7 @@ function InvitationPage() {
         <TwoGroups
           pair="cards"
           left={
-            <Section>
+            <Section data-part="response">
               <ResponseForm
                 question={translate('response-question-for', { name })}
                 firstDay={firstDay}
@@ -178,7 +201,7 @@ function InvitationPage() {
           right={
             <>
               {!cancelled && !ended && (
-                <Section aria-labelledby="link-heading">
+                <Section aria-labelledby="link-heading" data-part="link">
                   <h2 id="link-heading" className="mb-2">
                     {translate('invitation-link-title')}
                   </h2>
