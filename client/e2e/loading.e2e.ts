@@ -254,6 +254,26 @@ for (const viewport of viewports) {
         await expectShapeKept(page, { frame: frame(page), release, content: page.getByLabel('Title'), comesWithAnswer: ['day-strip'] })
       })
     }
+
+    for (const { situation, cancelled, projectIds } of [
+      { situation: 'with times and a deadline', cancelled: false, projectIds: [7] },
+      { situation: 'that is cancelled and lies in no project', cancelled: true, projectIds: [] },
+    ]) {
+      test(`has its parts where a gathering ${situation} has them while only the time zone is missing`, async ({ page }) => {
+        const at = (day: string) => ({ dateTime: `${day}T18:00:00+01:00`, timeZone: 'Europe/Berlin' })
+        const timed = { ...storedGathering, start: at('2027-03-12'), end: at('2027-03-14'), responseDeadlineDays: 7, lastDayToAnswer: '2027-03-05', cancelled, projectIds, projects: projectIds.map((id) => ({ id, name: 'Sommer' })) }
+        await answerPage(page)
+        await page.route('**/api/gatherings/5', (route) => route.fulfill({ json: timed }))
+        await page.route('**/api/gatherings/5/counts', (route) => route.fulfill({ json: counts }))
+        await page.route('**/api/projects', (route) => route.fulfill({ json: [sommer, { ...sommer, id: 8, name: 'Winter' }] }))
+        await page.goto('/projects')
+        await page.evaluate(() => localStorage.setItem('adunata.skeleton-shape', JSON.stringify({ sections: 0, projects: true, lineUp: 0 })))
+        const release = await hold(page, 'settings', { settings: [{ key: 'localization.time-zone', value: 'Europe/Berlin', source: 'default' }], mailPasswordSet: true })
+        await page.goto('/gatherings/5/edit')
+        await expect(page.getByRole('heading', { level: 1, name: 'Edit Rehearsal weekend' })).toBeVisible()
+        await expectShapeKept(page, { frame: frame(page), release, content: page.getByLabel('Title') })
+      })
+    }
   })
 }
 

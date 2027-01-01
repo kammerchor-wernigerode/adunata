@@ -84,7 +84,7 @@ function EditGatheringPage() {
       <div data-part="page-title" hidden={checking}>
         <PageTitle id={titleId} title={title} />
       </div>
-      <Area name={title} source={ready ? 'loaded' : 'loading'} skeleton={<GatheringFormSkeleton />} retry={instance.query.refetch} headingId={titleId} followsPageSkeleton>
+      <Area name={title} source={ready ? 'loaded' : 'loading'} skeleton={<GatheringFormSkeleton gathering={data} />} retry={instance.query.refetch} headingId={titleId} followsPageSkeleton>
         <GatheringForm gathering={data} invited={invitationCount(lastCounts)} project={project} fromList={from === 'list'} onStepChange={setChecking} />
       </Area>
     </>

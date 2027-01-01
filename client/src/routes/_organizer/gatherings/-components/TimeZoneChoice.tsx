@@ -62,6 +62,7 @@ export function TimeZoneChoice({ id, instanceTimeZone, otherZones, onOtherZones,
     <>
       <LabelledCheckbox
         id={`${id}-otherZones`}
+        part="time-zones"
         label={translate('gathering-other-time-zone')}
         hint={translate('gathering-other-time-zone-hint', { zone: cityOf(instanceTimeZone, translate) })}
         checked={otherZones}
