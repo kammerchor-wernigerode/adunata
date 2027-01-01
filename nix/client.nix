@@ -15,7 +15,7 @@ let
   clientFiles = lib.fileset.union ../client ../server/locales;
   clientTestFiles = lib.fileset.unions [
     (lib.fileset.fileFilter (file: lib.hasInfix ".test." file.name) ../client)
-    ../client/e2e
+    ../client/playwright
     ../client/playwright.config.ts
     ../client/src/api/generated/api.faker.ts
     ../client/src/api/generated/api.msw.ts

@@ -28,7 +28,7 @@ JOBS_QUERY = """query($suites: [ID!]!) { nodes(ids: $suites) { ... on CheckSuite
 BUILD_JOB = re.compile(r"Build .*\((?:x86_64|aarch64)-linux\)")
 ARCHITECTURE = re.compile(r"x86_64|aarch64")
 FAILED_CHECKS = re.compile(r"^- \d+ checks finished, [1-9]\d* failed", re.M)
-TEST_PATH = re.compile(r"(?:^|/)(?:tests?|testing|e2e|integration|test_[^/]*)(?:/|\.\w+$)|\.(?:test|spec)\.\w+$")
+TEST_PATH = re.compile(r"(?:^|/)(?:tests?|testing|e2e|playwright|integration|test_[^/]*)(?:/|\.\w+$)|\.(?:test|spec)\.\w+$")
 DOCUMENTATION_PATH = re.compile(r"^(?:docs|openspec)/|\.md$")
 GENERATED_PATH = re.compile(
     r"(?:^|/)generated/|\.gen\.ts$|\.lock$|-lock\.(?:yaml|json)$|^client/openapi\.json$|^dev/comments-baseline\.json$"

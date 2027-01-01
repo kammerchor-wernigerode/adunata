@@ -31,7 +31,7 @@ tester.run('imports', structure.rules.imports, {
     inFile('routes/gatherings/index.tsx', "import { rows } from '@/routes/projects/../gatherings/-rows'"),
     inFile('components/Section.tsx', 'const later = import(`./${name}`)'),
     inFile('l10n/testing.tsx', "import en from '../../../server/locales/en.ftl?raw'"),
-    { filename: `${client}/e2e/widgets.ts`, code: "import { test } from './fixtures'" },
+    { filename: `${client}/playwright/e2e/widgets.ts`, code: "import { test } from './fixtures'" },
   ],
   invalid: [
     fails('components/Section.tsx', "import { StatusBadge } from '@/participation/StatusBadge'", 'higherLevel'),

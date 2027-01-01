@@ -146,7 +146,7 @@
       "files": [
         "**/*.test.ts",
         "**/*.test.tsx",
-        "e2e/**"
+        "playwright/**"
       ],
       "rules": {
         "no-await-in-loop": "off",
@@ -156,7 +156,7 @@
     {
       "files": [
         "scripts/**",
-        "e2e/global-setup.ts"
+        "playwright/e2e/global-setup.ts"
       ],
       "rules": {
         "no-console": "off",
@@ -170,7 +170,7 @@
     },
     {
       "files": [
-        "e2e/**"
+        "playwright/**"
       ],
       "rules": {
         "unicorn/consistent-function-scoping": "off",
@@ -181,7 +181,7 @@
             "paths": [
               {
                 "name": "@playwright/test",
-                "message": "Import test and expect from ./fixtures.ts, which fails a test on a violation of the Content Security Policy."
+                "message": "Import test and expect from support/fixtures.ts, which fails a test on a violation of the Content Security Policy."
               }
             ],
             "patterns": [
@@ -192,7 +192,7 @@
                   "playwright/test/*",
                   "playwright/lib/*"
                 ],
-                "message": "Import test and expect from ./fixtures.ts, which fails a test on a violation of the Content Security Policy."
+                "message": "Import test and expect from support/fixtures.ts, which fails a test on a violation of the Content Security Policy."
               }
             ]
           }
@@ -201,8 +201,8 @@
     },
     {
       "files": [
-        "e2e/fixtures.ts",
-        "e2e/teardown-probe/playwright.config.ts"
+        "playwright/support/fixtures.ts",
+        "playwright/interface/teardown-probe/playwright.config.ts"
       ],
       "rules": {
         "no-restricted-imports": "off"
