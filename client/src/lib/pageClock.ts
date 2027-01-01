@@ -1,4 +1,4 @@
-const longestWait = 1000
+export const longestWait = 1000
 
 let pressedAt = 0
 

@@ -35,6 +35,14 @@ export function announceLoadingOf(pathname: string): void {
   useLoading.setState({ openedPath: trimPathRight(pathname) })
 }
 
+export function continueLoadingOn(pathname: string): void {
+  useLoading.setState(({ standing, announcedOn }) => ({
+    openedPath: pathname,
+    standing: new Map([...standing].map(([id, { what }]) => [id, { what, path: pathname }])),
+    announcedOn: announcedOn && pathname,
+  }))
+}
+
 export function forgetLoadingOfLeftPage(): void {
   useLoading.setState(({ openedPath, announcedOn, pageSkeletonOn }) => ({
     announcedOn: announcedOn === openedPath ? announcedOn : undefined,

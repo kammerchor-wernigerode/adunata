@@ -184,14 +184,14 @@ export function ProjectCard({ gathering, inLineUp, instanceTimeZone, secret, out
 
   return (
     <Section aria-labelledby={titleId} className={cn(state === 'cancelled' && 'bg-transparent')}>
-      <p className="font-heading font-medium wrap-anywhere text-muted-foreground italic">
+      <p data-part="place" className="font-heading font-medium wrap-anywhere text-muted-foreground italic">
         {placesWithMonth(gathering, firstDay, locale, translate, translate('place-to-follow'))}
       </p>
-      <h2 id={titleId} className="wrap-anywhere">
+      <h2 data-part="title" id={titleId} className="wrap-anywhere">
         {title}
       </h2>
       <div className="mt-3">
-        <DayStrip firstDay={firstDay} lastDay={lastDay} cancelled={state === 'cancelled'} />
+        <DayStrip data-part="days" firstDay={firstDay} lastDay={lastDay} cancelled={state === 'cancelled'} />
       </div>
       <GatheringTimes gathering={gathering} instanceTimeZone={instanceTimeZone} className={cn('mt-2', state === 'cancelled' && 'text-muted-foreground')} />
       {gathering.otherProjects.length > 0 && (

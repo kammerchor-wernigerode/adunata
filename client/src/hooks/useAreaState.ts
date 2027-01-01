@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { usePageHadSkeleton } from '@/hooks/loadingAnnouncement'
 import type { Source } from '@/lib/source'
 
-const shortestSkeleton = 500
+export const shortestSkeleton = 500
 
 type Phase = 'content' | 'resting' | 'rested'
 

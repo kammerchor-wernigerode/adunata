@@ -6,7 +6,7 @@ import { useShownName } from '@/hooks/useShownName'
 import { focusMain } from '@/lib/mainArea'
 import { endStartSign } from '@/lib/startSign'
 
-export function PageSkeleton({ children }: { children: ReactNode }) {
+export function PageSkeleton({ keepsFocus = false, children }: { keepsFocus?: boolean; children: ReactNode }) {
   const router = useRouter()
   const page = useMatch({ strict: false, select: ({ id }) => id })
   const name = useShownName()
@@ -17,8 +17,8 @@ export function PageSkeleton({ children }: { children: ReactNode }) {
     const firstPage = router.state.resolvedLocation === undefined
     if (firstPage) return
     document.documentElement.scrollTop = 0
-    if (document.activeElement === document.body) focusMain({ preventScroll: true })
-  }, [router])
+    if (!keepsFocus && document.activeElement === document.body) focusMain({ preventScroll: true })
+  }, [router, keepsFocus])
 
   return (
     <>
