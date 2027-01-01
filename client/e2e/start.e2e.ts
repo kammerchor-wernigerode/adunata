@@ -36,6 +36,17 @@ async function restartSignStoppedAt(page: Page, time: number): Promise<void> {
   }, time)
 }
 
+async function noteWhatFollowsSign(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      if (document.querySelector('[data-slot=start-sign]')) return
+      observer.disconnect()
+      document.body.dataset.atEndOfSign = document.querySelector('[data-slot=skeleton-frame]') ? 'skeleton' : 'no skeleton'
+    })
+    observer.observe(document.body, { childList: true })
+  })
+}
+
 async function expectInTheMiddle(page: Page, box: { left: number; right: number; top: number; bottom: number }): Promise<void> {
   const window = await page.evaluate(() => ({ width: document.body.getBoundingClientRect().width, height: document.documentElement.clientHeight }))
   const room = await boxOf(layerOf(page))
@@ -134,14 +145,7 @@ test('spinner stays without a gap until the skeleton when texts, session and gat
   await sessionRequested
   await expect(layerOf(page)).toBeVisible()
   await expect(frameOf(page)).toHaveCount(0)
-  await page.evaluate(() => {
-    const observer = new MutationObserver(() => {
-      if (document.querySelector('[data-slot=start-sign]')) return
-      observer.disconnect()
-      document.body.dataset.atEndOfSign = document.querySelector('[data-slot=skeleton-frame]') ? 'skeleton' : 'blank'
-    })
-    observer.observe(document.body, { childList: true })
-  })
+  await noteWhatFollowsSign(page)
   const gatheringRequested = page.waitForRequest('**/api/gatherings/5')
   releaseSession()
   await gatheringRequested
@@ -168,15 +172,33 @@ for (const [path, request] of [
   ['/invitation', 'project'],
   ['/project', 'project'],
 ] as const) {
-  test(`spinner stays on the personal link ${path} until the request for the ${request} has its answer`, async ({ page }) => {
+  test(`header shows without the sign on the personal link ${path} when the app starts within the first second and the ${request} is slow`, async ({ page }) => {
     await serve(page)
+    const releaseTexts = await hold(page, '**/api/catalogs/*')
     const release = await hold(page, `**/api/${request}`)
-    await Promise.all([page.waitForRequest(`**/api/${request}`), page.goto(`${path}#${'f'.repeat(64)}`)])
-    await expect(layerOf(page)).toBeVisible()
-    await expect(titleOf(page)).toHaveCount(0)
+    await page.goto(`${path}#${'f'.repeat(64)}`)
+    await restartSignStoppedAt(page, appearsAt - 1)
+    await noteWhatFollowsSign(page)
+    releaseTexts()
+    await expect(page.getByRole('banner')).toBeVisible()
+    await expect(page.locator('body')).toHaveAttribute('data-at-end-of-sign', 'no skeleton')
+    await expect(page.locator('[data-slot=skeleton-frame]').first()).toBeVisible()
     release()
     await expect(titleOf(page)).toBeVisible()
+  })
+
+  test(`spinner that has appeared stays on the personal link ${path} until the skeleton when the ${request} is slow`, async ({ page }) => {
+    await serve(page)
+    const releaseTexts = await hold(page, '**/api/catalogs/*')
+    const release = await hold(page, `**/api/${request}`)
+    await page.goto(`${path}#${'f'.repeat(64)}`)
+    await expect(layerOf(page)).toBeVisible()
+    await noteWhatFollowsSign(page)
+    releaseTexts()
     await expect(signOf(page)).toHaveCount(0)
+    await expect(page.locator('body')).toHaveAttribute('data-at-end-of-sign', 'skeleton')
+    release()
+    await expect(titleOf(page)).toBeVisible()
   })
 }
 
