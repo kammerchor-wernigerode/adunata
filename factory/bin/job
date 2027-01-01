@@ -8,7 +8,7 @@ orchestrator never improvises them.
 
 Usage:
   job queue                      what /factory run should do with each labeled issue, the oldest job first
-  job create <issue>             new job for an open `factory` issue; prints the job id
+  job create <issue>             new job for an open `factory` issue, which gets the status `In progress`; prints the job id
   job advance <job> <stage>      move a job to <stage>, or refuse
   job review <job>               review → round-N/comments-code.json from the skill code-review of Claude Code,
                                  on the changes since the last reviewed commit
@@ -63,6 +63,11 @@ JOBS = Path(os.environ.get("FACTORY_JOBS") or FACTORY / "jobs").resolve()
 CONFIG = json.loads((FACTORY / "config.json").read_text())
 LABELS = CONFIG["labels"]
 BASE = CONFIG["base_branch"]
+STARTED_STATUS = "In progress"
+STATUSES = """query($owner:String!,$repo:String!,$number:Int!){repository(owner:$owner,name:$repo){
+  issue(number:$number){id} planningStatuses(first:100){nodes{id name}}}}"""
+SET_STATUS = """mutation($issue:ID!,$status:ID!){
+  setIssueStatus(input:{issueId:$issue,statusId:$status}){clientMutationId}}"""
 MARKER = "<!-- factory -->"
 
 TRANSITIONS = {
@@ -697,6 +702,17 @@ def label(kind, number, add=None, remove=None):
     if remove:
         args += ["--remove-label", remove]
     gh(*args)
+
+
+def mark_started_if_possible(number):
+    try:
+        repository = gh_json("api", "graphql", "-f", f"query={STATUSES}", "-F", "owner={owner}", "-F", "repo={repo}",
+                             "-F", f"number={number}")["data"]["repository"]
+        status = next((s["id"] for s in repository["planningStatuses"]["nodes"] if s["name"] == STARTED_STATUS), None)
+        require(status, "the repository has no such status")
+        gh("api", "graphql", "-f", f"query={SET_STATUS}", "-f", f"issue={repository['issue']['id']}", "-f", f"status={status}")
+    except Exception as e:
+        print(f"job: issue #{number} did not get the status {STARTED_STATUS}: {e}", file=sys.stderr)
 
 
 def transcripts_dir():
@@ -1370,6 +1386,7 @@ def cmd_create(number):
     }
     write_issue_md(job)
     save(job)
+    mark_started_if_possible(job["issue"])
     print(job_id)
 
 
@@ -2287,6 +2304,7 @@ def self_check():
     check_sync_of_comments()
     check_overview()
     check_queue()
+    check_status_of_started_issue()
     check_review_since()
     check_earlier_comments()
     check_text_rounds()
@@ -2930,6 +2948,43 @@ def check_queue():
             save({**load("001-demo"), "stage": "merged", "ended": now()})
             require_place(None)
             advance(load("007-demo"), "intake")
+    finally:
+        JOBS = previous_jobs
+        globals().update(previous)
+
+
+def check_status_of_started_issue():
+    global JOBS
+    previous_jobs, previous = JOBS, {n: globals()[n] for n in ("gh", "fetch_issue", "write_issue_md", "cost_usd")}
+    names, calls, refuses = ["Backlog"], [], False
+
+    def fake_gh(*args):
+        if refuses:
+            raise Refused("HTTP 502")
+        calls.append(args)
+        return json.dumps({"data": {"repository": {
+            "issue": {"id": "I_7"}, "planningStatuses": names and {"nodes": [{"id": f"IS_{n}", "name": n} for n in names]}}}})
+
+    def started():
+        global JOBS
+        JOBS = Path(tempfile.mkdtemp(dir=tmp))
+        calls.clear()
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            cmd_create(7)
+        assert load(out.getvalue().strip())["stage"] == "intake"
+        return [args[-4:] for args in calls if f"query={SET_STATUS}" in args]
+
+    globals().update(gh=fake_gh, write_issue_md=lambda job: None, cost_usd=lambda job: 0.0, fetch_issue=lambda n: {
+        "number": 7, "title": "Demo", "url": "", "state": "OPEN", "labels": [{"name": LABELS["queue"]}]})
+    try:
+        with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
+            assert started() == [], "a repository without the status"
+            names = ["Backlog", STARTED_STATUS, "In review"]
+            assert started() == [("-f", "issue=I_7", "-f", f"status=IS_{STARTED_STATUS}")]
+            names = None
+            assert started() == [], "an answer without statuses"
+            refuses = True
+            assert started() == [], "GitHub refuses"
     finally:
         JOBS = previous_jobs
         globals().update(previous)
