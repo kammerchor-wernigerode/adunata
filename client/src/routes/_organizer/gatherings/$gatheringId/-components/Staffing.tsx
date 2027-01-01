@@ -88,6 +88,7 @@ export function Staffing({ rows, sections, criteria, onFilter }: StaffingProps) 
           return (
             <li
               key={key}
+              data-part="staffing-row"
               className={
                 isWide
                   ? 'grid grid-cols-[var(--container-staffing-name)_var(--container-presence)_1fr] items-center gap-4'
@@ -116,7 +117,7 @@ export function Staffing({ rows, sections, criteria, onFilter }: StaffingProps) 
   )
 
   return (
-    <Section ref={measure} aria-label={translate('staffing-title')}>
+    <Section ref={measure} data-part="staffing" aria-label={translate('staffing-title')}>
       <div data-slot="staffing" data-wide={isWide || undefined}>
         <Collapsible open={open} onOpenChange={foldStaffing}>
           {heading}

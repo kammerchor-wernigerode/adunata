@@ -14,7 +14,7 @@ export function NeighbourLinks({ gatheringId, deleted }: { gatheringId: number; 
   const list = deleted ? beforeDeletion : current
   const { previous, next }: Neighbours = list ? neighboursOf(list, gatheringId) : {}
   return (
-    <nav aria-label={translate('gathering-neighbours')} className="grid grid-cols-2 gap-4">
+    <nav data-part="neighbours" aria-label={translate('gathering-neighbours')} className="grid grid-cols-2 gap-4">
       <NeighbourLink direction="previous" target={previous} />
       <NeighbourLink direction="next" target={next} />
     </nav>

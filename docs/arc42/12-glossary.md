@@ -59,7 +59,7 @@
 |Narrow frame|client|The frame of every page outside the organizer area and of every page without a session, such as the response page and the sign-in page.|
 |Narrow column|client|The column at the left edge of the wide frame that holds the forms and other pages without a list. It is as wide as the reading width. On a page with two groups the second group may stand beside it.|
 |Reading width|client|The largest width of running text and messages, which keeps lines readable.|
-|Skeleton|client|The grey shapes that stand for content whose data are still missing. They have the shape of that content, so that it takes their place without moving.|
+|Skeleton|client|The grey shapes that stand for content whose data are still missing. They have the shape of that content, so that it takes their place without moving, except below a line that only the answer tells.|
 |Area of a page|client|A part of a page with a heading that loads and fails on its own, such as the responses on the page of a gathering.|
 |Roster|architecture|The bounded context that knows who belongs to the ensemble. It owns members and sections. See [Roster](05-building-block-view.md#roster).|
 |Planning|architecture|The bounded context that knows what takes place when. It owns gatherings and projects as collections of gatherings. See [Planning](05-building-block-view.md#planning).|

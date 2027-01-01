@@ -26,7 +26,7 @@ export function Overview({ gathering, deleted, warnedAbove }: { gathering: Gathe
       <Area
         name={translate('overview-title')}
         source={sourceOf(query).state}
-        skeleton={<OverviewSkeleton remindable={!gathering.cancelled && !gathering.begun && !gathering.deadlinePassed} />}
+        skeleton={<OverviewSkeleton gatheringId={gathering.id} />}
         retry={query.refetch}
         headingId="overview-answered"
         headingComesWithData

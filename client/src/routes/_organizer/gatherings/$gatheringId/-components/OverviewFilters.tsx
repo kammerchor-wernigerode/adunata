@@ -36,7 +36,7 @@ export function OverviewFilters({ rows, sections, criteria, onChange, expanded, 
   const withoutSection = count((row) => inSection(row, 'none'))
 
   return (
-    <div ref={measure} className="flex flex-col gap-2">
+    <div ref={measure} data-part="filters" className="flex flex-col gap-2">
       <div className={line}>
         <span id={`${id}-status`} className={label}>
           {translate('overview-filter-status')}

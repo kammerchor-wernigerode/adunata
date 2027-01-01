@@ -15,7 +15,7 @@ function comes(row: OverviewRow): boolean {
 export function RowList({ gathering, rows, sections, mails }: RowListProps) {
   const sectioned = sections.length > 0
   return (
-    <ListSection>
+    <ListSection data-part="group">
       <ul className="divide-y divide-border">
         {rows.some(comes) && (
           <li aria-hidden="true" className={`px-4 py-1 ${sectioned ? sectionedRowColumns : rowColumns}`}>

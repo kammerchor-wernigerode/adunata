@@ -20,6 +20,7 @@ import {
 } from '@/api/generated/api.msw'
 import type { Gathering, Member, Overview, OverviewRow } from '@/api/generated/model'
 import { resultRendered } from '@/lib/resultRendered'
+import { changeOverviewView } from '@/participation/overviewStore'
 import { failure, gone } from '@/testing/answers'
 import { focusedHeading, loadingRegion, openQuestion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
@@ -122,6 +123,7 @@ async function pressedGathering(...first: RequestHandler[]) {
 }
 
 const skeletons = () => document.querySelectorAll('[data-slot="skeleton-frame"]')
+const skeletonPart = (name: string) => document.querySelector(`[data-slot="skeleton-frame"] [data-part="${name}"]`)
 const queryTitle = () => screen.queryByRole('heading', { level: 1, name: title })
 const listStands = () => screen.queryByRole('heading', { level: 1, name: 'Gatherings' }) !== null
 const failedCard = () => screen.getByRole('heading', { level: 2, name: 'Responses' }).closest('section')!
@@ -138,6 +140,12 @@ async function skeletonOfResponses() {
   const { clock } = await pressedGathering(ofResponses().handler)
   await clock.pass(2000)
   await waitFor(() => expect(queryTitle()).toBeTruthy())
+}
+
+async function skeletonAfterPress(...first: RequestHandler[]) {
+  const { clock } = await pressedGathering(...first)
+  await clock.pass(2000)
+  await waitFor(() => expect(skeletonPart('summary')).toBeTruthy())
 }
 
 async function returnWith(...first: RequestHandler[]) {
@@ -848,6 +856,49 @@ describe('remembered shape of the skeleton', () => {
     await skeletonOfResponses()
     expect(document.querySelector('[data-part="search"]')).toBeTruthy()
     expect(document.querySelector('[data-part="staffing"]')).toBeNull()
+  })
+})
+
+describe('lines that the skeleton knows from the gathering list', () => {
+  const counts = { accepted: 1, tentative: 0, declined: 0, pending: 0, notified: 1 }
+  const listOf = (gathering: Gathering, pending = 0) => ({ upcoming: [{ gathering, counts: { ...counts, pending } }], past: [], projects: [] })
+
+  it('state that a gathering is cancelled and leave no place for the button to edit', async () => {
+    await skeletonAfterPress(getListGatheringsMockHandler(listOf({ ...weekend, cancelled: true })), ofGathering().handler)
+    expect(skeletonPart('cancelled')).toBeTruthy()
+    expect(skeletonPart('edit')).toBeNull()
+  })
+
+  it('appear as soon as the list arrives before the gathering on a direct visit', async () => {
+    const list = held('gatherings')
+    serve(list.handler, ofGathering().handler)
+    const clock = stopClock()
+    renderApp('/gatherings/5')
+    await list.asked()
+    await clock.pass(2000)
+    await waitFor(() => expect(skeletonPart('summary')).toBeTruthy())
+    expect([skeletonPart('edit'), skeletonPart('description')]).toEqual([null, null])
+    list.answer(HttpResponse.json(listOf({ ...weekend, description: 'Bring your sheets.' })))
+    await waitFor(() => expect(skeletonPart('description')).toBeTruthy())
+    expect(skeletonPart('edit')).toBeTruthy()
+  })
+
+  it.each([
+    ['a place', 'pending members', weekend, 4, true],
+    ['no place', 'no pending member', weekend, 0, false],
+    ['no place', 'pending members after the deadline', { ...weekend, deadlinePassed: true }, 4, false],
+  ])('hold %s for the actions of the summary with %s', async (_, __, gathering, pending, shows) => {
+    await skeletonAfterPress(getListGatheringsMockHandler(listOf(gathering, pending)), getGetGatheringMockHandler(gathering), ofResponses().handler)
+    expect(skeletonPart('actions') !== null).toBe(shows)
+  })
+
+  it('hold no heading of a group once the organizer chose no groups', async () => {
+    const clock = await returnWith(ofResponses().handler)
+    await clock.pass(2000)
+    await waitFor(() => expect(skeletonPart('group')).toBeTruthy())
+    expect(skeletonPart('group-heading')).toBeTruthy()
+    act(() => changeOverviewView(5, { grouping: 'none' }))
+    expect(skeletonPart('group-heading')).toBeNull()
   })
 })
 

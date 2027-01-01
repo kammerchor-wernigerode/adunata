@@ -116,7 +116,9 @@ export function OverviewContent({ gathering, overview, lastState, onAsk }: Overv
         onMissingBeds={showMissingBeds}
       />
       {sections.length > 0 && <Staffing rows={rows} sections={sections} criteria={criteria} onFilter={filterFromStaffing} />}
-      <SearchField label={translate('overview-search')} value={criteria.term} onChange={(term) => setCriteria({ ...criteria, term })} className="*:data-[slot=input]:bg-background" />
+      <div data-part="search">
+        <SearchField label={translate('overview-search')} value={criteria.term} onChange={(term) => setCriteria({ ...criteria, term })} className="*:data-[slot=input]:bg-background" />
+      </div>
       <OverviewFilters
         rows={rows}
         sections={sections}
@@ -126,7 +128,7 @@ export function OverviewContent({ gathering, overview, lastState, onAsk }: Overv
         onExpandedChange={(open) => changeOverviewView(gathering.id, { expanded: open })}
         needChip={needChip}
       />
-      <div className="flex flex-col gap-4 @reading/page:flex-row @reading/page:flex-wrap">
+      <div data-part="sort-and-group" className="flex flex-col gap-4 @reading/page:flex-row @reading/page:flex-wrap">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Label htmlFor={`${id}-sort`} data-other-label={translate('overview-group-by')} className={upToWidthOfOtherLabel}>
             <span className={onOneLineWithRoom}>{translate('overview-sort')}</span>
@@ -162,7 +164,7 @@ export function OverviewContent({ gathering, overview, lastState, onAsk }: Overv
           />
         </div>
       </div>
-      <p ref={countLine} tabIndex={-1} role="status" className="max-w-reading text-sm wrap-anywhere text-muted-foreground">
+      <p ref={countLine} data-part="count" tabIndex={-1} role="status" className="max-w-reading text-sm wrap-anywhere text-muted-foreground">
         {names.length === 0
           ? translate('overview-count', { total: rows.length })
           : translate('overview-count-filtered', { shown: shown.length, total: rows.length, filters: names.join(', ') })}

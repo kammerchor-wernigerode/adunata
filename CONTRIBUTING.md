@@ -98,6 +98,15 @@ Every test imports `test` and `expect` from [`client/e2e/fixtures.ts`](client/e2
 
 All files share one server and one Mailpit. [`client/e2e/session.setup.ts`](client/e2e/session.setup.ts) runs first. The other files then run in parallel, except `overlays.e2e.ts`, which waits until they are done. A test that acts as the organizer without testing the sign-in uses the session that the setup file stores. A test reads only new mail to an address it owns through [`client/e2e/mailpit.ts`](client/e2e/mailpit.ts) and checks only data it created, because other files add members, sections and mail at the same time.
 
+Each skeleton of a page or an area gets a test that compares it with the content that replaces it. `expectShapeKept` in [`client/e2e/skeletonShape.ts`](client/e2e/skeletonShape.ts) does that, and [`client/e2e/loading.e2e.ts`](client/e2e/loading.e2e.ts) shows its use:
+
+1. Give each part of the skeleton and the matching part of the content the same `data-part`. Pass it to a shared component or wrap the component on the page, because a marker inside it would also appear on other pages. Every bar of a skeleton lies in a part.
+2. Answer the requests of the page in the test and hold the one that the skeleton waits for.
+3. Call the helper with the frame of the skeleton, the function that releases the request and a locator of the content. It fails when a part is missing on one side, when the order differs or when a part moves by more than 1 px.
+4. Name in `comesWithAnswer` the parts that the skeleton leaves out, because only the answer tells whether they exist, as the capability [`user-interface`](openspec/specs/user-interface/spec.md) asks for. The helper then compares only what stands above the first of them.
+
+The helper does not see colours, widths and the inside of a part, nor anything below the start of the first list. Chips and sentences may wrap differently with other data, another language or another text size. It waits for the fonts, so it misses a shift that a late font causes.
+
 The server writes its output to `client/test-results/server.log`, and the services write theirs to `client/test-results/services.log`.
 
 One run per checkout is the limit, because a second run removes the services of the first. A run that is killed leaves its server running on a free port. Find and end it:

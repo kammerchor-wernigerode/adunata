@@ -16,6 +16,10 @@ export function hasTimes(gathering: StartAndEnd): gathering is { start: ZonedTim
   return 'dateTime' in gathering.start && 'dateTime' in gathering.end
 }
 
+export function showsTimes(gathering: MarkedDays): boolean {
+  return hasTimes(gathering) || gathering.daysProbable
+}
+
 function wallClockOf(value: DayOrTime): string {
   return 'date' in value ? value.date : value.dateTime.slice(0, 16)
 }
