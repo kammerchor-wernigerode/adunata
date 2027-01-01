@@ -249,6 +249,36 @@ test('question shows the message of a failed sending from its first line where m
   }
 })
 
+test('question shows the message of a second failed sending that follows before the next frame', async ({ page }) => {
+  const dialog = await openQuestion(page, `Vorhaben ${randomBytes(6).toString('hex')}`, await namedMembers(page, ['Adler', 'Zander']))
+  await page.setViewportSize({ width: 320, height: 200 })
+  await untilSettled(page)
+  await page.evaluate(() => {
+    window.fetch = () => Promise.reject(new TypeError('offline'))
+  })
+  const alert = dialog.getByRole('alert')
+  const send = dialog.getByRole('button', { name: 'Invite again' })
+  const distanceFromTop = () => dialog.evaluate((element) => Math.abs(element.querySelector('[role="alert"]')!.getBoundingClientRect().top - element.getBoundingClientRect().top - element.clientTop))
+  await send.click()
+  await expect(alert).not.toBeEmpty()
+  await untilSizesAreHandled(page)
+  const firstMessage = await alert.locator('> *').elementHandle()
+  await dialog.evaluate((element) => element.scrollTo(0, element.scrollHeight))
+  expect(await distanceFromTop(), 'distance of the first message from the top of the dialog after scrolling on').toBeGreaterThan(1)
+
+  await send.press('Enter')
+  await expect.poll(() => firstMessage.evaluate((element) => element.isConnected), 'first message is still shown').toBe(false)
+  await expect(alert).not.toBeEmpty()
+  await untilSizesAreHandled(page)
+  expect(await distanceFromTop(), 'distance of the second message from the top of the dialog').toBeLessThanOrEqual(1)
+
+  await send.blur()
+  await dialog.evaluate((element) => element.scrollTo(0, 0))
+  await page.setViewportSize({ width: 320, height: 190 })
+  await untilSizesAreHandled(page)
+  expect(await dialog.evaluate((element) => element.scrollTop), 'scroll position after a later change of the window').toBe(0)
+})
+
 test('short list of asked members leaves no empty room below its last row', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   for (const names of [['Adler'], ['Adler', 'Zander']]) {

@@ -41,11 +41,16 @@ function keepRowsWithoutRoom(list: HTMLUListElement | null) {
     lastMessage = message
   }
   dialog.style.scrollbarGutter = 'stable'
-  const observer = new ResizeObserver(fit)
-  for (const part of [dialog, ...dialog.children]) if (part !== list) observer.observe(part)
+  const sizes = new ResizeObserver(fit)
+  for (const part of [dialog, ...dialog.children]) if (part !== list) sizes.observe(part)
+  const messages = new MutationObserver(() => {
+    if (alert.firstElementChild) sizes.observe(alert.firstElementChild)
+  })
+  messages.observe(alert, { childList: true })
   fit()
   return () => {
-    observer.disconnect()
+    sizes.disconnect()
+    messages.disconnect()
     dialog.style.scrollbarGutter = ''
   }
 }
