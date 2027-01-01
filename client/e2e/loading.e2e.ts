@@ -107,6 +107,7 @@ for (const viewport of viewports) {
           const release = await hold(nextSession, 'gatherings/5/overview', overview)
           await nextSession.goto('/gatherings/5')
           await expect(frame(nextSession)).toHaveCount(3)
+          await expect(frame(nextSession).locator('[data-part=actions]')).toBeVisible()
           await untilSettled(nextSession)
           const invitations = await nextSession.getByRole('heading', { name: invitationsTitle }).boundingBox()
           expect(invitations!.y).toBeGreaterThan(viewport.height)
