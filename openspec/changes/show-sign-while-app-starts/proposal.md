@@ -24,7 +24,7 @@ None.
 
 ## Impact
 
-- Client: `client/index.html`, `client/src/index.css`, `client/src/lib/`, `client/src/app/PageFrame.tsx`, `client/src/app/EnsembleName.tsx` and `client/src/l10n/CatalogUnavailable.tsx`.
+- Client: `client/index.html`, `client/src/index.css`, `client/src/main.tsx`, `client/src/lib/`, `client/src/components/PageTitle.tsx`, `client/src/components/PageSkeleton.tsx`, `client/src/app/EnsembleName.tsx` and `client/src/l10n/CatalogUnavailable.tsx`.
 - Tests: a new end-to-end test of the start.
 - Documentation: `docs/arc42/04-solution-strategy.md` and `docs/arc42/08-cross-cutting-concepts.md`.
 - No change to the API, the server, the `Content-Security-Policy` or the dependencies.
