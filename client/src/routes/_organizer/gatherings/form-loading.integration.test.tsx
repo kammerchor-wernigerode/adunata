@@ -18,7 +18,7 @@ import {
   getReadSettingsMockHandler,
 } from '@/api/generated/api.msw'
 import type { Gathering, ListedProject, Member } from '@/api/generated/model'
-import { failure } from '@/testing/answers'
+import { failure, gone } from '@/testing/answers'
 import { focusedHeading, loadingRegion, renderApp } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
 import { pendingInvitations } from '@/testing/pendingInvitations'
@@ -117,9 +117,10 @@ describe('form of a new gathering that loads', () => {
   })
 
   it.each([
-    { older: 'no older list', known: undefined },
-    { older: 'an older list', known: [sommer] },
-  ])('gives way to the error page when the projects fail after the skeleton with $older', async ({ known }) => {
+    { failing: 'status 500 and no older list', known: undefined, answer: failure },
+    { failing: 'status 500 and an older list', known: [sommer], answer: failure },
+    { failing: 'status 404', known: undefined, answer: gone },
+  ])('gives way to the error page when the projects fail after the skeleton with $failing', async ({ known, answer }) => {
     const projects = heldRequest('*/api/projects')
     const { clock, open, queryClient } = await pressed('/gatherings/new', projects.handler)
     if (known) queryClient.setQueryData(getListProjectsQueryKey(), { status: 200, data: known, headers: new Headers() }, { updatedAt: 1 })
@@ -127,7 +128,7 @@ describe('form of a new gathering that loads', () => {
     await projects.asked()
     await clock.pass(1000)
     await waitFor(() => expect(skeletons()).toHaveLength(1))
-    projects.answer(failure())
+    projects.answer(answer())
     await clock.pass(500)
     await screen.findByRole('heading', { level: 1, name: 'The page is not loading right now' })
     expect(skeletons()).toHaveLength(0)

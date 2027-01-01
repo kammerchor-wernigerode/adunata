@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useId } from 'react'
 import { getListGatheringsQueryOptions, getListProjectsQueryOptions, useListProjects } from '@/api/generated/api'
+import { unexpectedStatus } from '@/api/requestError'
 import { destinationSteps } from '@/app/steps'
 import { Area } from '@/components/Area'
 import { LastState } from '@/components/LastState'
@@ -9,7 +10,7 @@ import { useOnceSettled } from '@/hooks/useOnceSettled'
 import { useTranslate } from '@/l10n/translate'
 import { loadPage } from '@/lib/loadPage'
 import { untilPageAppears } from '@/lib/pageClock'
-import { answeredData } from '@/lib/source'
+import { answeredData, isGone } from '@/lib/source'
 import { GatheringForm } from '../-components/GatheringForm'
 import { GatheringFormSkeleton } from '../-components/GatheringFormSkeleton'
 
@@ -32,9 +33,10 @@ function NewGatheringPage() {
   const translate = useTranslate()
   const { project } = Route.useSearch()
   const projects = useListProjects()
-  const ready = useOnceSettled(projects.isFetching || projects.isError)
-  const failure: unknown = projects.error
-  if (!ready && projects.isError && !projects.isFetching) throw failure
+  const failed = projects.isError || isGone(projects)
+  const ready = useOnceSettled(projects.isFetching || failed)
+  const failure: unknown = projects.error ?? unexpectedStatus(404)
+  if (!ready && failed && !projects.isFetching) throw failure
   return (
     <>
       <LastState queries={[projects]} />
