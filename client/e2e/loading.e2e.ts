@@ -197,6 +197,19 @@ for (const viewport of viewports) {
   })
 }
 
+test('skeleton shows a bar for the times while the time zone of the instance is unknown', async ({ page }) => {
+  const at = (day: string) => ({ dateTime: `${day}T18:00:00+01:00`, timeZone: 'Europe/Berlin' })
+  const timed = { ...gathering, start: at('2027-03-12'), end: at('2027-03-14') }
+  await answerPage(page)
+  await page.route('**/api/gatherings', (route) => route.fulfill({ json: { upcoming: [{ gathering: timed, counts }], past: [], projects: [] } }))
+  await hold(page, 'gatherings/5', timed)
+  await hold(page, 'settings', { settings: [], mailPasswordSet: true })
+  await page.goto('/gatherings/5')
+  const bar = frame(page).locator('[data-part=times] [data-slot=skeleton]').first()
+  await expect(bar).toBeAttached()
+  expect(await bar.evaluate((element) => element.getBoundingClientRect().width)).toBeGreaterThan(0)
+})
+
 test('skeleton that appears later pulses together with the first one', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await answerPage(page)
