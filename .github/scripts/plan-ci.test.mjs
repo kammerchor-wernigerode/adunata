@@ -8,6 +8,7 @@ const push = { EVENT: "push", BEFORE: "b".repeat(40), AFTER: commit };
 
 function jobsFor(...changedPaths) {
   const plan = planJobs(changedPaths, false);
+  assert.equal(plan.checks, plan.build);
   return ["quick_checks", "site", "build", "e2e"].filter((job) => plan[job]);
 }
 
@@ -44,15 +45,34 @@ test("a draft builds one platform without image, VM test and end-to-end tests", 
   const plan = planJobs(["server/src/main.rs"], true);
   assert.equal(plan.e2e, false);
   assert.deepEqual(plan.platforms.include.map(({ system, image, vm_test }) => [system, image, vm_test]), [["x86_64-linux", false, false]]);
+  assert.deepEqual(targetsOf(plan.check_targets), ["serverTests x86_64-linux", "otherChecks x86_64-linux"]);
 });
 
-test("every platform sets each matrix value that ci.yaml reads, or a step would skip without an error", () => {
+const targetsOf = ({ include }) => include.map(({ target, system }) => `${target} ${system}`);
+
+test("a pull request spreads every check over jobs of their own and every other run keeps them in the job that saves the Nix store", () => {
+  const pullRequest = planJobs(["server/src/main.rs"], false);
+  assert.deepEqual(targetsOf(pullRequest.platforms), [" x86_64-linux", " aarch64-linux"]);
+  assert.deepEqual(targetsOf(pullRequest.check_targets), [
+    "serverTests x86_64-linux",
+    "otherChecks x86_64-linux",
+    "serverTests aarch64-linux",
+    "otherChecks aarch64-linux",
+    "nixosVmTest x86_64-linux",
+  ]);
+  const main = planJobs(["server/src/main.rs"], false, true);
+  assert.equal(main.checks, false);
+  assert.deepEqual(targetsOf(main.platforms), ["integration x86_64-linux", "integration aarch64-linux"]);
+  assert.deepEqual(main.platforms.include.map(({ vm_test }) => vm_test), [true, false]);
+});
+
+test("every entry of a matrix sets each value that ci.yaml reads, or a step would skip without an error", () => {
   const workflow = readFileSync(new URL("../workflows/ci.yaml", import.meta.url), "utf8");
   const read = new Set([...workflow.matchAll(/\bmatrix\.(\w+)/g)].map((match) => match[1]));
   assert.ok(read.size > 0);
-  for (const isDraft of [true, false]) {
-    for (const platform of planJobs([], isDraft).platforms.include) {
-      assert.deepEqual(new Set(Object.keys(platform)), read);
+  for (const plan of [planJobs([], true), planJobs([], false), planJobs([], false, true)]) {
+    for (const entry of [...plan.platforms.include, ...plan.check_targets.include]) {
+      assert.deepEqual(new Set(Object.keys(entry)), read);
     }
   }
 });

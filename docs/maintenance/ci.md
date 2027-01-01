@@ -22,18 +22,19 @@ The [testing concept](../arc42/08-cross-cutting-concepts.md#testing) says what e
 |`plan`|Always|Decides from changed paths which other jobs run and checks raised version against earlier releases|
 |`quick-checks`|No build reads changed files|Checks documentation and configuration|
 |`site`|Product site or its license check reads changed file|Builds and tests product site|
-|`build`|Build or test of server or client reads changed file|Builds and tests everything up to `integration`, release archive and image|
-|`e2e`|After `build`, except on drafts|Tests release archive in browser and starts image|
+|`build`|Build or test of server or client reads changed file|Builds release archive and image. Outside pull requests it also runs every check up to `integration` and the VM test|
+|`checks`|With `build` on a pull request|Runs every check up to `integration` and the VM test, spread over several machines|
+|`e2e`|After `build` and without waiting for `checks`, except on drafts|Tests release archive in browser and starts image|
 |`earlier-results`|No build reads files changed since previous commit that passed|Shows passed jobs of that commit on new one|
 |`verdict`|Always, except in cancelled run of draft|Fails unless every planned job succeeded|
 
 ### Plan
 
-[`plan-ci.mjs`](../../.github/scripts/plan-ci.mjs) compares the changed paths with the lists in [`ci-paths.mjs`](../../.github/scripts/ci-paths.mjs). An entry that ends with `/` stands for a folder. A path that no list names starts the full run, so a new folder is never skipped by accident. When the script cannot tell what changed, as on a new branch or a run by hand, `site` and `build` run and, except on drafts, `e2e`.
+[`plan-ci.mjs`](../../.github/scripts/plan-ci.mjs) compares the changed paths with the lists in [`ci-paths.mjs`](../../.github/scripts/ci-paths.mjs). An entry that ends with `/` stands for a folder. A path that no list names starts the full run, so a new folder is never skipped by accident. When the script cannot tell what changed, as on a new branch or a run by hand, `site` and `build` run, on a pull request `checks` and, except on drafts, `e2e`.
 
 A pull request counts with all its changes. After a push, the script compares only with the previous commit of the pull request when that commit is an ancestor of the new one and its check `Verdict` passed. A pull request whose base branch changed always counts whole, because the earlier run may have compared with another branch. So does a push without a changed file, so an empty commit still starts a full run again on a pull request with code. A push that changes only files that no build reads then starts only the quick checks, and one that changes `site/` also starts the job `site`. This saves the full run for code that already passed. The price is that such a push does not test the code again with the newest `main`. The run on `main` after the merge does. A push during a run cancels that run, so the next one counts all changes again and costs the full run. Pushing a change of texts after `Verdict` passed avoids that.
 
-GitHub ties a check to its commit. So the job `earlier-results` sets a commit status for each passed job `build` and `e2e` of the previous commit. Its name ends with `(earlier run)`, and it links to the run that did the work. The skipped jobs stay listed next to them. The statuses only inform. `Verdict` does not wait for them, and a failure to set them fails nothing.
+GitHub ties a check to its commit. So the job `earlier-results` sets a commit status for each passed job `build`, `checks` and `e2e` of the previous commit. Its name ends with `(earlier run)`, and it links to the run that did the work. The skipped jobs stay listed next to them. The statuses only inform. `Verdict` does not wait for them, and a failure to set them fails nothing.
 
 If a pull request raises the version, the job also runs [`release-predecessor.mjs`](../../.github/scripts/release-predecessor.mjs). It refuses a patch release with a new migration or a changed setting and every release that changes a released migration, as [Releases](releases.md#choose-the-version) describes. It also refuses an outdated `nix/previous-release.json`, see [after a stable minor release](releases.md#after-a-stable-minor-release). A version that is already on `main` could not be repaired without another raise.
 
@@ -61,15 +62,29 @@ The job `quick-checks` builds the target `quick` of the flake. It groups the che
 |`waitingMigrations`|None. It stands here because it needs no build|
 |`cargoDenyVersion` and `cargoAboutVersion`|The versions that `CONTRIBUTING.md` pins|
 
-### Build and end-to-end tests
+### Build, checks and end-to-end tests
 
-The jobs `build` and `e2e` run for `x86_64-linux` and `aarch64-linux`, each on a native runner. A draft builds only `x86_64` without image and VM test and skips `e2e`.
+The jobs `build`, `checks` and `e2e` run for `x86_64-linux` and `aarch64-linux`, each on a native runner. A draft builds only `x86_64` without image and VM test and skips `e2e`.
 
-The job `build` builds the target `integration`, the release binary and the image of its architecture in one call and in one Nix store. It uploads the binary in a release archive and the image as artifacts of the run, each with its SBOM. On `x86_64` the same call runs the check `nixosVmTest`, so the VM test checks the bytes that the job uploads. The arm64 runner has no KVM, so the NixOS module and the example unit stay untested on `aarch64`.
+The job `build` builds the release binary and the image of its architecture. It uploads the binary in a release archive and the image as artifacts of the run, each with its SBOM.
 
-The target `integration` runs the integration tests of the server with two versions of PostgreSQL. The check `serverIntegrationTests` uses the version of the development environment. The check `oldestPostgresqlTests` uses the oldest one that the [installation guide](../operating/installation.md#postgresql) names as supported. Both use the same compiled tests.
+On a pull request the job `checks` runs these targets of the flake, each on a machine of its own:
 
-The target `integration` also runs the integration tests on [the schema of a newer release](../../CONTRIBUTING.md#tests-on-the-schema-of-a-newer-release). The check `previousReleaseTests` compiles the previous release from its commit on GitHub. The cache keeps the result, so it compiles again only after a change of `nix/previous-release.json`.
+|Target|Platform|Holds|
+|-|-|-|
+|`serverTests`|Both|The unit and integration tests of the server on every version of PostgreSQL and every schema|
+|`otherChecks`|Both|Every other check of `integration`|
+|`nixosVmTest`|`x86_64`|The VM test|
+
+The flake derives `otherChecks` from the checks of `integration`, so a new check runs in one of the first two without a change of the workflow. The checks are spread because they slow each other down on one machine. The price is that most of these jobs compile the server again. A run also holds up to seven machines at a time, and one more when the job `site` runs. GitHub gives the organization 20, so a job may wait when three runs or more overlap. `plan-ci.mjs` names the targets.
+
+On a push to `main` and in a run by hand the job `build` runs the target `integration` and the VM test too, in one call and in one Nix store, and `checks` is skipped. Nobody waits for the run on `main` before a merge, and a single job can save the whole store for the runs after it. The VM test there checks the bytes that the job uploads. On a pull request it checks a build of its own from the same sources. No pull request tries this single call, so start the workflow by hand on the branch after a change of the jobs.
+
+The arm64 runner has no KVM, so the NixOS module and the example unit stay untested on `aarch64`.
+
+The target `serverTests` runs the integration tests of the server with two versions of PostgreSQL. The check `serverIntegrationTests` uses the version of the development environment. The check `oldestPostgresqlTests` uses the oldest one that the [installation guide](../operating/installation.md#postgresql) names as supported. Both use the same compiled tests.
+
+It also runs them on [the schema of a newer release](../../CONTRIBUTING.md#tests-on-the-schema-of-a-newer-release). The check `previousReleaseTests` compiles the previous release from its commit on GitHub. The cache keeps the result, so it compiles again only after a change of `nix/previous-release.json`.
 
 The job `e2e` runs the end-to-end tests on both architectures against the uploaded archive. It then starts the uploaded image against PostgreSQL until `adunata healthcheck` succeeds inside the container. On `aarch64` this start is the only test of the image.
 
@@ -79,7 +94,7 @@ The job `e2e` installs Chromium without system packages, because the runner alre
 
 A push to `main` saves the Nix store in the cache of GitHub. Every run starts from the newest saved store. A later run builds and tests only what its change affects, and a check whose inputs stayed the same does not run again. The server embeds the client, so a change to the client builds and tests the server again. The dependencies of the server compile without the client, so such a change keeps them cached. `clientTestFiles` in `nix/client.nix` names the files that only tests of the client read. A change to them runs the checks of the client and the end-to-end tests and leaves the server alone. The build of the client in the flake fails when the client imports one of them. `pnpm run build` sees these files and passes.
 
-Before it saves, the action deletes paths without a garbage collector root until the store is below `gc-max-store-size-linux`. [`keep-results-in-nix-cache.sh`](../../.github/scripts/keep-results-in-nix-cache.sh) therefore registers the results of this repository as garbage collector roots, such as the compiled dependencies, the server and the results of the checks. These results stay even when they alone exceed that size, so watch the sizes that the step prints. The script finds the results by the names of their derivations, so give a new expensive derivation a name that starts with `adunata` or `check-`. It also runs on pull requests, so a mistake in it shows before the merge.
+Before it saves, the action deletes paths without a garbage collector root until the store is below `gc-max-store-size-linux`. [`keep-results-in-nix-cache.sh`](../../.github/scripts/keep-results-in-nix-cache.sh) therefore registers the results of this repository as garbage collector roots, such as the compiled dependencies, the server and the results of the checks. These results stay even when they alone exceed that size, so watch the sizes that the step prints. The script finds the results by the names of their derivations, so give a new expensive derivation a name that starts with `adunata` or `check-`. It also runs on pull requests, in the job for `otherChecks`, so most mistakes in it show before the merge. That job holds only part of the results, and a run by hand holds all of them.
 
 ### Product site
 

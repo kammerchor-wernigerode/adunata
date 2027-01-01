@@ -188,13 +188,19 @@
             inherit (server) serverUnitTests;
             inherit (client) clientUnitTests;
           };
-          integrationChecks = {
+          serverIntegrationChecks = {
             inherit (server) serverIntegrationTests oldestPostgresqlTests;
-            inherit (client) clientIntegrationTests contract;
             inherit (schemaCompatibility) nextReleaseSchema;
           }
           // pkgs.lib.optionalAttrs (schemaCompatibility ? previousReleaseTests) {
             inherit (schemaCompatibility) previousReleaseTests;
+          };
+          integrationChecks = serverIntegrationChecks // {
+            inherit (client) clientIntegrationTests contract;
+          };
+          allChecks = lintChecks // buildChecks // testChecks // integrationChecks;
+          serverTestChecks = serverIntegrationChecks // {
+            inherit (testChecks) serverUnitTests;
           };
 
           quick = group pkgs "quick" "Checks of lint that read files without a build" {
@@ -222,11 +228,14 @@
           integration = group pkgs "integration" "The checks of test and the integration tests" (
             { inherit test; } // integrationChecks
           );
+          serverTests =
+            group pkgs "server-tests" "The checks of integration that run tests of the server"
+              serverTestChecks;
+          otherChecks = group pkgs "other-checks" "The checks of integration without those of serverTests" (
+            removeAttrs allChecks (builtins.attrNames serverTestChecks)
+          );
         in
-        lintChecks
-        // buildChecks
-        // testChecks
-        // integrationChecks
+        allChecks
         // {
           inherit (server) planning;
           inherit
@@ -235,6 +244,8 @@
             build
             test
             integration
+            serverTests
+            otherChecks
             ;
         }
         // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux rec {
