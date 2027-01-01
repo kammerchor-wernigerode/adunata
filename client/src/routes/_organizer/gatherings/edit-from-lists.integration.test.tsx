@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { rememberedPage, rememberPage } from '@/access/pageAfterSignIn'
+import { getListGatheringsQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringCountsMockHandler,
@@ -112,6 +113,9 @@ function serve({ upcoming = [probe], past = [], projects = [sommer, winter] }: {
     deleteGathering: (id: number) => {
       gatherings = gatherings.filter((gathering) => gathering.id !== id)
     },
+    addProject: (project: ListedProject) => {
+      stored = [...stored, project]
+    },
     deleteProject: (id: number) => {
       stored = stored.filter((project) => project.id !== id)
     },
@@ -207,6 +211,60 @@ describe('way back of a form opened from a row', () => {
     expect(screen.getByRole('link', { name: 'Generalprobe' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Probe' })).toBeNull()
     list.answer(HttpResponse.json({ upcoming: [], past: [], projects: [] }))
+  })
+
+  it('saves to the gathering list with the new title when the list already loaded again before the save', async () => {
+    serve()
+    const { queryClient } = await openFromRow('/gatherings')
+    await rename()
+    const list = heldRequest('*/api/gatherings')
+    server.use(list.handler)
+    act(() => void queryClient.invalidateQueries({ queryKey: getListGatheringsQueryKey() }))
+    await list.asked()
+    await press('Save')
+    await expectFocusedNotice()
+    expect(screen.getByRole('link', { name: 'Generalprobe' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Probe' })).toBeNull()
+  })
+
+  it('saves to the gathering list with the new title when the first answer of the list is from before the save', async () => {
+    serve()
+    const beforeSave = heldRequest('*/api/gatherings')
+    server.use(beforeSave.handler)
+    renderApp('/gatherings/1/edit?from=list')
+    await rename()
+    await beforeSave.asked()
+    const afterSave = heldRequest('*/api/gatherings')
+    server.use(afterSave.handler)
+    const requests = recordRequests(server)
+    await press('Save')
+    await waitFor(() => expect(requests).toContain('GET /api/gatherings/1'))
+    beforeSave.answer(HttpResponse.json({ upcoming: [{ gathering: probe, counts }], past: [], projects: [sommer] }))
+    await expectFocusedNotice()
+    expect(screen.getByRole('link', { name: 'Generalprobe' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Probe' })).toBeNull()
+  })
+
+  it('keeps the gathering in the gathering list by project when it moved into a project that the list does not know yet', async () => {
+    const { addProject } = serve({ projects: [sommer] })
+    server.use(
+      http.post('*/api/gatherings/:id/join-check', () =>
+        HttpResponse.json({ invitedCount: 3, projects: [{ id: 8, name: 'Winter', entering: 3, asked: 0, declined: 0, neverAnswered: 0, fromLineUp: 0, oldLink: false }], leaving: [], confirmation: 'first' }),
+      ),
+    )
+    renderApp('/gatherings')
+    const edit = await screen.findByRole('link', { name: 'Edit Probe' })
+    addProject(winter)
+    server.use(heldRequest('*/api/gatherings').handler)
+    await userEvent.click(edit)
+    await rename()
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Winter' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Sommer' }))
+    await press('Save')
+    await userEvent.click(await screen.findByRole('button', { name: 'Save and add to the project' }))
+    await expectFocusedNotice()
+    expect(screen.getByRole('heading', { level: 3, name: /^Winter/ })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Generalprobe' })).toBeTruthy()
   })
 
   it('cancels to the gathering list after a reload of the form', async () => {

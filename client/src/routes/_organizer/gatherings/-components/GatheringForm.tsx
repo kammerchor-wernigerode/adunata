@@ -378,8 +378,7 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
 
   async function settle(result: changeGatheringResponse | createGatheringResponse, values: GatheringInput, addAnother: boolean, fromStep: boolean) {
     if (result.status === 200 || result.status === 201) {
-      changeListedGathering(queryClient, result.data)
-      void reloadGatherings()
+      void reloadGatherings(result.data)
       await changeOverviewRows(queryClient, result.data.id, (row) => withReminder(row, result.data))
       await queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(result.data.id) })
       await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
@@ -398,11 +397,12 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
     return refuseInput(values, result.data.errors)
   }
 
-  async function reloadGatherings() {
+  async function reloadGatherings(stored?: Gathering) {
     const options = getListGatheringsQueryOptions()
     const list = queryClient.getQueryState(options.queryKey)
     const firstRequestRuns = list?.fetchStatus === 'fetching' && list.data === undefined
     if (firstRequestRuns) await queryClient.prefetchQuery(options)
+    if (stored) changeListedGathering(queryClient, stored)
     await queryClient.invalidateQueries({ queryKey: options.queryKey })
   }
 
