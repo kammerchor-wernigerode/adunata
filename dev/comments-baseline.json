@@ -149,7 +149,6 @@
   "client/src/routes/_organizer/settings/sections/-components/SectionMemberRow.tsx": 1,
   "client/src/routes/_organizer/settings/sections/sections.integration.test.tsx": 3,
   "client/src/routes/_public/invitation/-components/ResponseSummary.tsx": 1,
-  "client/src/routes/_public/invitation/-personalLink.ts": 1,
   "client/src/routes/_public/invitation/index.tsx": 2,
   "client/src/routes/_public/invitation/invitation.integration.test.tsx": 2,
   "client/src/routes/_public/project/-components/PastGatherings.tsx": 1,

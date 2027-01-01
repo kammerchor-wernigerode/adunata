@@ -448,7 +448,7 @@ export function ResponseForm({
               </FieldLegend>
             ) : (
               <FieldLegend id={`${id}-status-legend`} className="mb-0 max-w-full">
-                <h2 id={`${id}-question`} tabIndex={-1} className="wrap-anywhere">
+                <h2 data-part="question" id={`${id}-question`} tabIndex={-1} className="wrap-anywhere">
                   {question}
                 </h2>
               </FieldLegend>
@@ -468,6 +468,7 @@ export function ResponseForm({
               </Button>
             ) : (
               <RadioGroup
+                data-part="answers"
                 variant="choice"
                 id={`${id}-status`}
                 aria-labelledby={`${id}-question`}

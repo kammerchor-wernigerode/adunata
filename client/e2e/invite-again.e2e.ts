@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { randomBytes } from 'node:crypto'
-import { created, isoDay } from './data.ts'
 import { expect, test, type Locator, type Page } from './fixtures.ts'
+import { expectButtonsInView, hiddenHeight, nameWithFixedWidth, openQuestion, setRoomOfList, untilSizesAreHandled } from './invite-again-question.ts'
 import { linkInNewMail, mailsTo } from './mailpit.ts'
 import { type Member, namedMembers } from './members.ts'
 import { expectAccessible, expectToFit, resize } from './pageChecks.ts'
@@ -9,24 +9,6 @@ import { session } from './session.ts'
 import { untilSettled } from './settled.ts'
 
 test.use({ locale: 'en-US', storageState: session })
-
-async function openQuestion(page: Page, projectName: string, members: Member[]): Promise<Locator> {
-  const project = await created<{ id: number }>(page.request.post('/api/projects', { data: { name: projectName } }))
-  const day = isoDay(10)
-  await created(page.request.post('/api/gatherings', { data: { title: 'Probe', places: ['Wernigerode'], start: { date: day }, end: { date: day }, projectIds: [project.id] } }))
-  await created(page.request.post(`/api/projects/${project.id}/invitations`, { data: { memberIds: members.map((member) => member.id) } }))
-  await page.goto(`/projects/${project.id}`)
-  await page.getByRole('button', { name: 'Invite again' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Invite asked members again?' })
-  await expect(dialog.getByRole('checkbox')).toHaveCount(members.length)
-  return dialog
-}
-
-async function expectButtonsInView(dialog: Locator, when: string): Promise<void> {
-  for (const name of ['Back', 'Invite again']) {
-    await expect(dialog.getByRole('button', { name }), `button "${name}" ${when}`).toBeInViewport({ ratio: 1 })
-  }
-}
 
 async function expectWholeIn(checkbox: Locator, name: string, container = 'ul'): Promise<void> {
   const room = await checkbox.evaluate((element, selector) => {
@@ -38,10 +20,6 @@ async function expectWholeIn(checkbox: Locator, name: string, container = 'ul'):
   }, container)
   expect(room.mark, `width of the focus mark of the ${name}`).toBeGreaterThan(0)
   expect(room.least, `room around the ${name}`).toBeGreaterThanOrEqual(room.mark)
-}
-
-function hiddenHeight(element: Locator): Promise<number> {
-  return element.evaluate(({ scrollHeight, clientHeight }) => scrollHeight - clientHeight)
 }
 
 function roomBelowLastRow(list: Locator): Promise<number> {
@@ -198,6 +176,107 @@ for (const { roomBefore, when } of [
   expect(await hiddenHeight(list), 'height that the list hides').toBe(0)
   await expect(dialog.getByRole('alert')).toBeInViewport({ ratio: 1 })
   await expectButtonsInView(dialog, 'after the failure')
+})
+
+async function failedQuestionWithoutRoom(page: Page, width: number, projectName: string): Promise<Locator> {
+  const members = await namedMembers(page, ['L'.repeat(100), 'N'.repeat(100)])
+  await page.setViewportSize({ width, height: 568 })
+  const dialog = await openQuestion(page, projectName, members)
+  await setRoomOfList(page, dialog, 30)
+  await expect.poll(() => hiddenHeight(dialog.getByRole('list')), 'height that the list hides without room').toBe(0)
+  await page.route('**/api/projects/*/invitations', (route) => route.abort())
+  await dialog.getByRole('button', { name: 'Invite again' }).click()
+  await expect(dialog.getByRole('alert')).not.toBeEmpty()
+  await untilSizesAreHandled(page)
+  return dialog
+}
+
+test('question stays at the checkbox that was pressed without focus after a failed sending', async ({ page }) => {
+  const dialog = await failedQuestionWithoutRoom(page, 360, nameWithFixedWidth('Konzert', 6))
+  const question = dialog.getByText('members receive another invitation')
+  const heightBefore = (await question.boundingBox())!.height
+  const first = dialog.getByRole('checkbox').first()
+  await dialog.evaluate((element) => element.scrollTo(0, 0))
+  await first.evaluate((element) => element.addEventListener('mousedown', (event) => event.preventDefault()))
+  await first.click()
+
+  await expect(first).not.toBeChecked()
+  await expect(first).not.toBeFocused()
+  await untilSizesAreHandled(page)
+  expect((await dialog.getByText('One member receives another invitation').boundingBox())!.height, 'height of the question').not.toBe(heightBefore)
+  expect(await hiddenHeight(dialog.getByRole('list')), 'height that the list hides').toBe(0)
+  await expect(first).toBeInViewport({ ratio: 1 })
+})
+
+test('question stays at its title when the window changes after a failed sending', async ({ page }) => {
+  const dialog = await failedQuestionWithoutRoom(page, 320, `Vorhaben ${randomBytes(6).toString('hex')}`)
+  await dialog.evaluate((element) => element.scrollTo(0, 0))
+  const { width, height } = page.viewportSize()!
+  for (const change of [-20, 20]) {
+    await page.setViewportSize({ width, height: height + change })
+    await untilSizesAreHandled(page)
+    expect(await hiddenHeight(dialog.getByRole('list')), `height that the list hides after ${change} px`).toBe(0)
+    await expect(dialog.getByRole('heading', { name: 'Invite asked members again?' }), `title after ${change} px`).toBeInViewport({ ratio: 1 })
+  }
+})
+
+test('question shows the message of a failed sending from its first line where message and buttons do not fit', async ({ page }) => {
+  const dialog = await openQuestion(page, `Vorhaben ${randomBytes(6).toString('hex')}`, await namedMembers(page, ['Adler', 'Zander']))
+  await page.setViewportSize({ width: 320, height: 200 })
+  await untilSettled(page)
+  await page.route('**/api/projects/*/invitations', (route) => route.abort())
+  const send = dialog.getByRole('button', { name: 'Invite again' })
+
+  for (const [way, start] of [
+    ['the pointer', () => send.click()],
+    ['Enter', () => send.press('Enter')],
+  ] as const) {
+    const failed = page.waitForEvent('requestfailed')
+    await start()
+    await failed
+    await expect(dialog.getByRole('alert')).not.toBeEmpty()
+    await untilSizesAreHandled(page)
+    const { top, rest, height } = await dialog.evaluate((element) => {
+      const frame = element.getBoundingClientRect()
+      const message = element.querySelector('[role="alert"]')!.getBoundingClientRect()
+      const buttons = element.querySelector('[data-slot="dialog-footer"]')!.getBoundingClientRect()
+      return { top: message.top - frame.top - element.clientTop, rest: buttons.bottom - message.top, height: element.clientHeight }
+    })
+    expect(rest, `height of message and buttons after a send with ${way}`).toBeGreaterThan(height)
+    expect(Math.abs(top), `distance of the message from the top of the dialog after a send with ${way}`).toBeLessThanOrEqual(1)
+    await dialog.evaluate((element) => element.scrollTo(0, element.scrollHeight))
+    await expectButtonsInView(dialog, `after scrolling on from the message of a send with ${way}`)
+  }
+})
+
+test('question shows the message of a second failed sending that follows before the next frame', async ({ page }) => {
+  const dialog = await openQuestion(page, `Vorhaben ${randomBytes(6).toString('hex')}`, await namedMembers(page, ['Adler', 'Zander']))
+  await page.setViewportSize({ width: 320, height: 200 })
+  await untilSettled(page)
+  await page.evaluate(() => {
+    window.fetch = () => Promise.reject(new TypeError('offline'))
+  })
+  const alert = dialog.getByRole('alert')
+  const send = dialog.getByRole('button', { name: 'Invite again' })
+  const distanceFromTop = () => dialog.evaluate((element) => Math.abs(element.querySelector('[role="alert"]')!.getBoundingClientRect().top - element.getBoundingClientRect().top - element.clientTop))
+  await send.click()
+  await expect(alert).not.toBeEmpty()
+  await untilSizesAreHandled(page)
+  const firstMessage = await alert.locator('> *').elementHandle()
+  await dialog.evaluate((element) => element.scrollTo(0, element.scrollHeight))
+  expect(await distanceFromTop(), 'distance of the first message from the top of the dialog after scrolling on').toBeGreaterThan(1)
+
+  await send.press('Enter')
+  await expect.poll(() => firstMessage.evaluate((element) => element.isConnected), 'first message is still shown').toBe(false)
+  await expect(alert).not.toBeEmpty()
+  await untilSizesAreHandled(page)
+  expect(await distanceFromTop(), 'distance of the second message from the top of the dialog').toBeLessThanOrEqual(1)
+
+  await send.blur()
+  await dialog.evaluate((element) => element.scrollTo(0, 0))
+  await page.setViewportSize({ width: 320, height: 190 })
+  await untilSizesAreHandled(page)
+  expect(await dialog.evaluate((element) => element.scrollTop), 'scroll position after a later change of the window').toBe(0)
 })
 
 test('short list of asked members leaves no empty room below its last row', async ({ page }) => {

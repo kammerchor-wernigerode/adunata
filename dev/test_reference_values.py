@@ -222,8 +222,8 @@ class RunsWithBuild(unittest.TestCase):
         self.assertFalse(values.has_build(run(
             job("Build (x86_64-linux)", "cancelled"), job("Build (x86_64-linux)", "success", 2), conclusion="success", attempt=2)))
 
-    def test_both_names_of_the_build_count(self):
-        for name in ("Build (x86_64-linux)", "Build and check Adunata (aarch64-linux)"):
+    def test_every_name_of_the_build_counts(self):
+        for name in ("Build (x86_64-linux)", "Build and check Adunata (aarch64-linux)", "Build Adunata (x86_64-linux)"):
             self.assertTrue(values.has_build(run(job(name, "success"))))
 
 

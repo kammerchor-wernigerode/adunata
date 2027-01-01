@@ -7,10 +7,20 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="license" href="/licenses.txt" />
+    <link rel="stylesheet" href="/src/index.css" />
     <title>Adunata</title>
   </head>
   <body>
     <div id="root"></div>
+    <div role="status" data-slot="start-sign">
+      <div class="fixed inset-0 z-50 flex flex-col items-center justify-center gap-1 bg-background p-4 text-center">
+        <svg aria-hidden="true" class="size-8 animate-spin text-muted-foreground motion-reduce:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+        </svg>
+        <p lang="de" class="sr-only motion-reduce:not-sr-only">Adunata lädt …</p>
+        <p lang="en" class="sr-only motion-reduce:not-sr-only">Adunata is loading …</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
