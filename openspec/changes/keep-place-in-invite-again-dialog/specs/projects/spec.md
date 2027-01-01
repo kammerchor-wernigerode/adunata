@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Scroll position after a failed send of the dialog "Invite asked members again?"
-With one or two members, the dialog SHALL scroll to the message of a failed send only when the message appears or when the list changes between scrolling and full height. It SHALL then scroll to its end, or to the start of the message where message and buttons together are higher than the dialog. Any other change of size SHALL leave the scroll position alone. A focused checkbox SHALL stay in view instead, and so SHALL a button with keyboard focus, except when the message appears.
+With one or two members, the dialog SHALL scroll to the message of a failed send only when the message appears or the list changes between scrolling and full height. Message and buttons SHALL then be visible as a whole, or the message SHALL start at the top of the dialog where both do not fit. Other changes of size SHALL leave the scroll position alone. A focused checkbox SHALL stay in view instead, and so SHALL a button with keyboard focus, except when the message appears.
 
 #### Scenario: Member unticked after a failed send
 - **WHEN** the whole dialog scrolls with two members, a send has failed, the organizer scrolls up and clears a tick in a browser that does not focus a pressed checkbox, and the question then wraps onto another number of lines while the list keeps its full height
@@ -17,8 +17,12 @@ With one or two members, the dialog SHALL scroll to the message of a failed send
 - **WHEN** a send fails, started once with the pointer and once with Enter, in a window so low that message and buttons together are higher than the dialog
 - **THEN** the upper edge of the message is visible at the top of the dialog without the organizer scrolling, and the dialog scrolls on to "Back" and "Invite again"
 
+#### Scenario: Second failed send
+- **WHEN** message and buttons together are higher than the dialog, a send has failed, the organizer scrolls on to the buttons and sends again with Enter, and the second send fails at once with the same message
+- **THEN** the upper edge of the message is visible at the top of the dialog, and a later change of the height of the window that leaves the list at its full height does not move a dialog that the organizer has scrolled to its title and in which no control has the focus
+
 ### Requirement: Room for the list of the dialog "Invite asked members again?" beside a scroll bar
-With one or two members, whether the list or the whole dialog scrolls SHALL NOT depend on whether the dialog showed a scroll bar before. This SHALL hold also where scroll bars take up width.
+With one or two members, whether the list or the whole dialog scrolls SHALL NOT depend on whether the dialog showed a scroll bar before. This SHALL hold also where scroll bars take up width. Only where the room for the list is within 2 px of the height at which the part that scrolls changes MAY the dialog keep the part that scrolled before.
 
 #### Scenario: Window grows again
 - **WHEN** scroll bars take up width, the dialog opens with two members whose last names have 100 characters in a window where the list scrolls and the dialog does not, the window becomes so low that the whole dialog scrolls and then grows back to its first size
@@ -31,7 +35,7 @@ With one or two members, whether the list or the whole dialog scrolls SHALL NOT 
 ## MODIFIED Requirements
 
 ### Requirement: Size of the dialog "Invite asked members again?"
-A list that does not fit SHALL scroll inside the dialog for any number of members, so that text and buttons stay in view. A list that fits SHALL take no more height than its rows need. Only where text and buttons leave no room for the list, such as with enlarged text, MAY the whole dialog scroll. One or two members SHALL then show as whole rows. When their room changes, a focused checkbox and a button with keyboard focus SHALL stay in view. The dialog SHALL never scroll sideways or cut a name.
+A list that does not fit SHALL scroll inside the dialog for any number of members, so that text and buttons stay in view. A list that fits SHALL take no more height than its rows need. Only where text and buttons leave no room for the list, such as with enlarged text, MAY the whole dialog scroll. One or two members SHALL then show as whole rows. When their room changes, a focused checkbox SHALL stay in view, and so SHALL a button with keyboard focus, except when the message of a failed send appears. The dialog SHALL never scroll sideways or cut a name.
 
 #### Scenario: Sixty members
 - **WHEN** the dialog opens with 60 members at 1280 × 800 px and at 390 × 844 px
@@ -75,7 +79,7 @@ A list that does not fit SHALL scroll inside the dialog for any number of member
 
 #### Scenario: Failed sending
 - **WHEN** the dialog shows two members with last names of 100 characters at 320 px, sending fails, the message takes the last room of the list or the list had no room before, and message and buttons fit into the dialog together
-- **THEN** the message, "Back" and "Invite again" are visible as a whole without the organizer scrolling, because the dialog scrolls to its end
+- **THEN** the message, "Back" and "Invite again" are visible as a whole without the organizer scrolling
 
 #### Scenario: Three members with enlarged text
 - **WHEN** the dialog shows three members, two of them with last names of 100 characters, at 390 × 844 px with text at 200 %

@@ -21,7 +21,7 @@ The faults follow from the code and have not been reproduced in a browser. The t
 
 ### Scroll to the message on an event, not on each size change
 
-`fit` already knows whether the list changed between scrolling and full height. The ref callback also remembers whether the alert held a message at the last run, so it knows when one appears. A new attempt empties the alert first, so a second failure counts as a new message. The first rule that applies decides:
+`fit` already knows whether the list changed between scrolling and full height. The ref callback also remembers the element of the message from the last run, so it knows when one appears. A new attempt empties the alert first and a second failure renders a new element, so it counts as a new message. Where both happen before the next frame, no observed size changes. A `MutationObserver` on the alert therefore lets the `ResizeObserver` observe each new message, which then always reports it. `fit` still runs once per frame, so no second run sends a button with keyboard focus to the end of the dialog right after rule 2. The first rule that applies decides:
 
 1. An element of the list has the focus: scroll it into view with `block: 'nearest'`, as today.
 2. The message has just appeared: scroll to the message.
@@ -33,9 +33,11 @@ Rule 2 stands before rule 3, because an organizer who sends with Enter keeps the
 
 Alternative considered: remember whether the organizer has scrolled. That needs a listener that tells their scrolling from that of the code, and the two events make it unnecessary.
 
+Alternative considered: call `fit` from the `MutationObserver`. The `ResizeObserver` then reports the size of the same message once more, and rule 3 hides the first lines of a high message after a send with Enter.
+
 ### Scroll to the start of the message and let the browser clamp
 
-`scrollIntoView({ block: 'start' })` on the alert covers both cases without a measurement. Where message and buttons fit together, the browser cannot scroll further than the end of the dialog, so both are in view as today. Where they do not fit, the message starts at the top of the dialog.
+`scrollIntoView({ block: 'start' })` on the message element, the first child of the alert, covers both cases without a measurement. The browser cannot scroll further than the end of the dialog. So message and buttons are in view together wherever they fit, also where only the padding below the buttons does not. Where they do not fit, the message starts at the top of the dialog.
 
 Alternative considered: compare the heights and choose between start and end. It gives the same result with more code.
 
