@@ -892,6 +892,11 @@ describe('lines that the skeleton knows from the gathering list', () => {
     expect(skeletonPart('actions') !== null).toBe(shows)
   })
 
+  it('hold no place for the actions of a gathering that was cancelled after the list had loaded', async () => {
+    await skeletonAfterPress(getListGatheringsMockHandler(listOf(weekend, 4)), getGetGatheringMockHandler({ ...weekend, cancelled: true }), ofResponses().handler)
+    expect(skeletonPart('actions')).toBeNull()
+  })
+
   it('hold no heading of a group once the organizer chose no groups', async () => {
     const clock = await returnWith(ofResponses().handler)
     await clock.pass(2000)

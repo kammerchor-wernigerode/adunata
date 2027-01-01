@@ -1,3 +1,4 @@
+import type { Gathering } from '@/api/generated/model'
 import { Section } from '@/components/Section'
 import { SkeletonLine } from '@/components/SkeletonLine'
 import { SkeletonWords } from '@/components/SkeletonWords'
@@ -21,13 +22,13 @@ const carChips = ['w-22', 'w-26', 'w-32']
 const nameBars = ['w-32', 'w-26', 'w-36', 'w-28', 'w-34', 'w-24']
 const rowsBeyondWindow = 14
 
-export function OverviewSkeleton({ gatheringId }: { gatheringId: number }) {
+export function OverviewSkeleton({ gatheringId, loaded }: { gatheringId: number; loaded?: Gathering }) {
   const translate = useTranslate()
   const coarsePointer = useCoarsePointer()
   const sections = useSkeletonShape((shape) => shape.sections)
   const { grouping } = useOverviewView(gatheringId)
   const listed = useListedGathering(gatheringId)
-  const offersActions = listed !== undefined && takesReminders(listed.gathering) && listed.counts.pending > 0
+  const offersActions = listed !== undefined && takesReminders(loaded ?? listed.gathering) && listed.counts.pending > 0
   const filters = [
     { group: 'status', chips: statusChips },
     ...(sections > 0 ? [{ group: 'sections', chips: sectionChips }] : []),
