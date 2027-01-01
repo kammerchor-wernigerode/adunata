@@ -120,7 +120,7 @@ describe('form of a new gathering that loads', () => {
     { failing: 'status 500 and no older list', known: undefined, answer: failure },
     { failing: 'status 500 and an older list', known: [sommer], answer: failure },
     { failing: 'status 404', known: undefined, answer: gone },
-  ])('gives way to the error page when the projects fail after the skeleton with $failing', async ({ known, answer }) => {
+  ])('gives way to the error page, whose heading takes the focus, when the projects fail after the skeleton with $failing', async ({ known, answer }) => {
     const projects = heldRequest('*/api/projects')
     const { clock, open, queryClient } = await pressed('/gatherings/new', projects.handler)
     if (known) queryClient.setQueryData(getListProjectsQueryKey(), { status: 200, data: known, headers: new Headers() }, { updatedAt: 1 })
@@ -131,6 +131,7 @@ describe('form of a new gathering that loads', () => {
     projects.answer(answer())
     await clock.pass(500)
     await screen.findByRole('heading', { level: 1, name: 'The page is not loading right now' })
+    await waitFor(() => expect(focusedHeading()).toBe('H1 The page is not loading right now'))
     expect(skeletons()).toHaveLength(0)
     expect(fields()).toHaveLength(0)
     server.use(getListProjectsMockHandler([sommer]))
