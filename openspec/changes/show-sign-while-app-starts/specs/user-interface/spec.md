@@ -32,6 +32,10 @@ The spinner of the start SHALL stay until the first page, its skeleton, an error
 - **WHEN** an organizer opens `/members`, the session is known and the members have no answer after 1 second
 - **THEN** the spinner stays until the page with the members shows
 
+#### Scenario: Personal link
+- **WHEN** a member opens the personal link of an invitation or of a project and its data has no answer after 1 second
+- **THEN** the spinner stays until the page of the link shows, and no empty main area shows before it
+
 #### Scenario: Page right after the spinner
 - **WHEN** the first page is there 100 milliseconds after the spinner appeared
 - **THEN** the spinner stays until 500 milliseconds after it appeared and the page then shows
