@@ -4852,7 +4852,7 @@ The region of "Announcement of the loading" of `user-interface` SHALL speak for 
 - **THEN** the page of the project opens, no skeleton appears and the region is empty
 
 ### Requirement: Scroll position after a failed send of the dialog "Invite asked members again?"
-With one or two members, the dialog SHALL scroll to the message of a failed send only when the message appears or the list changes between scrolling and full height. Message and buttons SHALL then be visible as a whole, or the message SHALL start at the top of the dialog where both do not fit. Other changes of size SHALL leave the scroll position alone. A focused checkbox SHALL stay in view instead, and so SHALL a button with keyboard focus, except when the message appears.
+With one or two members, the dialog SHALL scroll to the message of a failed send only when the message appears or the list changes between scrolling and full height. Message and buttons SHALL then be visible as a whole, or the message SHALL start at the top of the dialog where both do not fit. Other changes of size SHALL leave the scroll position alone, except to keep a focused control in view as "Focus while the dialog "Invite asked members again?" changes its room" describes.
 
 #### Scenario: Member unticked after a failed send
 - **WHEN** the whole dialog scrolls with two members, a send has failed, the organizer scrolls up and clears a tick in a browser that does not focus a pressed checkbox, and the question then wraps onto another number of lines while the list keeps its full height
