@@ -995,10 +995,10 @@ The API SHALL carry the answer in the field `car`, a boolean or null, and the co
 - **THEN** the answer is in the field `car`, a boolean or null, and the count is in the field `freeSeats`, a number or null
 
 ### Requirement: Responses from before the car statement
-A response stored before this change SHALL have no statement about a car, and its form SHALL open with the question unanswered.
+A response stored before the form asked about a car SHALL have no statement about a car, and its form SHALL open with the question unanswered.
 
 #### Scenario: Older response
-- **WHEN** a member opens the form of a response stored before this change
+- **WHEN** a member opens the form of a response stored before the form asked about a car
 - **THEN** the response has no statement about a car and the form opens with the question unanswered
 
 ### Requirement: Head of the overview

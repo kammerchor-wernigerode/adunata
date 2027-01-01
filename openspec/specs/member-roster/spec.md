@@ -17,7 +17,7 @@ A member SHALL have a first name, a last name, a mail address, a language, an ac
 - **THEN** Adunata rejects the member and names the conflicting address
 
 #### Scenario: Existing members after the update
-- **WHEN** an instance with members starts with this change for the first time
+- **WHEN** an instance whose members were stored without a section is updated and starts
 - **THEN** every member has no section and `GET /api/members` returns `"sectionId": null` for each
 
 #### Scenario: Add a member with a section
@@ -895,7 +895,7 @@ While the members or sections reload, and after their last reload has failed, th
 The sheet music form of a member SHALL be paper, digital or not specified, and never both. It SHALL hold for every project. A member SHALL start as not specified until an organizer chooses a form.
 
 #### Scenario: Existing members get no guessed form
-- **WHEN** an instance with members starts with this change for the first time
+- **WHEN** an instance whose members were stored without a sheet music form is updated and starts
 - **THEN** `GET /api/members` returns `"sheetMusicForm": null` for each member
 
 #### Scenario: Store a form
