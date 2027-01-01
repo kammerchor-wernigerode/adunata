@@ -29,12 +29,16 @@ export function AskedChoice({ members, ticked, disabled, onTick }: AskedChoicePr
 
 function keepRowsWithoutRoom(list: HTMLUListElement | null) {
   const dialog = list?.parentElement
-  if (!list || !dialog) return undefined
+  const alert = dialog?.querySelector('[role="alert"]')
+  if (!list || !dialog || !alert) return undefined
+  let lastMessage: Element | null = null
   const fit = () => {
     const wasWhole = list.style.flexShrink === '0'
     const isWhole = roomForList(list, dialog) < heightOfLowestRow() + (wasWhole ? roundingInPixels : 0)
     if (isWhole !== wasWhole) list.style.flexShrink = isWhole ? '0' : ''
-    keepInView(list, dialog)
+    const message = alert.firstElementChild
+    keepInView(list, dialog, { message, appeared: message !== lastMessage, roomChanged: isWhole !== wasWhole })
+    lastMessage = message
   }
   dialog.style.scrollbarGutter = 'stable'
   const observer = new ResizeObserver(fit)
@@ -56,8 +60,12 @@ function heightOfLowestRow(): number {
   return heightOfLowestRowInRem * parseFloat(getComputedStyle(document.documentElement).fontSize)
 }
 
-function keepInView(list: HTMLElement, dialog: HTMLElement) {
+type Change = { message: Element | null; appeared: boolean; roomChanged: boolean }
+
+function keepInView(list: HTMLElement, dialog: HTMLElement, { message, appeared, roomChanged }: Change) {
   const focusedInList = list.querySelector(':focus')
   if (focusedInList) focusedInList.scrollIntoView({ block: 'nearest' })
-  else if (dialog.querySelector('[role="alert"]:not(:empty), :focus-visible')) dialog.scrollTop = dialog.scrollHeight
+  else if (message && appeared) message.scrollIntoView({ block: 'start' })
+  else if (dialog.querySelector(':focus-visible')) dialog.scrollTop = dialog.scrollHeight
+  else if (message && roomChanged) message.scrollIntoView({ block: 'start' })
 }
