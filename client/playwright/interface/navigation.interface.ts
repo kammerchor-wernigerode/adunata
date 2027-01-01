@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { AxeBuilder } from '@axe-core/playwright'
 import { pageColour, tokenColour } from '../support/fill.ts'
-import { expect, test, type Locator, type Page } from '../support/fixtures.ts'
+import { expect, test, type Locator, type Page } from './fixtures.ts'
 import { boxOf, gathering, members, near, open, reportSafeArea, roomOfScrollBar, serve } from './organizer-area.ts'
 import { untilPressOutsideCloses } from '../support/settled.ts'
 

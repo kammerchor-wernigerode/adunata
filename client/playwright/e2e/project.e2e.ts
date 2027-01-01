@@ -11,7 +11,7 @@ import { untilSettled } from '../support/settled.ts'
 
 test.use({ locale: 'en-US' })
 
-const root = path.resolve(import.meta.dirname, '../..')
+const root = path.resolve(import.meta.dirname, '../../..')
 
 /** Runs SQL in the database of the test stack and returns what it prints. The tests write the links themselves, because the invite route invites active members only and the tests need inactive members and fixed secrets. */
 function sql(statement: string): string {

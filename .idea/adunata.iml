@@ -29,6 +29,7 @@
       <excludeFolder url="file://$MODULE_DIR$/client/dist" />
       <excludeFolder url="file://$MODULE_DIR$/client/playwright-report" />
       <excludeFolder url="file://$MODULE_DIR$/client/test-results" />
+      <excludeFolder url="file://$MODULE_DIR$/client/test-results-interface" />
       <excludeFolder url="file://$MODULE_DIR$/result" />
       <excludeFolder url="file://$MODULE_DIR$/server/target" />
       <excludeFolder url="file://$MODULE_DIR$/site/.astro" />

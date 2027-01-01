@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
-import { loadUntilGivenUp } from '../support/catalogs.ts'
-import { expect, test, type Page } from '../support/fixtures.ts'
+import { loadUntilGivenUp } from './catalogs.ts'
+import { expect, test, type Page } from './fixtures.ts'
 import { boxOf, gathering, near, open, serve } from './organizer-area.ts'
 import { resize } from '../support/pageChecks.ts'
 

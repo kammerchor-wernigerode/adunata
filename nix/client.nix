@@ -16,7 +16,6 @@ let
   clientTestFiles = lib.fileset.unions [
     (lib.fileset.fileFilter (file: lib.hasInfix ".test." file.name) ../client)
     ../client/playwright
-    ../client/playwright.config.ts
     ../client/src/api/generated/api.faker.ts
     ../client/src/api/generated/api.msw.ts
     ../client/src/l10n/testing.tsx

@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { chosenChips, expectFill, pageColour, tokenColour, unchosenChips } from '../support/fill.ts'
-import { expect, test, type Page } from '../support/fixtures.ts'
+import { expect, test, type Page } from './fixtures.ts'
 import { checkTriggerSpanningCard } from '../support/foldTrigger.ts'
 import { untilSettled } from '../support/settled.ts'
 
@@ -27,6 +27,8 @@ async function openGatheringList(page: Page, projects = list.projects, upcoming 
     route.fulfill({ json: { id: 1, firstName: 'Ada', lastName: 'Lovelace' } }),
   )
   await page.route('**/api/gatherings', (route) => route.fulfill({ json: { ...list, projects, upcoming } }))
+  const preloadedByFocus = { 'gatherings/1': list.upcoming[0]!.gathering, 'gatherings/1/counts': counts, projects: list.projects, settings: { settings: [], mailPasswordSet: true } }
+  for (const [path, json] of Object.entries(preloadedByFocus)) await page.route(`**/api/${path}`, (route) => route.fulfill({ json }))
   await page.goto('/gatherings')
   await expect(page.getByRole('heading', { level: 2, name: 'Current projects' })).toBeVisible()
 }

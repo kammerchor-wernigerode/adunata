@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { expect, type Locator, type Page } from '../support/fixtures.ts'
+import { expect, type Locator, type Page } from './fixtures.ts'
 
 const organizer = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'organizer@example.org', language: 'en', active: true, organizer: true }
 export const members = [

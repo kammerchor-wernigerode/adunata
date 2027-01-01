@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
 import path from 'node:path'
 
+import { contentSecurityPolicy, nonceOfBuiltPage } from '../support/contentSecurityPolicy.ts'
 import { checkPolicyViolations, expect, policyViolationBinding, test, type Page, type Violation } from '../support/fixtures.ts'
 
 const serveProbe = (target: Pick<Page, 'route'>) =>
@@ -71,7 +72,7 @@ const teardownProbe = path.join(import.meta.dirname, 'teardown-probe')
 
 const nestedRunEnvironment = (outputDir: string) => ({
   ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(TEST_|PW_)/.test(name))),
-  ADUNATA_E2E_PROBE_OUTPUT: outputDir,
+  ADUNATA_PROBE_OUTPUT: outputDir,
   FORCE_COLOR: '0',
 })
 
@@ -116,6 +117,11 @@ const runTeardownProbe = async (outputDir: string) => {
 
 const rejectsWithViolations = (check: Promise<void>) =>
   expect(check).rejects.toThrow('violations of the Content Security Policy')
+
+test('the preview server sends the policy', async ({ page }) => {
+  const answer = (await page.goto('/sign-in'))!
+  expect(answer.headers()['content-security-policy']).toBe(contentSecurityPolicy(nonceOfBuiltPage))
+})
 
 test('the fixture collects a violation of the Content Security Policy', async ({ page, policyViolations }) => {
   await serveProbe(page)

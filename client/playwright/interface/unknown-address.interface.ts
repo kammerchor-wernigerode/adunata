@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { AxeBuilder } from '@axe-core/playwright'
-import { expect, test } from '../support/fixtures.ts'
+import { expect, test } from './fixtures.ts'
 import { boxOf, near, open, serve } from './organizer-area.ts'
 import { untilSettled } from '../support/settled.ts'
 

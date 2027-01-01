@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { expect, test } from '../support/fixtures.ts'
+import { expect, test } from './fixtures.ts'
 
 test.use({ locale: 'en-US' })
 

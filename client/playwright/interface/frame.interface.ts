@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { tokenColour } from '../support/fill.ts'
-import { expect, test, type Page } from '../support/fixtures.ts'
+import { expect, test, type Page } from './fixtures.ts'
 import { boxOf, gathering, lineUp, members, near, open, project, reportSafeArea, roomOfScrollBar, serve, totals } from './organizer-area.ts'
 
 test.use({ locale: 'en-US', launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'], args: ['--disable-features=OverlayScrollbar'] } })

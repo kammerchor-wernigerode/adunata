@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { expect, test, type Page } from '../support/fixtures.ts'
+import { expect, test, type Page } from './fixtures.ts'
 import { boxOf, gathering, open, serve } from './organizer-area.ts'
 import { untilSettled } from '../support/settled.ts'
 

@@ -5,6 +5,10 @@
 @import "@fontsource-variable/literata/wght-italic.css";
 @import "@fontsource-variable/source-sans-3";
 
+@source not "../playwright";
+@source not "./testing";
+@source not "./**/*.test.*";
+
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
 @custom-variant menu-fills-window (@media ((orientation: portrait) and (width < 30rem)) or (width < 19rem));

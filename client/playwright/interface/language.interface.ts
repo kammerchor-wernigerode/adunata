@@ -1,6 +1,6 @@
 import { AxeBuilder } from '@axe-core/playwright'
-import { loadUntilGivenUp } from '../support/catalogs.ts'
-import { expect, test, type Locator, type Page } from '../support/fixtures.ts'
+import { loadUntilGivenUp } from './catalogs.ts'
+import { expect, test, type Locator, type Page } from './fixtures.ts'
 import { serve } from './organizer-area.ts'
 
 test.use({ locale: 'en-US' })

@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { expect, type Locator, type Page } from '../support/fixtures.ts'
+import { expect, type Locator, type Page } from './fixtures.ts'
 import { untilSettled } from '../support/settled.ts'
 
 type Part = { name: string; top: number }

@@ -3,7 +3,7 @@ import { test as base, expect } from '@playwright/test'
 import type { BrowserContext, Frame } from '@playwright/test'
 
 export { expect }
-export type { Locator, Page } from '@playwright/test'
+export type { Locator, Page, Route } from '@playwright/test'
 
 export type Violation = { directive: string; blockedUri: string; documentUri: string }
 
@@ -54,9 +54,10 @@ const settle = async (frame: Frame): Promise<Violation[]> => {
   }
 }
 
+export const settleFrames = (context: BrowserContext) => Promise.allSettled(context.pages().flatMap((page) => page.frames()).map(settle))
+
 export const checkPolicyViolations = async (context: BrowserContext, violations: Violation[]) => {
-  const frames = context.pages().flatMap((page) => page.frames())
-  const results = await Promise.allSettled(frames.map(settle))
+  const results = await settleFrames(context)
   const unreported = results.flatMap((result) => (result.status === 'fulfilled' ? result.value : []))
   expect([...violations, ...unreported], 'violations of the Content Security Policy').toEqual([])
   const failures = results.flatMap((result): Error[] => (result.status === 'rejected' ? [result.reason as Error] : []))

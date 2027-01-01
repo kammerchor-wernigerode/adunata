@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { chosenChips, expectFill, pageColour, tokenColour, unchosenChips } from '../support/fill.ts'
-import { expect, test, type Page } from '../support/fixtures.ts'
+import { expect, test, type Page } from './fixtures.ts'
 import { untilSettled } from '../support/settled.ts'
 
 test.use({ locale: 'en-US' })

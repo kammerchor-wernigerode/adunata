@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { AxeBuilder } from '@axe-core/playwright'
-import { expect, test, type Page } from '../support/fixtures.ts'
+import { expect, test, type Page } from './fixtures.ts'
 import { untilSettled } from '../support/settled.ts'
 import { expectShapeKept } from './skeletonShape.ts'
 

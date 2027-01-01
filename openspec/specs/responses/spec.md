@@ -1339,7 +1339,7 @@ A row of the staffing block SHALL show one box for each invited member of its se
 A box of the staffing block SHALL be 0.625rem wide in a container narrower than 44rem and 0.75rem wide in a wider one. Screen readers SHALL skip the boxes. Each box SHALL reach a contrast of at least 3:1 against the surface behind it in both colour schemes, and in forced colours the boxes SHALL use `CanvasText` and keep their shapes.
 
 #### Scenario: Contrast
-- **WHEN** the end-to-end test of contrast measures the boxes of each status in light and dark
+- **WHEN** the test of contrast measures the boxes of each status in light and dark
 - **THEN** each box reaches at least 3:1 against the surface behind it
 
 ### Requirement: Sentence of a staffing row
