@@ -121,22 +121,20 @@ test('spinner stays without a gap until the skeleton when texts, session and gat
   await sessionRequested
   await expect(layerOf(page)).toBeVisible()
   await expect(frameOf(page)).toHaveCount(0)
-  const blankWindow = page.evaluate(
-    () =>
-      new Promise<boolean>((resolve) => {
-        const observer = new MutationObserver(() => {
-          if (document.querySelector('[data-slot=start-sign]')) return
-          observer.disconnect()
-          resolve(document.querySelector('[data-slot=skeleton-frame]') === null)
-        })
-        observer.observe(document.body, { childList: true })
-      }),
-  )
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      if (document.querySelector('[data-slot=start-sign]')) return
+      observer.disconnect()
+      document.body.dataset.atEndOfSign = document.querySelector('[data-slot=skeleton-frame]') ? 'skeleton' : 'blank'
+    })
+    observer.observe(document.body, { childList: true })
+  })
   const gatheringRequested = page.waitForRequest('**/api/gatherings/5')
   releaseSession()
   await gatheringRequested
-  expect(await blankWindow).toBe(false)
   await expect(page.locator('[data-slot=skeleton-frame]').first()).toBeVisible()
+  await expect(signOf(page)).toHaveCount(0)
+  await expect(page.locator('body')).toHaveAttribute('data-at-end-of-sign', 'skeleton')
   releaseGathering()
   await expect(page.getByRole('heading', { level: 1, name: gathering.title })).toBeVisible()
 })
@@ -151,6 +149,23 @@ test('spinner stays until a page without a skeleton has its data', async ({ page
   await expect(titleOf(page)).toBeVisible()
   await expect(signOf(page)).toHaveCount(0)
 })
+
+for (const [path, request] of [
+  ['/invitation', 'invitation'],
+  ['/invitation', 'project'],
+  ['/project', 'project'],
+] as const) {
+  test(`spinner stays on the personal link ${path} until the request for the ${request} has its answer`, async ({ page }) => {
+    await serve(page)
+    const release = await hold(page, `**/api/${request}`)
+    await Promise.all([page.waitForRequest(`**/api/${request}`), page.goto(`${path}#${'f'.repeat(64)}`)])
+    await expect(layerOf(page)).toBeVisible()
+    await expect(titleOf(page)).toHaveCount(0)
+    release()
+    await expect(titleOf(page)).toBeVisible()
+    await expect(signOf(page)).toHaveCount(0)
+  })
+}
 
 for (const path of ['/members', '/no/such/page']) {
   test(`spinner and no frame show on ${path} while the session has no answer`, async ({ page }) => {
