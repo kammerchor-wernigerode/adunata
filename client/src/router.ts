@@ -39,15 +39,18 @@ export function createAppRouter(queryClient: QueryClient, history?: RouterHistor
     defaultPendingMinMs: 500,
   })
   let openedPath: string | undefined
+  let openedHash: string | undefined
   let loadingEntry: number | undefined
   router.subscribe('onBeforeNavigate', ({ toLocation }) => {
     countPress()
     const { __TSR_index: entry } = toLocation.state
     const redirected = entry === loadingEntry
     loadingEntry = entry
-    if (toLocation.pathname === openedPath) return
-    openedPath = toLocation.pathname
-    if (!redirected) startPageClock()
+    const { pathname, hash } = toLocation
+    if (!redirected && (pathname !== openedPath || hash !== openedHash)) startPageClock()
+    openedHash = hash
+    if (pathname === openedPath) return
+    openedPath = pathname
     announceLoadingOf(openedPath)
   })
   onExpiredSession(queryClient, router)

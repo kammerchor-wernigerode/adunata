@@ -9,13 +9,15 @@ import { getLegalLinksMockHandler } from '@/api/generated/api.msw'
 import type { ProjectPage, ProjectPageGathering, ResponseValues } from '@/api/generated/model'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
-import { gone, refusal } from '@/testing/answers'
-import { pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
+import { failure, gone, refusal } from '@/testing/answers'
+import { loadingRegion, pressWithFocusOnBody, renderApp, silenceProvokedErrors, violations } from '@/testing/app'
 import { heldRequest } from '@/testing/heldRequest'
 import { lastStateText, lastStateWarnings, retryIn } from '@/testing/lastState'
 import { plain } from '@/testing/plain'
 import { setupApiServer } from '@/testing/server'
+import { renderInBrowser } from '@/testing/browserHistory'
 import { isLocked, showSignsAtOnce, spinningControls } from '@/testing/signs'
+import { stopClock } from '@/testing/stoppedClock'
 
 const server = setupApiServer()
 const secret = 'e'.repeat(64)
@@ -110,6 +112,49 @@ function openFragment(target: string) {
     window.location.hash = target
     window.dispatchEvent(new HashChangeEvent('hashchange'))
   })
+}
+
+function openFragmentInBrowser(target: string) {
+  return act(async () => {
+    const changed = new Promise((resolve) => window.addEventListener('hashchange', resolve, { once: true }))
+    window.location.hash = target
+    await changed
+  })
+}
+
+async function openHeldLink() {
+  const clock = stopClock()
+  const project = heldRequest('*/api/project')
+  const legalLinks = heldRequest('*/api/legal-links')
+  server.use(
+    http.get('*/api/session', () => new HttpResponse(null, { status: 401 })),
+    project.handler,
+    legalLinks.handler,
+  )
+  renderInBrowser(`/project#${secret}`)
+  await project.asked()
+  await legalLinks.asked()
+  return { clock, project, legalLinks }
+}
+
+function skeleton() {
+  return document.querySelector('main [data-slot="skeleton-frame"]')
+}
+
+function projectTitle() {
+  return screen.findByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })
+}
+
+function contactLink() {
+  return screen.queryByRole('link', { name: 'orga@example.org' })
+}
+
+function withContact() {
+  return HttpResponse.json({ contactMail: 'orga@example.org' })
+}
+
+function ofLineUp() {
+  return HttpResponse.json(lineUp([gathering(1)]))
 }
 
 describe('page of a project', () => {
@@ -660,5 +705,80 @@ describe('sign of a running save', () => {
     request.answer(new HttpResponse(null, { status: 500 }))
     await waitFor(() => expect(isLocked(calendarButton())).toBe(false))
     expect(request.count()).toBe(1)
+  })
+})
+
+describe('wait of the page of a project', () => {
+  it('shows an announced skeleton of three cards after the second and remembers nothing on the device', async () => {
+    const { clock } = await openHeldLink()
+    await clock.pass(999)
+    expect(screen.getByRole('main').childElementCount).toBe(0)
+    await clock.pass(1)
+    const barsOfCards = [...skeleton()!.querySelectorAll('section')].map((section) => section.querySelectorAll('[data-slot="skeleton"]').length)
+    expect(barsOfCards).toEqual([2, 6, 6])
+    expect(loadingRegion().textContent).toBe('The page is loading.')
+    expect(document.activeElement).toBe(document.body)
+    expect(Object.keys(localStorage)).toEqual([])
+  })
+
+  it('appears together with the contact when the legal links arrive within the second', async () => {
+    const { clock, project, legalLinks } = await openHeldLink()
+    await clock.pass(300)
+    project.answer(ofLineUp())
+    await clock.pass(300)
+    expect(screen.getByRole('main').childElementCount).toBe(0)
+    legalLinks.answer(withContact())
+    await projectTitle()
+    expect(contactLink()).toBeTruthy()
+  })
+
+  it('appears after the second without slow legal links and adds the contact once they arrive', async () => {
+    const { clock, project, legalLinks } = await openHeldLink()
+    await clock.pass(300)
+    project.answer(ofLineUp())
+    await clock.pass(699)
+    expect(screen.getByRole('main').childElementCount).toBe(0)
+    await clock.pass(1)
+    expect(skeleton()).toBeNull()
+    await projectTitle()
+    expect(contactLink()).toBeNull()
+    legalLinks.answer(withContact())
+    await waitFor(() => expect(contactLink()).toBeTruthy())
+  })
+
+  it('replaces a rested skeleton without waiting for the legal links', async () => {
+    const { clock, project } = await openHeldLink()
+    await clock.pass(1000)
+    await clock.pass(500)
+    expect(skeleton()).toBeTruthy()
+    project.answer(ofLineUp())
+    await projectTitle()
+    expect(skeleton()).toBeNull()
+  })
+
+  it.each([
+    { answer: failure, heading: 'The page is not loading right now' },
+    { answer: gone, heading: 'This link is not valid' },
+  ])('shows "$heading" within the second without waiting for the legal links', async ({ answer, heading }) => {
+    silenceProvokedErrors('The API answered with status 500')
+    const { clock, project } = await openHeldLink()
+    await clock.pass(200)
+    project.answer(answer())
+    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeTruthy()
+  })
+
+  it('gives another link in the same tab an empty main area and a second of its own', async () => {
+    const { clock, project } = await openHeldLink()
+    await clock.pass(1000)
+    await clock.pass(500)
+    project.answer(ofLineUp())
+    await projectTitle()
+    await openFragmentInBrowser('d'.repeat(64))
+    expect(screen.getByRole('main').childElementCount).toBe(0)
+    expect(loadingRegion().textContent).toBe('')
+    await clock.pass(999)
+    expect(skeleton()).toBeNull()
+    await clock.pass(1)
+    expect(skeleton()).toBeTruthy()
   })
 })

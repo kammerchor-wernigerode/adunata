@@ -6,7 +6,10 @@ import { LastState } from '@/components/LastState'
 import { PageTitle } from '@/components/PageTitle'
 import { ProjectDescription } from '@/planning/ProjectDescription'
 import { Section } from '@/components/Section'
-import { useFragmentSecret } from '@/hooks/useFragmentSecret'
+import { useLegalLinks } from '@/api/generated/api'
+import { useClearedLoadingAnnouncement } from '@/hooks/loadingAnnouncement'
+import { oncePerLink } from '@/participation/oncePerLink'
+import { useLinkWait } from '@/participation/useLinkWait'
 import { useProjectPage } from '@/participation/useProjectPage'
 import { formatSpan } from '@/l10n/dates'
 import { useLocale, useTranslate } from '@/l10n/translate'
@@ -14,16 +17,20 @@ import { loadedData } from '@/lib/source'
 import { dayOf } from '@/lib/dayOrTime'
 import { PastGatherings } from './-components/PastGatherings'
 import { ProjectCard } from './-components/ProjectCard'
+import { ProjectSkeleton } from './-components/ProjectSkeleton'
 
-export const Route = createFileRoute('/_public/project/')({ component: ProjectLinkPage })
+export const Route = createFileRoute('/_public/project/')({ component: oncePerLink(ProjectLinkPage) })
 
 /** The page a member reaches through the link to a project. Each gathering that has not ended is a card that saves on its own. Past gatherings sit folded below. */
-function ProjectLinkPage() {
+function ProjectLinkPage({ secret }: { secret: string }) {
   const translate = useTranslate()
   const { locale } = useLocale()
-  const [secret] = useFragmentSecret()
   const page = useProjectPage(secret)
+  const legalLinks = useLegalLinks()
+  const wait = useLinkWait({ loading: secret !== '' && page.isPending, completing: page.data?.status === 200 && legalLinks.isPending })
+  useClearedLoadingAnnouncement()
 
+  if (!wait.over) return wait.skeleton ? <ProjectSkeleton /> : null
   if (secret === '' || page.data?.status === 404) return <InvalidLink text={translate('project-link-invalid')} />
   const data = loadedData(page)
   if (!data) return null
@@ -37,9 +44,11 @@ function ProjectLinkPage() {
 
   return (
     <>
-      <LastState key={secret} queries={[page]} />
+      <LastState queries={[page]} />
       <Section>
-        <PageTitle title={name} subtitle={subtitle} />
+        <div data-part="title">
+          <PageTitle title={name} subtitle={subtitle} />
+        </div>
         <div role="status">
           {movedGathering && (
             <Frame className="mt-3">
@@ -47,7 +56,7 @@ function ProjectLinkPage() {
             </Frame>
           )}
         </div>
-        <p className="mt-3">{translate(inLineUp ? 'project-link-line-up' : 'project-link-asked', { firstName })}</p>
+        <p data-part="greeting" className="mt-3">{translate(inLineUp ? 'project-link-line-up' : 'project-link-asked', { firstName })}</p>
         {inLineUp && <ContactSentence />}
         {description && (
           <div className="mt-4">
@@ -62,7 +71,7 @@ function ProjectLinkPage() {
       </Section>
       {gatherings.length === 0 && <p className="text-muted-foreground">{translate('gatherings-no-upcoming')}</p>}
       {current.map((gathering) => (
-        <ProjectCard key={`${secret}:${gathering.id}`} gathering={gathering} inLineUp={inLineUp} instanceTimeZone={instanceTimeZone} secret={secret} outOfDate={page.isError} />
+        <ProjectCard key={gathering.id} gathering={gathering} inLineUp={inLineUp} instanceTimeZone={instanceTimeZone} secret={secret} outOfDate={page.isError} />
       ))}
       {past.length > 0 && <PastGatherings gatherings={past} instanceTimeZone={instanceTimeZone} />}
     </>

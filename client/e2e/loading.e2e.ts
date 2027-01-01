@@ -274,3 +274,39 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(await violations(page)).toEqual([])
   })
 }
+
+const invitation = {
+  firstName: 'Grace',
+  gathering: { title: gathering.title, places: gathering.places, placesProbable: false, daysProbable: false, description: null as string | null, start: gathering.start, end: gathering.end, lastDayToAnswer: null, projectNames: [] },
+  state: 'open',
+  response: null,
+  attendees: null as { coming: { name: string; status: string }[]; declined: number; pending: number } | null,
+  calendar: false,
+  instanceTimeZone: 'Europe/Berlin',
+}
+const project = {
+  name: 'Concerts of the spring',
+  description: null,
+  firstName: 'Grace',
+  inLineUp: false,
+  instanceTimeZone: 'Europe/Berlin',
+  gatherings: [{ ...invitation.gathering, id: 1, state: 'open', otherProjects: [], response: null, attendees: null, calendar: false }],
+}
+
+for (const viewport of viewports) {
+  test.describe(`skeletons of the pages behind a link at ${viewport.width} px`, () => {
+    test.use({ viewport })
+
+    test('page of a project keeps the place of title and span', async ({ page }) => {
+      const release = await hold(page, 'project', project)
+      await page.goto('/project#secret')
+      const spanBar = frame(page).locator('[data-part=title] > *').nth(1)
+      await expect(spanBar).toBeVisible()
+      await untilSettled(page)
+      const before = await spanBar.boundingBox()
+      await expectShapeKept(page, { frame: frame(page), release, content: page.getByRole('heading', { name: project.name }), comesWithAnswer: ['greeting'] })
+      const after = await page.getByText(/, 1 gathering$/).boundingBox()
+      expect(Math.abs(after!.y - before!.y)).toBeLessThanOrEqual(1)
+    })
+  })
+}
