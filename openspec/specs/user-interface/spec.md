@@ -129,11 +129,18 @@ Motion SHALL only answer an action of the person, such as opening a menu or expa
 - **THEN** the menu appears without an animation
 
 ### Requirement: Edges and corners
-An edge SHALL be 1 px wide. A control SHALL have an edge in the colour for controls, and a separator, a card or a disabled field an edge in the separator colour. A button that opens and closes content, such as the trigger of a fold, SHALL have the edge of a control, unless it forms the head of its card or looks like a link. A button that only unfolds more text or a list of names, such as "Read more" below a description and "Who is coming" on a card, MAY look like a link and SHALL then have the underline and the text colour of "Links" and no edge, also while the operating system forces its own colours.
+An edge SHALL be 1 px wide. A control SHALL have an edge in the colour for controls, and a separator, a card or a disabled field an edge in the separator colour. A button that opens and closes content, such as the trigger of a fold, SHALL have the edge of a control, unless it forms the head of its card or looks like a link as "Buttons that look like a link" allows.
 
 #### Scenario: Trigger of a fold
 - **WHEN** someone reads every `CollapsibleTrigger` in `client/src/routes/` and opens a page with one of them, such as the year of past gatherings in the gathering list, in the light and in the dark colour scheme and while the operating system forces its own colours
 - **THEN** no button inside a `CollapsibleTrigger` has the variant `ghost`, and the trigger shows an edge of 1 px in the colour for controls, or in the colour of the system while it forces its own colours, or for a trigger that forms the head of its card the edge of the card on that side and, on a side where the card has none, its own edge in the separator colour, or for a trigger that looks like a link an underline and no edge
+
+### Requirement: Buttons that look like a link
+A button that only unfolds more text or a list of names, such as "Read more" below a description and "Who is coming" on a card, MAY look like a link. It SHALL then have the underline and the text colour of "Links" and no edge, also while the operating system forces its own colours.
+
+#### Scenario: Trigger that looks like a link
+- **WHEN** a member of the line-up opens the link to a project with "Who is coming" on a card, once with and once without forced colours of the operating system
+- **THEN** the trigger "Who is coming" has an underline and no edge
 
 ### Requirement: Edges under forced colours and wider edges
 A separator SHALL stay visible while the operating system forces its own colours. Two edges SHALL be wider: a field with an error has 2 px, and a chosen option has 3 px while the operating system forces its own colours.

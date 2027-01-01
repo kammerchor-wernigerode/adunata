@@ -989,7 +989,7 @@ An invitation that its member answers through a link to a project SHALL count as
 - **THEN** the outbox of mails holds a cancellation for that member
 
 ### Requirement: What a member sees of others through the link
-An asked member SHALL never see the names of other members, how many answered, how many come or who is in the line-up, and the data the server sends for the link SHALL hold none of these. A member of the line-up SHALL see per gathering who comes as the response page shows it and never another member's period, beds, car, ride or comment. A card SHALL show it as the folded "Who is coming" in every state in which the response page shows who comes, also while the member answers. The trigger SHALL look like a link with an arrow.
+An asked member SHALL never see the names of other members, how many answered, how many come or who is in the line-up, and the data the server sends for the link SHALL hold none of these. A member of the line-up SHALL see per gathering who comes as the response page shows it and never another member's period, beds, car, ride or comment.
 
 #### Scenario: Data for an asked member
 - **WHEN** an asked member opens the link to a project whose gatherings have accepted members
@@ -998,6 +998,13 @@ An asked member SHALL never see the names of other members, how many answered, h
 #### Scenario: Data for a member of the line-up
 - **WHEN** a member of the line-up opens the link while another member accepted with a car, 4 free seats and a comment
 - **THEN** the data holds the name and status of that member and neither the car, the free seats nor the comment
+
+### Requirement: "Who is coming" on a card
+For a member of the line-up a card SHALL show who comes as the folded "Who is coming", in German "Wer kommt", in every state in which the response page shows who comes, also while the member answers. The trigger SHALL look like a link with an arrow.
+
+#### Scenario: Member of the line-up answers
+- **WHEN** a member of the line-up without a response opens the link and chooses "Yes" on the card of an open gathering
+- **THEN** the card shows the form and the folded "Who is coming", whose trigger looks like a link with an arrow
 
 ### Requirement: Page behind a link to a project
 The page SHALL live at `/project` in the narrow frame. Its header SHALL show the name of the ensemble and the choice of language and no navigation. With a session it SHALL also show the link of "Link to the gatherings outside the organizer area" of `user-interface`. The browser tab SHALL name the project. The page SHALL say "Maybe" and "take part" and never "tentative".
