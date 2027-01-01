@@ -25,7 +25,7 @@ The skeleton of the gathering list SHALL be one section, a heading and a card wi
 - **THEN** the heading and the card have the same top edge before and after, within 1 px
 
 ### Requirement: Gathering list after a change while it loads again
-When the gathering list opens after an organizer deleted a project or saved a gathering and the client holds an older list, the page SHALL show that list with the change, also before it has loaded again. After the deletion of a project the list SHALL show neither the project nor its name at a gathering. After a save the row SHALL show the saved gathering, also in a project that the older list lacks.
+When the gathering list opens after an organizer deleted a project or saved a stored gathering and the client holds an older list, the page SHALL show that list with the change, also before it has loaded again. After the deletion of a project the list SHALL show neither the project nor its name at a gathering. After a save the row SHALL show the saved gathering, also in a project that the older list lacks.
 
 #### Scenario: Project deleted
 - **WHEN** the client holds the gathering list, an organizer deletes the project Sommer with one upcoming gathering and the list has no new answer after 1 second
@@ -41,7 +41,7 @@ When the gathering list opens after an organizer deleted a project or saved a ga
 
 #### Scenario: Gathering moved into an unknown project
 - **WHEN** the client holds a gathering list without the project Winter, an organizer moves a gathering from Sommer into Winter and the list in the order "By project", in German "Nach Projekt", has no new answer after 1 second
-- **THEN** the gathering list shows the project Winter with the gathering
+- **THEN** the gathering list shows the project Winter with the days of the gathering and the gathering below it, and Sommer with "No gatherings yet", in German "Noch keine Treffen"
 
 ### Requirement: Projects in the skeleton of the gathering list
 When the device knows that projects exist, the skeleton SHALL show bars for the choice "Order", in German "Ordnen", above the section. When the remembered order is "By project", in German "Nach Projekt", it SHALL also show the line of a project between the heading and the card.
