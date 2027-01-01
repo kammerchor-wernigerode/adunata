@@ -76,7 +76,7 @@ On a pull request the job `checks` runs these targets of the flake, each on a ma
 |`otherChecks`|Both|Every other check of `integration`|
 |`nixosVmTest`|`x86_64`|The VM test|
 
-The flake derives `otherChecks` from the checks of `integration`, so a new check runs in one of the first two without a change of the workflow. The checks are spread because they slow each other down on one machine. The price is that most of these jobs compile the server again. A run also holds up to seven machines at a time. GitHub gives the organization 20, so a job may wait when three runs or more overlap. `plan-ci.mjs` names the targets.
+The flake derives `otherChecks` from the checks of `integration`, so a new check runs in one of the first two without a change of the workflow. The checks are spread because they slow each other down on one machine. The price is that most of these jobs compile the server again. A run also holds up to seven machines at a time, and one more when the job `site` runs. GitHub gives the organization 20, so a job may wait when three runs or more overlap. `plan-ci.mjs` names the targets.
 
 On a push to `main` and in a run by hand the job `build` runs the target `integration` and the VM test too, in one call and in one Nix store, and `checks` is skipped. Nobody waits for the run on `main` before a merge, and a single job can save the whole store for the runs after it. The VM test there checks the bytes that the job uploads. On a pull request it checks a build of its own from the same sources. No pull request tries this single call, so start the workflow by hand on the branch after a change of the jobs.
 

@@ -66,16 +66,13 @@ test("a pull request spreads every check over jobs of their own and every other 
   assert.deepEqual(main.platforms.include.map(({ vm_test }) => vm_test), [true, false]);
 });
 
-test("every platform sets each matrix value that ci.yaml reads, or a step would skip without an error", () => {
+test("every entry of a matrix sets each value that ci.yaml reads, or a step would skip without an error", () => {
   const workflow = readFileSync(new URL("../workflows/ci.yaml", import.meta.url), "utf8");
   const read = new Set([...workflow.matchAll(/\bmatrix\.(\w+)/g)].map((match) => match[1]));
   assert.ok(read.size > 0);
   for (const plan of [planJobs([], true), planJobs([], false), planJobs([], false, true)]) {
-    for (const platform of plan.platforms.include) {
-      assert.deepEqual(new Set(Object.keys(platform)), read);
-    }
-    for (const check of plan.check_targets.include) {
-      assert.deepEqual(new Set([...Object.keys(check), "image"]), read);
+    for (const entry of [...plan.platforms.include, ...plan.check_targets.include]) {
+      assert.deepEqual(new Set(Object.keys(entry)), read);
     }
   }
 });

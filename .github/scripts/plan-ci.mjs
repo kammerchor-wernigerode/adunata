@@ -18,8 +18,8 @@ function platformsFor(isDraft, buildsInOneJob) {
 
 function checksFor(isDraft) {
   const platforms = isDraft ? [x86] : [x86, arm];
-  const checks = platforms.flatMap((platform) => checksOfEveryPlatform.map((target) => ({ ...platform, target, vm_test: false })));
-  return isDraft ? checks : [...checks, { ...x86, target: "nixosVmTest", vm_test: true }];
+  const checks = platforms.flatMap((platform) => checksOfEveryPlatform.map((target) => ({ ...platform, target, image: false, vm_test: false })));
+  return isDraft ? checks : [...checks, { ...x86, target: "nixosVmTest", image: false, vm_test: true }];
 }
 
 function isListed(path, entries) {
