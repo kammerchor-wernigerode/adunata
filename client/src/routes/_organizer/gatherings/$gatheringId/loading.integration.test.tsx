@@ -894,6 +894,7 @@ describe('lines that the skeleton knows from the gathering list', () => {
 
   it('hold no place for the actions of a gathering that was cancelled after the list had loaded', async () => {
     await skeletonAfterPress(getListGatheringsMockHandler(listOf(weekend, 4)), getGetGatheringMockHandler({ ...weekend, cancelled: true }), ofResponses().handler)
+    await waitFor(() => expect(queryTitle()).toBeTruthy())
     expect(skeletonPart('actions')).toBeNull()
   })
 
