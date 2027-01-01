@@ -18,7 +18,8 @@ const projectBars = ['w-40', 'w-32']
 export function GatheringFormSkeleton({ gathering }: { gathering?: Gathering }) {
   const translate = useTranslate()
   const knowsProjects = useSkeletonShape((shape) => shape.projects)
-  const projects = knowsProjects && !(gathering?.cancelled && gathering.projectIds.length === 0)
+  const inProject = gathering !== undefined && gathering.projectIds.length > 0
+  const projects = inProject || (knowsProjects && !gathering?.cancelled)
 
   return (
     <NarrowColumn>

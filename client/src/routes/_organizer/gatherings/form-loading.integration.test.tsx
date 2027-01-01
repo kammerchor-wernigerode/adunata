@@ -165,6 +165,16 @@ describe('skeleton of the form of a gathering', () => {
     await waitFor(() => expect(skeletonPart('title')).toBeTruthy())
     expect(skeletonPart('projects') !== null).toBe(projects)
   })
+
+  it('has the group of the projects for a gathering in a project on a device that knows none', async () => {
+    const zone = heldRequest('*/api/settings')
+    const { clock, open } = await pressed('/gatherings/$gatheringId/edit', zone.handler, getGetGatheringMockHandler({ ...timed, projectIds: [7], projects: [{ id: 7, name: 'Sommer' }] }))
+    open()
+    await zone.asked()
+    await clock.pass(1000)
+    await waitFor(() => expect(skeletonPart('title')).toBeTruthy())
+    expect(skeletonPart('projects')).toBeTruthy()
+  })
 })
 
 describe('form of a stored gathering that loads', () => {
