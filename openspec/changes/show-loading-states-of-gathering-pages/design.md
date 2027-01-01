@@ -28,6 +28,8 @@ The issue asks for a notice at the field "Projects" when the list of projects fa
 
 **The list of gatherings is an `Area` named after the page.** Its name is `gatherings-title` and its heading is the main heading, which gives the text for the screen reader and the focus after the retry. A list that is out of date has no visible heading of its own, so its warning stays above the page in `LastState`.
 
+**The older list takes the change before the list opens.** The page no longer waits for a new answer beyond 1 second, so a list from before a save or a deletion would contradict the notice above it. The client therefore drops a deleted project from the list it holds and puts a saved gathering into its row, as it already drops a deleted gathering. The order of the rows follows with the new answer. Showing the skeleton instead was rejected, because it would hide every row that did not change.
+
 **The bars for "Order" are bars and no control.** A skeleton is hidden from assistive technology, so nothing in it may take the focus.
 
 **The form waits in an `Area` that knows only loading and loaded.** The form counts as ready once no request that it waits for is running any more, and this state then stays, so a later reload never brings the skeleton back. Waiting for the answer and not taking an older list follows the issue, and it fits the rule that a form opens with the values that the press loaded. The page to edit has a `pendingComponent` with `PageSkeleton` for the time without the gathering, its counts or the list of projects. Only the time zone of a gathering with times can still be missing after that. Both use the same skeleton of the form, and the area follows the skeleton of the page without a second shortest time.
