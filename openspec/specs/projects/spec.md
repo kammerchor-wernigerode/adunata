@@ -2686,6 +2686,10 @@ When the request through the routes of a link to a project fails with another st
 - **WHEN** someone opens `/invitation#<secret>`, `GET /api/invitation` and `GET /api/project` answer with status 404 and a later refetch of `GET /api/project` fails
 - **THEN** the page still shows "This link is not valid", in German "Dieser Link ist nicht gültig", and not the error page
 
+#### Scenario: Shown gathering whose link stops working
+- **WHEN** the response page shows a gathering, a later refetch of `GET /api/invitation` answers with status 404 and `GET /api/project` with status 500
+- **THEN** the page shows "The page is not loading right now" and no longer the gathering and its form
+
 ### Requirement: Notice on arrival through the old link
 As long as the gathering of the old link lies in the project, the page opened through the old link SHALL show "{title} now belongs to {name}.", in German "{title} gehört jetzt zum Projekt {name}.", in its region for notices, as a paragraph inside a block with an edge in the text colour, without an `Alert`, inside a live region. The page opened through any other link SHALL not show it.
 
@@ -4600,7 +4604,7 @@ The dialog SHALL list the active asked members in the order of the section "Aske
 - **THEN** the dialog still lists only Ben and Mia, and Mia stays without a tick
 
 ### Requirement: Size of the dialog "Invite asked members again?"
-A list that does not fit SHALL scroll inside the dialog for any number of members, so that text and buttons stay in view. A list that fits SHALL take no more height than its rows need. Only where text and buttons leave no room for the list, such as with enlarged text, MAY the whole dialog scroll. One or two members SHALL then show as whole rows. When their room changes, a focused checkbox and a button with keyboard focus SHALL stay in view. The dialog SHALL never scroll sideways or cut a name.
+A list that does not fit SHALL scroll inside the dialog for any number of members, so that text and buttons stay in view. A list that fits SHALL take no more height than its rows need. Only where text and buttons leave no room for the list, such as with enlarged text, MAY the whole dialog scroll. One or two members SHALL then show as whole rows. When their room changes, a focused checkbox SHALL stay in view, and so SHALL a button with keyboard focus, except when the message of a failed send appears. The dialog SHALL never scroll sideways or cut a name.
 
 #### Scenario: Sixty members
 - **WHEN** the dialog opens with 60 members at 1280 × 800 px and at 390 × 844 px
@@ -4643,8 +4647,8 @@ A list that does not fit SHALL scroll inside the dialog for any number of member
 - **THEN** "Back" and "Invite again" are visible as a whole
 
 #### Scenario: Failed sending
-- **WHEN** the dialog shows two members with last names of 100 characters at 320 px, sending fails and the message takes the last room of the list or the list had no room before
-- **THEN** the message, "Back" and "Invite again" are visible as a whole without the organizer scrolling, because the dialog scrolls to its end
+- **WHEN** the dialog shows two members with last names of 100 characters at 320 px, sending fails, the message takes the last room of the list or the list had no room before, and message and buttons fit into the dialog together
+- **THEN** the message, "Back" and "Invite again" are visible as a whole without the organizer scrolling
 
 #### Scenario: Three members with enlarged text
 - **WHEN** the dialog shows three members, two of them with last names of 100 characters, at 390 × 844 px with text at 200 %
@@ -4777,3 +4781,99 @@ The section "Line-up" on the page of a project SHALL show, muted, below the head
 #### Scenario: Form changed
 - **WHEN** an organizer changes the form of a member of the line-up from paper to digital and returns to the page of the project
 - **THEN** the line counts the member as digital
+
+### Requirement: Skeleton of the page behind a link to a project
+The skeleton of the page behind a link to a project SHALL show a card with the title and the span and below it two cards in the form of a gathering, each with the place, the title, the day strip and three answers. The client does not know the number of gatherings or the lines below the span, so what stands below the span MAY move when the answer arrives. The device SHALL remember nothing for this skeleton.
+
+#### Scenario: Three cards
+- **WHEN** the skeleton of the page shows
+- **THEN** it holds exactly three cards, the first with a bar for the title and one for the span, the other two with bars for place, title, day strip and three answers each
+
+#### Scenario: Project with one gathering
+- **WHEN** the skeleton shows at 1280 px and at 390 px and the answer is a project with one gathering and a name and a span of one line each
+- **THEN** title and span have the same top edge before and after, within 1 px, and one card of a gathering stands below the first card
+
+#### Scenario: Nothing remembered
+- **WHEN** a member has opened a link to a project on a device without a record of "Remembered shape" of `user-interface`
+- **THEN** the local storage still holds no such record
+
+### Requirement: Legal links within the wait of the page of a project
+When the project arrives within 1 second after the client opened the link, the page SHALL wait for the legal links until they arrive, fail for good or the second is over, because the sentence with the contact in the first card needs them. It SHALL then appear without a skeleton. Legal links that arrive later SHALL add the sentence, and without them it SHALL be missing. The failure of the project and the page of an invalid link SHALL not wait for them.
+
+#### Scenario: Legal links arrive within the second
+- **WHEN** a member of the line-up opens the link, the project has its answer after 0.3 seconds and the legal links with a contact mail address have theirs after 0.6 seconds
+- **THEN** the page appears after 0.6 seconds together with the sentence about the contact
+
+#### Scenario: Legal links are slow
+- **WHEN** the project has its answer after 0.3 seconds and the legal links have none after 1 second
+- **THEN** the page appears 1 second after the link was opened, without a skeleton and without the sentence about the contact
+- **AND** the sentence appears once the legal links arrive
+
+#### Scenario: Project arrives after the second
+- **WHEN** the skeleton has stood for 500 milliseconds, the project arrives and the legal links have no answer
+- **THEN** the page replaces the skeleton at once
+
+### Requirement: One wait for a gathering that moved into a project
+When the response page asks for the project of an old link, both requests and the change to the page of the project SHALL belong to one wait. The clock SHALL not start again, a skeleton that stands SHALL stay until the page of the project shows, and no empty main area SHALL follow a skeleton. The legal links count within the same second as on the page of the project.
+
+#### Scenario: Both answers within the second
+- **WHEN** a member opens an old link, the request for the invitation has its answer 404 after 0.4 seconds and the requests for the project and the legal links have theirs after 0.8 seconds
+- **THEN** the page of the project appears without a skeleton
+
+#### Scenario: Project is slow
+- **WHEN** the request for the invitation has its answer 404 after 0.9 seconds and the request for the project has none
+- **THEN** the skeleton of the response page appears 1 second after the link was opened
+- **AND** it stays without a gap until the page of the project replaces it
+
+#### Scenario: Answer 404 while the skeleton stands
+- **WHEN** the skeleton of the response page stands and the request for the invitation has its answer 404
+- **THEN** the same skeleton stays while the client asks for the project
+
+#### Scenario: Project arrives right after the skeleton
+- **WHEN** the project arrives 100 milliseconds after the skeleton appeared
+- **THEN** the page of the project shows 500 milliseconds after the skeleton appeared
+
+#### Scenario: Retry leads to the project
+- **WHEN** the request for the invitation failed with status 500, the member presses "Try again", in German "Erneut versuchen", the invitation has its answer 404 and the project has none after 1 second
+- **THEN** the notice of "Page that does not load" still stands without a skeleton, and the page of the project replaces it once the project arrives
+
+### Requirement: Announcement of a gathering that moved into a project
+The region of "Announcement of the loading" of `user-interface` SHALL speak for the response page and the page of the project as for one page when the skeleton of the response page leads to the project. A response page that already showed SHALL lead to the project without a skeleton and with an empty region.
+
+#### Scenario: Skeleton leads to the project
+- **WHEN** the skeleton of the response page stands and the project arrives
+- **THEN** the region says "The page is loading." once and then "Everything is loaded.", in German "Alles ist geladen."
+
+#### Scenario: Gathering moves while its page shows
+- **WHEN** the response page showed after its skeleton, the gathering joins a project and the client loads the page again
+- **THEN** the page of the project opens, no skeleton appears and the region is empty
+
+### Requirement: Scroll position after a failed send of the dialog "Invite asked members again?"
+With one or two members, the dialog SHALL scroll to the message of a failed send only when the message appears or the list changes between scrolling and full height. Message and buttons SHALL then be visible as a whole, or the message SHALL start at the top of the dialog where both do not fit. Other changes of size SHALL leave the scroll position alone. A focused checkbox SHALL stay in view instead, and so SHALL a button with keyboard focus, except when the message appears.
+
+#### Scenario: Member unticked after a failed send
+- **WHEN** the whole dialog scrolls with two members, a send has failed, the organizer scrolls up and clears a tick in a browser that does not focus a pressed checkbox, and the question then wraps onto another number of lines while the list keeps its full height
+- **THEN** the dialog does not scroll to its end, and the pressed checkbox is visible as a whole
+
+#### Scenario: Window changes after the organizer scrolled up
+- **WHEN** the whole dialog scrolls, a send started with the pointer has failed, the organizer scrolls to the title and the height of the window changes while the list keeps its full height
+- **THEN** the title stays visible as a whole
+
+#### Scenario: Message and buttons higher than the dialog
+- **WHEN** a send fails, started once with the pointer and once with Enter, in a window so low that message and buttons together are higher than the dialog
+- **THEN** the upper edge of the message is visible at the top of the dialog without the organizer scrolling, and the dialog scrolls on to "Back" and "Invite again"
+
+#### Scenario: Second failed send
+- **WHEN** message and buttons together are higher than the dialog, a send has failed, the organizer scrolls on to the buttons and sends again with Enter, and the second send fails at once with the same message
+- **THEN** the upper edge of the message is visible at the top of the dialog, and a later change of the height of the window that leaves the list at its full height does not move a dialog that the organizer has scrolled to its title and in which no control has the focus
+
+### Requirement: Room for the list of the dialog "Invite asked members again?" beside a scroll bar
+With one or two members, whether the list or the whole dialog scrolls SHALL NOT depend on whether the dialog showed a scroll bar before. This SHALL hold also where scroll bars take up width. Only where the room for the list is within 2 px of the height at which the part that scrolls changes MAY the dialog keep the part that scrolled before.
+
+#### Scenario: Window grows again
+- **WHEN** scroll bars take up width, the dialog opens with two members whose last names have 100 characters in a window where the list scrolls and the dialog does not, the window becomes so low that the whole dialog scrolls and then grows back to its first size
+- **THEN** the list scrolls, the dialog does not, and the title, "Back" and "Invite again" are visible as a whole at the same time
+
+#### Scenario: Question that wraps beside a scroll bar
+- **WHEN** scroll bars take up width, the question needs one more line in a dialog narrowed by a scroll bar, and the dialog opens in a window and once more reaches the same size of the window from a lower one
+- **THEN** the same part scrolls both times, either the list or the whole dialog

@@ -1310,12 +1310,16 @@ A page of the organizer area SHALL get the frame of the organizer area only with
 - **THEN** the page shows the heading "This page does not exist" in the frame of the organizer area with a session and in the narrow frame without one, and the address stays
 
 ### Requirement: No frame before the session is known
-Until the session is known on the first load, a page of the organizer area and an unknown address SHALL show no frame, neither header nor main area nor footer.
+Until the session is known on the first load, a page of the organizer area and an unknown address SHALL show no frame, neither header nor main area nor footer. The spinner of "Sign of the start" or the lines of "Words of the start" MAY stand there meanwhile, because they belong to no frame.
 
 #### Scenario: Session still loads
 - **WHEN** someone opens `/members` and the request for the session has not answered yet
 - **THEN** the page shows no header, no main area and no footer
 - **AND** once the session is there, the frame of the organizer area shows without the narrow frame before it
+
+#### Scenario: Session takes longer than 1 second
+- **WHEN** someone opens `/members` or an unknown address, the texts are there and the session has no answer after 1 second
+- **THEN** the window shows the spinner of the start and no header, no main area and no footer
 
 ### Requirement: Steady frame between pages
 The left edge of the content and the top of the main heading SHALL stand at the same place on every page of the organizer area whose breadcrumbs fit on one line. The overview of a gathering SHALL keep the links to the previous and the next gathering where other pages have their main heading, with its place line below them and its main heading right below that line. While the next page loads, the frame SHALL stay.
@@ -2701,7 +2705,7 @@ A press that opens a page SHALL start one clock, also for a page it leads on to,
 - **THEN** the page of the gathering stays until they have one, and the page to invite then appears with its title and its choice together
 
 ### Requirement: Page after 1 second
-From 1 second after the press a page with a skeleton of its own SHALL appear with what is there, and each missing area SHALL show its skeleton. While critical data are missing, the whole page SHALL appear as a skeleton, and a title that needs no data SHALL stand there for real. Critical data are those that the title or the main content needs. All other data are secondary and belong to an area, except data that only give a link its target or a field its suggestions.
+From 1 second after the press a page with a skeleton of its own SHALL appear with what is there, and each missing area SHALL show its skeleton. While critical data are missing, the whole page SHALL appear as a skeleton, except a title that needs no data. Critical data are those that the title or the main content needs, except a list whose title needs no data. All others are secondary and belong to an area or a field, except data that only give a link its target or a field its suggestions.
 
 #### Scenario: Area is missing
 - **WHEN** an organizer opens a gathering, the gathering has its answer and the responses have none after 1 second
@@ -2766,7 +2770,7 @@ When critical data fail, the page SHALL show the notice of "Page that does not l
 - **THEN** the main area shows the skeleton of the other page
 
 ### Requirement: Shortest time of a skeleton
-A skeleton that has appeared SHALL stay for at least 500 milliseconds, also when it returns after the content of its area. The content or the failure SHALL then replace it without a transition.
+A skeleton that has appeared SHALL stay for at least 500 milliseconds, also when it returns after the content of its area. The content or the failure SHALL then replace it without a transition. When a skeleton is ready while the spinner of "Sign of the start" still has to stay, its 500 milliseconds SHALL count from that moment, so it MAY be visible for a shorter time.
 
 #### Scenario: Answer right after the skeleton appeared
 - **WHEN** the responses of a gathering arrive 100 milliseconds after their skeleton appeared
@@ -3578,3 +3582,208 @@ When the skeleton of a page appears after a press, the window SHALL stand at the
 - **WHEN** an organizer scrolls down the gathering list, presses a gathering and the skeleton of its page appears
 - **THEN** the window stands at the top of the page and the main area has the focus
 - **AND** the window still stands at the top once the gathering has arrived and its title has the focus
+
+### Requirement: Wait of a page behind a link
+The response page and the page behind a link to a project SHALL keep their main area empty until 1 second after the client opened the address. Header and choice of language SHALL stand during that time. Data that arrive within it SHALL show the page complete and without a skeleton. After it the skeleton of the page SHALL stand until the data arrive or fail, and "Shortest time of a skeleton" SHALL hold.
+
+#### Scenario: Answer within the second
+- **WHEN** a member opens a personal link and the answer arrives 0.9 seconds later
+- **THEN** the header with the choice of language stands above an empty main area until then, and the page appears without a skeleton
+
+#### Scenario: Slow answer
+- **WHEN** a member opens a personal link or a link to a project and the request has no answer after 1 second
+- **THEN** the main area shows the skeleton of that page, and the region of "Announcement of the loading" says "The page is loading.", in German "Die Seite lädt."
+
+#### Scenario: Answer right after the skeleton appeared
+- **WHEN** the answer arrives 100 milliseconds after the skeleton appeared
+- **THEN** the skeleton stays until 500 milliseconds after it appeared, and the page then replaces it without a transition
+
+#### Scenario: Failure while the skeleton stands
+- **WHEN** the request fails 100 milliseconds after the skeleton appeared, once with status 500 and once with status 404
+- **THEN** the skeleton stays until 500 milliseconds after it appeared, and then the notice of "Page that does not load" or the page of an invalid link replaces it
+
+#### Scenario: Failure within the second
+- **WHEN** the request fails 0.2 seconds after the member opened the link
+- **THEN** the notice of "Page that does not load" shows at once and no skeleton appears
+
+#### Scenario: Link without a secret
+- **WHEN** someone opens `/invitation` or `/project` without a secret
+- **THEN** the page of an invalid link shows at once
+
+### Requirement: Focus while a page behind a link loads
+The skeleton of a page behind a link SHALL move no focus, because no press in the client opened the page.
+
+#### Scenario: Language chosen while the page loads
+- **WHEN** a member has the focus on the choice of language while the skeleton of the response page appears and the page then replaces it
+- **THEN** the choice of language still has the focus
+
+#### Scenario: Nothing has the focus
+- **WHEN** a member opens a personal link and its skeleton appears
+- **THEN** neither the main area nor a heading takes the focus
+
+### Requirement: Another link in the same tab
+When the address changes to another link of the same page, which changes only its fragment, the page of the first link SHALL leave at once, also its skeleton and its notice. The second link SHALL have a wait of its own with a new second. An answer to the first link that arrives later SHALL not show. Data that the client still holds for the second link SHALL show at once.
+
+#### Scenario: Second link is slow
+- **WHEN** the page of a personal link shows, the member opens another personal link in the same tab and its request has no answer
+- **THEN** the main area is empty at once, the region of "Announcement of the loading" is empty, and the skeleton appears 1 second after the change
+
+#### Scenario: Second link is fast
+- **WHEN** the request of the second link has its answer 0.9 seconds after the change
+- **THEN** the page of the second link appears without a skeleton
+
+#### Scenario: Change while the skeleton stands
+- **WHEN** the skeleton of the first link stands and the member opens a second link
+- **THEN** the skeleton leaves at once and appears again 1 second after the change if the second link has no answer
+- **AND** an answer to the first link that arrives meanwhile shows nothing
+
+#### Scenario: Second link before the first page appeared
+- **WHEN** the member opens a second link 0.9 seconds after the first one, while the client still loads the code of the page, and the second link has no answer
+- **THEN** the skeleton appears 1 second after the change
+
+#### Scenario: First link failed
+- **WHEN** the notice of "Page that does not load" stands for the first link and the member opens a second link in the same tab
+- **THEN** the notice leaves, and the page of the second link shows once its answer arrives
+
+#### Scenario: Return to the first link
+- **WHEN** the member goes back to the first link while the client still holds its data
+- **THEN** its page shows at once and without a skeleton
+
+### Requirement: Secret of a link while its page loads
+The secret of a link SHALL leave the client only in the header `Authorization` of a request. The wait and the skeleton SHALL put it into no storage of the browser, no message of the console and no part of the address outside the fragment.
+
+#### Scenario: Skeleton of a personal link
+- **WHEN** a member opens a personal link, its skeleton appears and the page then shows
+- **THEN** neither the local storage, the session storage nor the console holds the secret, and no address of a request contains it
+
+### Requirement: Sign of the start
+For the first second after the entry page and its style sheet have loaded, the window SHALL be empty in the colour of the page until the first page shows. From then on a spinner SHALL stand in the middle of the window on that colour, also when the script of the client has not loaded yet. It SHALL look like the spinner of a button, but larger, and SHALL turn without a restart until it goes. A start that ends within the first second SHALL show no spinner.
+
+#### Scenario: Script still loads
+- **WHEN** someone opens `/members` without reduced motion and the script of the client has no answer after 1 second
+- **THEN** a spinner stands in the middle of the window, at 1280 px and at 390 px
+
+#### Scenario: First second
+- **WHEN** less than 1 second has passed since the entry page and its style sheet loaded and no page is there yet
+- **THEN** the window shows only the colour of the page, in the light and in the dark scheme
+
+#### Scenario: Client takes over
+- **WHEN** the spinner shows, the script then runs and the texts are still missing
+- **THEN** the spinner is the same element as before and its turn goes on without a jump
+
+#### Scenario: Fast start
+- **WHEN** the first page is there within the first second
+- **THEN** no spinner appears and the page shows at once
+
+### Requirement: End of the sign of the start
+The spinner of the start SHALL stay until the first page, its skeleton, an error page or the notice about missing texts is there, and for at least 500 milliseconds once it has appeared. No blank window SHALL follow it. It SHALL not hold back the skeleton of a page. Once it has gone, it SHALL not return before the document loads again. While the device is offline and the texts wait for a connection, it SHALL stay.
+
+#### Scenario: Everything is slow
+- **WHEN** an organizer opens the address of a gathering and the texts, then the session and then the gathering each take more than 1 second
+- **THEN** the spinner stays without a gap until the skeleton of the gathering shows, and the page follows the skeleton
+
+#### Scenario: Page without a skeleton
+- **WHEN** an organizer opens `/members`, the session is known and the members have no answer after 1 second
+- **THEN** the spinner stays until the page with the members shows
+
+#### Scenario: Page right after the spinner
+- **WHEN** the first page is there 100 milliseconds after the spinner appeared
+- **THEN** the spinner stays until 500 milliseconds after it appeared and the page then shows
+
+#### Scenario: Texts fail
+- **WHEN** the spinner shows and every request for the texts fails
+- **THEN** the notice in German and in English takes the place of the spinner
+
+#### Scenario: Session or data fail
+- **WHEN** the spinner shows and the request for the session fails, or the gathering that an organizer opened fails
+- **THEN** the error page takes the place of the spinner
+
+### Requirement: Start on a personal link
+On a personal link the start SHALL end as soon as the header shows, when that happens within the first second. No spinner SHALL then appear, and "Wait of a page behind a link" SHALL hold for the area below the header. Once the spinner has appeared, it SHALL stay until the page or its skeleton is there, and the header SHALL show only after it.
+
+#### Scenario: Fast start with slow data
+- **WHEN** a member opens the personal link of an invitation or of a project, the texts are there within the first second and its data has no answer
+- **THEN** the header shows at once above an empty main area, no spinner appears and the skeleton of the page follows
+
+#### Scenario: Slow start with slow data
+- **WHEN** the spinner shows on the personal link of an invitation or of a project, the texts then arrive and its data has no answer
+- **THEN** the spinner stays until the skeleton of the page shows, and no empty main area shows between them
+
+### Requirement: Words of the start
+While the operating system asks for reduced motion, the lines "Adunata lädt …" and "Adunata is loading …" SHALL stand in the middle of the window in place of the spinner of the start, at the same times. Each line SHALL carry its language in `lang`. A region with `role="status"` SHALL exist from the start of the document, SHALL be empty for a screen reader until the sign appears and SHALL then hold both lines, also while the spinner shows. The spinner SHALL be hidden from a screen reader.
+
+#### Scenario: Reduced motion
+- **WHEN** the operating system asks for reduced motion and the texts have no answer after 1 second
+- **THEN** both lines stand in the middle of the window, the first with `lang="de"` and the second with `lang="en"`, and no spinner shows
+
+#### Scenario: Reduced motion in the first second
+- **WHEN** the operating system asks for reduced motion and less than 1 second has passed
+- **THEN** neither line shows
+
+#### Scenario: Screen reader
+- **WHEN** the spinner shows without reduced motion
+- **THEN** the region with `role="status"` holds both lines in the accessibility tree, neither line is visible and the spinner is not in that tree
+
+### Requirement: Line of the name in the header
+The sidebar and every header SHALL keep the height of one line for the name of the ensemble from the moment they show. Until it is known which name they show, the line SHALL stay empty, without a skeleton. A name of one line SHALL move nothing when it arrives. A name of more than one line MAY move what stands below it. The links of the footer MAY be missing without a word until they arrive.
+
+#### Scenario: Name arrives late
+- **WHEN** an organizer opens `/members` and the request for the name is answered with a name of one line after the page shows, at 1280 px, at 390 px and at 390 px with the text at 200 %
+- **THEN** the destinations of the sidebar or the main area have the same top edge before and after, within 1 px, and the line of the name was empty before
+
+#### Scenario: Name fails
+- **WHEN** the request for the name fails for the first time after the page shows
+- **THEN** "Adunata" stands in the line and nothing below it moves
+
+### Requirement: List whose title needs no data
+On a page with a skeleton of its own, a list whose title needs no data SHALL be secondary, although it is the main content. The title and the actions in the head SHALL stand and work while the list loads and after it failed. A failure SHALL stand in place of the list. A list without a heading of its own SHALL take its name for a screen reader from the title of the page, and that title SHALL have the focus after a "Try again", in German "Erneut versuchen", that works.
+
+#### Scenario: List is missing
+- **WHEN** an organizer opens the list of gatherings and the list has no answer after 1 second
+- **THEN** the main heading "Gatherings", in German "Treffen", and the actions of the head stand and work, and a skeleton stands in place of the list
+
+#### Scenario: List fails
+- **WHEN** the server answers the request for the list of gatherings with status 500
+- **THEN** the title and the actions stay, the notice with "Try again" stands in place of the list, and the region with `role="alert"` reads "Gatherings: The server did not answer. Try again in a moment.", in German "Treffen: Der Server hat nicht geantwortet. Versuch es in einem Moment noch einmal."
+
+#### Scenario: Retry of the list works
+- **WHEN** the organizer presses "Try again" in that notice and the list loads
+- **THEN** the list shows and the main heading "Gatherings" has the focus
+
+### Requirement: Form that appears in one piece
+On a page with a skeleton of its own, a form SHALL appear once every part of it has answered or failed since the press. Until then its skeleton SHALL stand and no field SHALL be usable, also while the client holds older data of a part. Data that only give a field its suggestions are no part of the form. A failed part that is critical SHALL lead to "Page that does not load" instead of the form. Once the form has appeared, its skeleton SHALL not come back.
+
+#### Scenario: One part is missing
+- **WHEN** an organizer opens the form of a new gathering and the list of projects has no answer after 1 second
+- **THEN** the skeleton of the form stands and the page holds no field
+- **AND** once the list answers, the whole form shows
+
+#### Scenario: Older data of a part
+- **WHEN** the client holds an older list of projects, an organizer opens the form of a new gathering and the list has no new answer after 1 second
+- **THEN** the skeleton of the form stands until the new answer is there
+
+#### Scenario: Part loads again
+- **WHEN** the form of a new gathering shows with text in "Title", in German "Titel", and the list of projects loads again without an answer
+- **THEN** the form stays with its text and no skeleton shows
+
+### Requirement: Failure of a part of a form
+When secondary data of a form fail on the first load, the notice with "Try again", in German "Erneut versuchen", SHALL stand at the field that needs them, and the rest of the form SHALL stay usable. "Try again" SHALL load only these data and SHALL keep every input. The time zone of the instance in the form of a gathering is the exception, which "Time zone as a part of the form of a gathering" of `gatherings` describes.
+
+#### Scenario: Field without its data
+- **WHEN** an organizer opens the form of a new member, the list of sections fails, the organizer enters a first name and presses "Try again" at the field "Section", in German "Register", and the list loads
+- **THEN** the field shows its choices and the first name is still there
+
+### Requirement: Title that needs no data
+On a page with a skeleton of its own, a title that needs no data SHALL stand as real text above the skeleton, also for a screen reader, and SHALL name the browser tab as on the loaded page. It SHALL stay the same heading when the data arrive, so it keeps the focus. When "Page that does not load" replaces the page while the title has the focus, the heading of that page SHALL take it.
+
+#### Scenario: Title above the skeleton
+- **WHEN** an organizer opens the form of a new gathering and its skeleton stands
+- **THEN** the accessibility tree holds the main heading "Create gathering", in German "Treffen anlegen", with the focus, the browser tab reads "Create gathering · " and the name in the header, and the region with `role="status"` says "Part of the page is still loading.", in German "Ein Teil der Seite lädt noch."
+
+#### Scenario: Data arrive
+- **WHEN** the data then arrive
+- **THEN** the same heading still has the focus and the region says "Everything is loaded.", in German "Alles ist geladen."
+
+#### Scenario: Critical data fail after the skeleton
+- **WHEN** the heading "Create gathering" has the focus above the skeleton and the list of projects then fails
+- **THEN** the heading "The page is not loading right now", in German "Die Seite lädt gerade nicht", has the focus
