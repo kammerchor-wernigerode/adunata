@@ -66,6 +66,7 @@ export async function serve(page: Page): Promise<void> {
 export async function open(page: Page, path: string): Promise<void> {
   await page.goto(path)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page.locator('[data-slot=start-sign]')).toHaveCount(0)
   await page.evaluate(() => document.fonts.ready)
 }
 
