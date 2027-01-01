@@ -989,7 +989,7 @@ An invitation that its member answers through a link to a project SHALL count as
 - **THEN** the outbox of mails holds a cancellation for that member
 
 ### Requirement: What a member sees of others through the link
-An asked member SHALL never see the names of other members, how many answered, how many come or who is in the line-up, and the data the server sends for the link SHALL hold none of these. A member of the line-up SHALL see per gathering who comes as the response page shows it and never another member's period, beds, car, ride or comment. A card SHALL show it as the folded "Who is coming" in every state in which the response page shows who comes, also while the member answers.
+An asked member SHALL never see the names of other members, how many answered, how many come or who is in the line-up, and the data the server sends for the link SHALL hold none of these. A member of the line-up SHALL see per gathering who comes as the response page shows it and never another member's period, beds, car, ride or comment. A card SHALL show it as the folded "Who is coming" in every state in which the response page shows who comes, also while the member answers. The trigger SHALL look like a link with an arrow.
 
 #### Scenario: Data for an asked member
 - **WHEN** an asked member opens the link to a project whose gatherings have accepted members
@@ -1083,7 +1083,7 @@ An open card without a response SHALL show the choice "Yes", "Maybe", "No" as a 
 - **THEN** the card reveals only the comment, the sentence of visibility and "Save response"
 
 ### Requirement: Saved card
-A card with a response SHALL show "Your response: {answer}" with the short answer, such as "Your response: Yes, without a car", then "Change response" and, for Yes and Maybe, "Add to calendar". A member of the line-up SHALL also see "Who is coming", in German "Wer kommt", as a folded section with "Coming" and "Maybe" of that gathering. Its trigger SHALL look like a link with an arrow.
+A card with a response SHALL show "Your response: {answer}" with the short answer, such as "Your response: Yes, without a car", then "Change response" and, for Yes and Maybe, "Add to calendar". A member of the line-up SHALL also see "Who is coming", in German "Wer kommt", as a folded section with "Coming" and "Maybe" of that gathering.
 
 #### Scenario: Member of the line-up saved Yes
 - **WHEN** a member of the line-up saves Yes without a car on a card
