@@ -97,6 +97,7 @@ mod tests {
             language: language.to_owned(),
             active: true,
             section: None,
+            sheet_music_form: None,
         }
     }
 
@@ -1588,6 +1589,29 @@ mod integration {
         assert_eq!(instance.standing(second, clara).await, None);
         assert_eq!(instance.line_up(project).await, Vec::<i64>::new());
         assert_eq!(instance.mails().await, 0);
+    }
+
+    #[tokio::test]
+    async fn page_of_the_line_up_holds_no_sheet_music_form() {
+        let instance = instance().await;
+        let project = instance.project("Weihnachtsoratorium").await;
+        let gathering = instance.gathering_in(project, 5, 6).await;
+        let clara = instance.member("Clara").await;
+        let ben = instance.member("Ben").await;
+        sqlx::query("UPDATE roster.members SET sheet_music_form = 'digital'")
+            .execute(&instance.pool)
+            .await
+            .unwrap();
+        instance.add(project, &[clara, ben]).await;
+        let of_ben = create(&instance.pool, project, ben).await;
+        let accepted = json!({ "status": "accepted", "beds": "none", "car": "none" });
+        let answered = instance.answer(&of_ben, gathering, &accepted).await;
+        assert_eq!(answered.status, StatusCode::OK, "{}", answered.text);
+        let of_clara = create(&instance.pool, project, clara).await;
+        let page = instance.page(&of_clara).await;
+        assert_eq!(page.status, StatusCode::OK);
+        assert!(page.text.contains("Ben"), "{}", page.text);
+        assert!(!page.text.contains("sheetMusicForm"), "{}", page.text);
     }
 
     #[tokio::test]

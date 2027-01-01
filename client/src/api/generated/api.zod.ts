@@ -1359,6 +1359,7 @@ export const ListLineUpResponseItem = zod.object({
   "firstName": zod.string(),
   "lastName": zod.string(),
   "sectionId": zod.int().nullish(),
+  "sheetMusicForm": zod.union([zod.enum(['paper', 'digital']).describe('The form in which a member uses sheet music.'),zod.null()]).optional(),
   "active": zod.boolean(),
   "counts": zod.object({
   "accepted": zod.int(),

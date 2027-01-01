@@ -12,7 +12,7 @@ use web::{DayOrTime, ErrorCode, Wired, action, field_error, invalid};
 
 use crate::representation::{
     InvitationRequest, InvitationStatus, Invited, LineUpMailRequest, MailState, ResponseCounts,
-    edges,
+    SheetMusicForm, edges,
 };
 use crate::wiring::{answered, found};
 use crate::{Organizer, Tables, Wiring};
@@ -28,6 +28,7 @@ pub struct LineUpMember {
     pub first_name: String,
     pub last_name: String,
     pub section_id: Option<i64>,
+    pub sheet_music_form: Option<SheetMusicForm>,
     pub active: bool,
     /// The answers of the member at the gatherings of the project that are neither cancelled nor ended and where the member stands.
     pub counts: ResponseCounts,
@@ -48,6 +49,7 @@ impl From<application::LineUpMember> for LineUpMember {
             first_name: listed.member.first_name,
             last_name: listed.member.last_name,
             section_id: listed.member.section.map(|section| section.0),
+            sheet_music_form: listed.member.sheet_music_form.map(SheetMusicForm::from),
             active: listed.member.active,
             counts: listed.counts.into(),
             lapsing_acceptances: listed.lapsing_acceptances,

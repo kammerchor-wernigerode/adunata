@@ -9,8 +9,9 @@ import { isAreaOutOfDate, loadAgain, loadedData } from '@/lib/source'
 import { LineUpNames } from './LineUpNames'
 import { MailLineUp } from './MailLineUp'
 import { MembersBySection } from './MembersBySection'
+import { SheetMusicCount } from './SheetMusicCount'
 
-/** The section "Line-up" of the page of a project: the count with the inactive members among it, the ways to notify the members of the line-up who are not notified at any gathering of the project, to remind those who left a gathering unanswered and to set the line-up and the members in groups by section. Its "Try again" also loads the asked members again when they failed. In a narrow container a large line-up folds each group and remembers the choice on the device. */
+/** The section "Line-up" of the page of a project: the count with the inactive members among it, the forms of sheet music they use, the ways to notify the members of the line-up who are not notified at any gathering of the project, to remind those who left a gathering unanswered and to set the line-up and the members in groups by section. Its "Try again" also loads the asked members again when they failed. In a narrow container a large line-up folds each group and remembers the choice on the device. */
 export function ProjectLineUp({ project, warnedAbove, onSent, onFailed }: { project: Project; warnedAbove: boolean; onSent: (notice: Message) => Promise<void>; onFailed: () => void }) {
   const projectId = project.id
   const failedToLoad = useFailedToLoad()
@@ -32,6 +33,7 @@ export function ProjectLineUp({ project, warnedAbove, onSent, onFailed }: { proj
           {members ? translate('line-up-title', { count: members.length }) : translate('line-up-legend')}
         </h2>
         {inactive > 0 && <p className="text-muted-foreground">{translate('line-up-inactive', { count: inactive })}</p>}
+        {members && <SheetMusicCount members={members} />}
       </div>
       <div className="flex flex-wrap gap-3">
         <MailLineUp

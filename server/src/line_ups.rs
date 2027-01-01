@@ -390,6 +390,11 @@ mod integration {
         let project = instance.create("Weihnachtsoratorium").await;
         let clara = instance.member("Clara").await;
         let ben = instance.member("Ben").await;
+        sqlx::query("UPDATE roster.members SET sheet_music_form = 'paper' WHERE id = $1")
+            .bind(ben)
+            .execute(&instance.pool)
+            .await
+            .unwrap();
         let added = instance.add(project, &[clara, ben]).await;
         assert_eq!(added, json!({ "count": 0, "removed": 0 }));
         assert_eq!(instance.line_up(project).await, vec!["Ben", "Clara"]);
@@ -402,7 +407,7 @@ mod integration {
             .await;
         assert_eq!(
             members[0],
-            json!({ "memberId": ben, "firstName": "Ben", "lastName": "Tester", "sectionId": null, "active": true, "counts": { "accepted": 0, "tentative": 0, "declined": 0, "pending": 0, "notified": 0 }, "lapsingAcceptances": 0, "notifiable": false, "remindable": false, "linkActive": false })
+            json!({ "memberId": ben, "firstName": "Ben", "lastName": "Tester", "sectionId": null, "sheetMusicForm": "paper", "active": true, "counts": { "accepted": 0, "tentative": 0, "declined": 0, "pending": 0, "notified": 0 }, "lapsingAcceptances": 0, "notifiable": false, "remindable": false, "linkActive": false })
         );
         assert_eq!(instance.mails().await, 0);
     }

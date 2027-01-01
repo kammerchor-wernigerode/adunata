@@ -3,6 +3,7 @@
  * Do not edit manually.
  */
 import type { ResponseCounts } from './responseCounts';
+import type { SheetMusicForm } from './sheetMusicForm';
 
 export interface LineUpMember {
   memberId: number;
@@ -10,6 +11,7 @@ export interface LineUpMember {
   lastName: string;
   /** @nullable */
   sectionId?: number | null;
+  sheetMusicForm?: SheetMusicForm | null;
   active: boolean;
   /** The answers of the member at the gatherings of the project that are neither cancelled nor ended and where the member stands. */
   counts: ResponseCounts;

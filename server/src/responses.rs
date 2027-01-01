@@ -19,6 +19,7 @@ mod tests {
                 mail: "member@example.org".to_owned(),
                 language: "en".to_owned(),
                 section: None,
+                sheet_music_form: None,
                 active: true,
             },
             standing: Standing {

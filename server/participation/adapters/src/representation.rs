@@ -292,6 +292,23 @@ impl From<application::ResponseStatus> for ResponseStatus {
     }
 }
 
+/// The form in which a member uses sheet music.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum SheetMusicForm {
+    Paper,
+    Digital,
+}
+
+impl From<application::SheetMusicForm> for SheetMusicForm {
+    fn from(form: application::SheetMusicForm) -> Self {
+        match form {
+            application::SheetMusicForm::Paper => Self::Paper,
+            application::SheetMusicForm::Digital => Self::Digital,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum Beds {

@@ -4,7 +4,7 @@
 |-|-|-|
 |Ensemble|all|A choir or an instrumental ensemble that uses Adunata.|
 |Member|Roster|A person who belongs to an ensemble and can be invited to gatherings. A member has a first and a last name, a mail address that no other member has in any case, a language for mail and is active or inactive. Only active members receive new invitations.|
-|Member|Participation|Someone who stands at a gathering. Participation knows a member by its identifier and asks Roster for names and sections.|
+|Member|Participation|Someone who stands at a gathering. Participation knows a member by its identifier and asks Roster for names, sections and sheet music forms.|
 |Member|Access|Someone who may sign in. Access knows a member by its identifier and the organizer role and asks Roster for everything else.|
 |Member|Delivery|A recipient of a mail, with a mail address and a name.|
 |Organizer|Access|An active member with the organizer role. Organizers keep the member list, create gatherings and invite members.|

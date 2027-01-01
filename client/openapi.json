@@ -4072,6 +4072,16 @@
             ],
             "format": "int64"
           },
+          "sheetMusicForm": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SheetMusicForm"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "active": {
             "type": "boolean"
           },
