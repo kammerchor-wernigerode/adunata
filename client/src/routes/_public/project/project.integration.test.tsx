@@ -170,8 +170,8 @@ describe('page of a project', () => {
 
   it('shortens a long description until the member asks for all of it', async () => {
     openLink(() => HttpResponse.json({ ...asked, description: 'x'.repeat(2000) }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Full description' }))
-    expect(screen.queryByRole('button', { name: 'Full description' })).toBeNull()
+    await userEvent.click(await screen.findByRole('button', { name: 'Read more' }))
+    expect(screen.queryByRole('button', { name: 'Read more' })).toBeNull()
   })
 
   it('folds the past gatherings with the own answer', async () => {

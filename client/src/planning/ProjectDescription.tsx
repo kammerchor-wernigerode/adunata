@@ -12,14 +12,14 @@ export function ProjectDescription({ description }: { description: string }) {
   const [whole, setWhole] = useState(Array.from(description).length <= shortLength)
   const text = useRef<HTMLParagraphElement>(null)
   return (
-    <div className="flex max-w-reading flex-col items-start gap-2">
+    <div className="flex max-w-reading flex-col items-start">
       <p ref={text} tabIndex={-1} className={cn('break-words whitespace-pre-line', !whole && 'line-clamp-8')}>{description}</p>
       {!whole && (
-        <Button type="button" variant="outline" onClick={() => {
+        <Button type="button" variant="link" className="px-0" onClick={() => {
             setWhole(true)
             text.current?.focus()
           }}>
-          {translate('project-full-description')}
+          {translate('project-read-more')}
         </Button>
       )}
     </div>

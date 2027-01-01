@@ -643,7 +643,7 @@ describe('page of a project', () => {
     expect(await screen.findByText('No gatherings yet. Create one or tick this project in the form of an existing gathering.')).toBeTruthy()
     expect(screen.getByRole('main').textContent.split('No gatherings yet')).toHaveLength(2)
     expect(screen.getByRole('link', { name: 'Edit project' }).getAttribute('data-variant')).toBe('outline')
-    expect(screen.queryByRole('button', { name: 'Full description' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Read more' })).toBeNull()
     expect(screen.getByRole('main').querySelector('[data-variant="success"]')).toBeNull()
     expect(document.title).toContain('Weihnachtsoratorium')
     expect(await violations(container)).toEqual([])
@@ -658,18 +658,18 @@ describe('page of a project', () => {
     const text = await screen.findByText(/^Bach Bach/)
     expect(text.className).toContain('line-clamp-8')
     expect(text.className).toContain('whitespace-pre-line')
-    await userEvent.click(screen.getByRole('button', { name: 'Full description' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Read more' }))
     expect(text.className).not.toContain('line-clamp-8')
-    expect(screen.queryByRole('button', { name: 'Full description' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Read more' })).toBeNull()
     expect(document.activeElement).toBe(text)
-    expect(deutsch('project-full-description')).toBe('Ganze Beschreibung')
+    expect(deutsch('project-read-more')).toBe('Weiterlesen')
   })
 
   it('counts characters, not code units, of a description', async () => {
     signedIn([{ ...oratorio, description: '🎵'.repeat(500) }])
     renderApp('/projects/7')
     await screen.findByText(/^🎵/)
-    expect(screen.queryByRole('button', { name: 'Full description' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Read more' })).toBeNull()
   })
 
   it('wraps a long name', async () => {
@@ -710,7 +710,7 @@ describe('page of a project', () => {
     await screen.findByRole('heading', { level: 1, name: 'Weihnachtsoratorium' })
     server.use(http.get('*/api/projects/:id', () => HttpResponse.json({ ...oratorio, description: 'x'.repeat(2000) })))
     await act(() => queryClient.refetchQueries({ queryKey: ['/api/projects/7'] }))
-    expect(await screen.findByRole('button', { name: 'Full description' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Read more' })).toBeTruthy()
   })
 })
 
