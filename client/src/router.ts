@@ -47,7 +47,8 @@ export function createAppRouter(queryClient: QueryClient, history?: RouterHistor
     const redirected = entry === loadingEntry
     loadingEntry = entry
     const { pathname, hash } = toLocation
-    if (!redirected && (pathname !== openedPath || hash !== openedHash)) startPageClock()
+    const anotherLink = pathname === openedPath && hash !== openedHash
+    if (anotherLink || (!redirected && pathname !== openedPath)) startPageClock()
     openedHash = hash
     if (pathname === openedPath) return
     openedPath = pathname
