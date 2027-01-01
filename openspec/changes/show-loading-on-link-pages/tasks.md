@@ -9,6 +9,7 @@ Tests of the times hold the request with `heldRequest` and move the time with `s
 - [x] 1.3 Render the response page once per secret and show its wait. Verify with integration tests in `invitation.integration.test.tsx` for an answer within the second with the header in place, the skeleton with its announcement after it, its shortest time before data, before status 500 and before status 404, a failure within the second and the focus.
 - [x] 1.4 Cover another link in the same tab with integration tests: the first page leaves at once, the region of the announcement empties, the second clock runs, a late answer to the first link shows nothing, the notice of a failed first link leaves and a return shows the held data. Verify that the existing tests in "switching links in one tab" pass unchanged.
 - [x] 1.5 Extend the test "sends the secret only in the Authorization header" so that the skeleton appears in it. Verify that it finds the secret in no request address, no storage and no console message.
+- [x] 1.6 Start a new second for another link that opens before the first page appeared. Verify with an integration test of the router in `client/src/app/routerClock.integration.test.ts`.
 
 ## 2. Page behind a link to a project
 
@@ -18,7 +19,8 @@ Tests of the times hold the request with `heldRequest` and move the time with `s
 ## 3. Moved gathering
 
 - [x] 3.1 Make the request for the project part of the load of the response page and finish the wait there before the change of the page. Verify with integration tests for both answers within the second, a slow project, the answer 404 under a standing skeleton, the shortest time of the skeleton and "Try again" that leads to the project. In each of them the main area is never empty after a skeleton. Verify that the existing tests of the old link pass unchanged.
-- [x] 3.2 Describe the wait of the pages behind a link in section 8 of `docs/arc42/`, as the design names it. Verify that `python3 dev/markdown_links.py` prints nothing.
+- [x] 3.2 Carry the announcement of the skeleton to the page of the project, show no second skeleton when a shown gathering moves, and show the error page when its link stops working and the project fails. Verify with one integration test each in `invitation.integration.test.tsx`.
+- [x] 3.3 Describe the wait of the pages behind a link in section 8 of `docs/arc42/`, as the design names it. Verify that `python3 dev/markdown_links.py` prints nothing.
 
 ## 4. Look of both pages
 

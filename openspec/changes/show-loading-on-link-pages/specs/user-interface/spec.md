@@ -54,6 +54,10 @@ When the address changes to another link of the same page, which changes only it
 - **THEN** the skeleton leaves at once and appears again 1 second after the change if the second link has no answer
 - **AND** an answer to the first link that arrives meanwhile shows nothing
 
+#### Scenario: Second link before the first page appeared
+- **WHEN** the member opens a second link 0.9 seconds after the first one, while the client still loads the code of the page, and the second link has no answer
+- **THEN** the skeleton appears 1 second after the change
+
 #### Scenario: First link failed
 - **WHEN** the notice of "Page that does not load" stands for the first link and the member opens a second link in the same tab
 - **THEN** the notice leaves, and the page of the second link shows once its answer arrives

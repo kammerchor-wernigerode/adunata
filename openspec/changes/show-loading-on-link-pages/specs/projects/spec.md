@@ -54,3 +54,31 @@ When the response page asks for the project of an old link, both requests and th
 #### Scenario: Retry leads to the project
 - **WHEN** the request for the invitation failed with status 500, the member presses "Try again", in German "Erneut versuchen", the invitation has its answer 404 and the project has none after 1 second
 - **THEN** the notice of "Page that does not load" still stands without a skeleton, and the page of the project replaces it once the project arrives
+
+### Requirement: Announcement of a gathering that moved into a project
+The region of "Announcement of the loading" of `user-interface` SHALL speak for the response page and the page of the project as for one page when the skeleton of the response page leads to the project. A response page that already showed SHALL lead to the project without a skeleton and with an empty region.
+
+#### Scenario: Skeleton leads to the project
+- **WHEN** the skeleton of the response page stands and the project arrives
+- **THEN** the region says "The page is loading." once and then "Everything is loaded.", in German "Alles ist geladen."
+
+#### Scenario: Gathering moves while its page shows
+- **WHEN** the response page showed after its skeleton, the gathering joins a project and the client loads the page again
+- **THEN** the page of the project opens, no skeleton appears and the region is empty
+
+## MODIFIED Requirements
+
+### Requirement: Failed arrival through the old link
+When the request through the routes of a link to a project fails with another status than 200 or 404, the page SHALL show the error page of a page whose data does not load instead of the page of an invalid link.
+
+#### Scenario: Project of the old link fails to load
+- **WHEN** someone opens `/invitation#<secret>`, `GET /api/invitation` answers with status 404 and `GET /api/project` with status 500
+- **THEN** the page shows "The page is not loading right now", in German "Die Seite lädt gerade nicht", and not the page of an invalid link
+
+#### Scenario: Failed refetch over an unknown link
+- **WHEN** someone opens `/invitation#<secret>`, `GET /api/invitation` and `GET /api/project` answer with status 404 and a later refetch of `GET /api/project` fails
+- **THEN** the page still shows "This link is not valid", in German "Dieser Link ist nicht gültig", and not the error page
+
+#### Scenario: Shown gathering whose link stops working
+- **WHEN** the response page shows a gathering, a later refetch of `GET /api/invitation` answers with status 404 and `GET /api/project` with status 500
+- **THEN** the page shows "The page is not loading right now" and no longer the gathering and its form

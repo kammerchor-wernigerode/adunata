@@ -25,11 +25,11 @@ None.
 
 - `user-interface`: adds the wait of a page behind a link and the change to another link in the same tab.
 - `responses`: adds the skeleton of the response page.
-- `projects`: adds the skeleton of the page behind a link to a project, its wait for the legal links and the single wait of a moved gathering.
+- `projects`: adds the skeleton of the page behind a link to a project, its wait for the legal links and the single wait of a moved gathering, and names the error page for a shown gathering whose link stops working.
 
 ## Impact
 
-- Client: `client/src/routes/_public/invitation/`, `client/src/routes/_public/project/`, `client/src/participation/` and `client/src/components/PageSkeleton.tsx`.
+- Client: `client/src/routes/_public/invitation/`, `client/src/routes/_public/project/`, `client/src/participation/`, `client/src/components/PageSkeleton.tsx`, `client/src/hooks/loadingAnnouncement.ts` and `client/src/router.ts`.
 - Tests: the integration tests of both pages and `client/e2e/loading.e2e.ts`.
 - Documentation: section 8 of `docs/arc42/`.
 - No change to server, API, catalog texts or dependencies.
