@@ -11,7 +11,8 @@ export function timeOfPress(): number {
 }
 
 export function pageClockRuns(): boolean {
-  return Date.now() < pressedAt + longestWait
+  const sincePress = Date.now() - pressedAt
+  return sincePress >= 0 && sincePress < longestWait
 }
 
 export function failedBeforePress({ state }: { state: { errorUpdatedAt: number } }): boolean {
@@ -19,6 +20,7 @@ export function failedBeforePress({ state }: { state: { errorUpdatedAt: number }
 }
 
 export async function untilPageAppears(): Promise<void> {
+  if (!pageClockRuns()) return
   await new Promise((resolve) => setTimeout(resolve, pressedAt + longestWait - Date.now()))
-  if (pageClockRuns()) await untilPageAppears()
+  await untilPageAppears()
 }

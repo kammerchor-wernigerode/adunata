@@ -25,7 +25,7 @@ export function ByProject({ list }: { list: List }) {
       </GatheringSection>
       <GatheringSection title={translate('gatherings-without-project')} emptyText={upcomingWithoutProject.length === 0 && translate('gatherings-no-upcoming')}>
         {upcomingWithoutProject.length > 0 && (
-          <Section padded={false} className="overflow-hidden">
+          <Section data-part="card" padded={false} className="overflow-hidden">
             <GatheringList gatherings={upcomingWithoutProject} />
           </Section>
         )}

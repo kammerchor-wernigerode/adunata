@@ -17,8 +17,8 @@ const gathering = {
   deadlinePassed: false,
   begun: false,
   ended: false,
-  projectIds: [],
-  projects: [],
+  projectIds: [] as number[],
+  projects: [] as { id: number; name: string }[],
 }
 const sections = ['Soprano', 'Alto', 'Tenor', 'Bass'].map((name, index) => ({ id: index + 1, name }))
 const statuses = ['accepted', 'accepted', 'pending', 'declined', 'tentative']
@@ -87,8 +87,8 @@ async function rememberShape(page: Page): Promise<void> {
   await expect(answered(page)).toBeVisible()
 }
 
-async function violations(page: Page): Promise<string[]> {
-  const results = await new AxeBuilder({ page }).analyze()
+async function violations(page: Page, rulesThatNeedTheTitle: string[] = []): Promise<string[]> {
+  const results = await new AxeBuilder({ page }).disableRules(rulesThatNeedTheTitle).analyze()
   return results.violations.map(({ id, help }) => `${id}: ${help}`)
 }
 
@@ -167,7 +167,7 @@ for (const viewport of viewports) {
       await answerPage(page)
       const earlier = Array.from({ length: 30 }, (_, index) => ({ gathering: { ...gathering, id: 100 + index, title: `Rehearsal ${index}`, start: { date: '2027-02-01' }, end: { date: '2027-02-01' } }, counts }))
       await page.route('**/api/gatherings', (route) => route.fulfill({ json: { upcoming: [...earlier, { gathering, counts }], past: [], projects: [] } }))
-      const release = await hold(page, 'gatherings/5', gathering)
+      const release = await hold(page, 'gatherings/5', storedGathering)
       await page.goto('/gatherings')
       const link = page.getByRole('link', { name: gathering.title, exact: true })
       await link.scrollIntoViewIfNeeded()
@@ -197,6 +197,96 @@ for (const viewport of viewports) {
   })
 }
 
+const sommer = { id: 7, name: 'Sommer', firstDay: '2027-03-12', lastDay: '2027-03-14', gatheringCount: 1, past: false, activeLineUpCount: 0 }
+const inSommer = { ...gathering, projectIds: [7], projects: [{ id: 7, name: 'Sommer' }] }
+const listInProject = { ...listWith(inSommer), projects: [sommer] }
+
+for (const viewport of viewports) {
+  test.describe(`skeleton of the gathering list at ${viewport.width} px`, () => {
+    test.use({ viewport })
+
+    for (const [situation, list] of [['without projects', listWith(gathering)], ['in order by project', listInProject]] as const) {
+      test(`has its parts where the list has them ${situation}`, async ({ page, context }) => {
+        await answerPage(page)
+        await page.route('**/api/gatherings', (route) => route.fulfill({ json: list }))
+        await page.goto('/gatherings')
+        await expect(page.getByRole('link', { name: gathering.title, exact: true })).toBeVisible()
+        const nextSession = await context.newPage()
+        await answerPage(nextSession)
+        const release = await hold(nextSession, 'gatherings', list)
+        await nextSession.goto('/gatherings')
+        await expectShapeKept(nextSession, { frame: frame(nextSession), release, content: nextSession.getByRole('link', { name: gathering.title, exact: true }) })
+      })
+    }
+  })
+}
+
+const storedGathering = { ...gathering, places: [], placesProbable: false, daysProbable: false, description: null }
+
+for (const viewport of viewports) {
+  test.describe(`skeleton of the form of a gathering at ${viewport.width} px`, () => {
+    test.use({ viewport })
+
+    for (const { situation, projects } of [
+      { situation: 'without projects', projects: [] },
+      { situation: 'with projects', projects: [sommer, { ...sommer, id: 8, name: 'Winter' }] },
+    ]) {
+      const answerForm = async (page: Page) => {
+        await answerPage(page)
+        await page.route('**/api/gatherings', (route) => route.fulfill({ json: { ...listWith(gathering), projects } }))
+        await page.route('**/api/gatherings/5/counts', (route) => route.fulfill({ json: counts }))
+        await page.route('**/api/projects', (route) => route.fulfill({ json: projects }))
+        await page.goto('/gatherings')
+        await expect(page.getByRole('link', { name: gathering.title, exact: true })).toBeVisible()
+      }
+
+      test(`has its parts where a new gathering has them ${situation}`, async ({ page }) => {
+        await answerForm(page)
+        const release = await hold(page, 'projects', projects)
+        await page.goto('/gatherings/new')
+        await expectShapeKept(page, { frame: frame(page), release, content: page.getByLabel('Title') })
+      })
+
+      test(`has its parts where a stored gathering has them ${situation}`, async ({ page }) => {
+        await answerForm(page)
+        const release = await hold(page, 'gatherings/5', storedGathering)
+        await page.goto('/gatherings/5/edit')
+        await expectShapeKept(page, { frame: frame(page), release, content: page.getByLabel('Title'), comesWithAnswer: ['day-strip'] })
+      })
+    }
+
+    for (const { situation, cancelled, projectIds } of [
+      { situation: 'with times and a deadline', cancelled: false, projectIds: [7] },
+      { situation: 'that is cancelled and lies in no project', cancelled: true, projectIds: [] },
+    ]) {
+      test(`has its parts where a gathering ${situation} has them while only the time zone is missing`, async ({ page }) => {
+        const at = (day: string) => ({ dateTime: `${day}T18:00:00+01:00`, timeZone: 'Europe/Berlin' })
+        const timed = { ...storedGathering, start: at('2027-03-12'), end: at('2027-03-14'), responseDeadlineDays: 7, lastDayToAnswer: '2027-03-05', cancelled, projectIds, projects: projectIds.map((id) => ({ id, name: 'Sommer' })) }
+        await answerPage(page)
+        await page.route('**/api/gatherings/5', (route) => route.fulfill({ json: timed }))
+        await page.route('**/api/gatherings/5/counts', (route) => route.fulfill({ json: counts }))
+        await page.route('**/api/projects', (route) => route.fulfill({ json: [sommer, { ...sommer, id: 8, name: 'Winter' }] }))
+        await page.goto('/projects')
+        await page.evaluate(() => localStorage.setItem('adunata.skeleton-shape', JSON.stringify({ sections: 0, projects: true, lineUp: 0 })))
+        const release = await hold(page, 'settings', { settings: [{ key: 'localization.time-zone', value: 'Europe/Berlin', source: 'default' }], mailPasswordSet: true })
+        await page.goto('/gatherings/5/edit')
+        await expect(page.getByRole('heading', { level: 1, name: 'Edit Rehearsal weekend' })).toBeVisible()
+        await expectShapeKept(page, { frame: frame(page), release, content: page.getByLabel('Title') })
+      })
+    }
+  })
+}
+
+for (const viewport of viewports) {
+  test(`skeleton of an invitation has its parts where the page has them at ${viewport.width} px`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await answerPage(page, inSommer)
+    const release = await hold(page, 'gatherings/5/overview', { ...overview, rows: [{ ...rows[2], firstName: 'Clara', lastName: 'Grün' }] })
+    await page.goto('/gatherings/5/invitations/3')
+    await expectShapeKept(page, { frame: frame(page), release, content: page.getByRole('radio', { name: 'Yes' }) })
+  })
+}
+
 test('skeleton shows a bar for the times while the time zone of the instance is unknown', async ({ page }) => {
   const at = (day: string) => ({ dateTime: `${day}T18:00:00+01:00`, timeZone: 'Europe/Berlin' })
   const timed = { ...gathering, start: at('2027-03-12'), end: at('2027-03-14') }
@@ -213,7 +303,7 @@ test('skeleton shows a bar for the times while the time zone of the instance is 
 test('skeleton that appears later pulses together with the first one', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await answerPage(page)
-  const releaseGathering = await hold(page, 'gatherings/5', gathering)
+  const releaseGathering = await hold(page, 'gatherings/5', storedGathering)
   await hold(page, 'gatherings/5/overview', overview)
   await page.goto('/gatherings/5')
   await expect(frame(page)).toHaveCount(1)
@@ -259,7 +349,47 @@ test('bars of a skeleton have the system colour under forced colours', async ({ 
   expect(new Set(colours)).toEqual(new Set([true]))
 })
 
+for (const { name, path, held } of [
+  { name: 'form of a stored gathering', path: '/gatherings/5/edit', held: 'gatherings/5/counts' },
+  { name: 'page of an invitation', path: '/gatherings/5/invitations/3', held: 'gatherings/5/overview' },
+]) {
+  test(`word about the loading covers no bar in the skeleton of the ${name} at 390 px`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await answerPage(page)
+    await page.route('**/api/projects', (route) => route.fulfill({ json: [] }))
+    await hold(page, held, null)
+    await page.goto(path)
+    const word = page.locator('[data-slot=skeleton-word]')
+    await expect(word).toBeVisible()
+    const covered = await word.evaluate((element) => {
+      const box = element.getBoundingClientRect()
+      return [...document.querySelectorAll('[data-slot=skeleton]')].filter((bar) => {
+        const { left, right, top, bottom } = bar.getBoundingClientRect()
+        return left < box.right && right > box.left && top < box.bottom && bottom > box.top
+      }).length
+    })
+    expect(covered).toBe(0)
+  })
+}
+
 for (const colorScheme of ['light', 'dark'] as const) {
+  for (const { name, path, held, titleIsMissing } of [
+    { name: 'gathering list', path: '/gatherings', held: 'gatherings', titleIsMissing: false },
+    { name: 'form of a new gathering', path: '/gatherings/new', held: 'projects', titleIsMissing: false },
+    { name: 'form of a stored gathering', path: '/gatherings/5/edit', held: 'gatherings/5/counts', titleIsMissing: true },
+    { name: 'page of an invitation', path: '/gatherings/5/invitations/3', held: 'gatherings/5/overview', titleIsMissing: true },
+  ]) {
+    test(`skeleton of the ${name} has no axe violation in the ${colorScheme} scheme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme })
+      await answerPage(page)
+      await page.route('**/api/projects', (route) => route.fulfill({ json: [] }))
+      await hold(page, held, null)
+      await page.goto(path)
+      await expect(frame(page)).toBeVisible()
+      expect(await violations(page, titleIsMissing ? ['page-has-heading-one'] : [])).toEqual([])
+    })
+  }
+
   test(`skeletons and two failures have no axe violation in the ${colorScheme} scheme`, async ({ page }) => {
     await page.emulateMedia({ colorScheme })
     await answerPage(page)

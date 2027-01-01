@@ -55,7 +55,7 @@ export function ProjectsField({ id, projects, disabled, gathering, origin, value
   }
 
   return (
-    <FieldSet disabled={disabled} data-invalid={error ? true : undefined} className="min-w-0 gap-0">
+    <FieldSet data-part="projects" disabled={disabled} data-invalid={error ? true : undefined} className="min-w-0 gap-0">
       <FieldLegend id={`${id}-legend`} tabIndex={-1} variant="label">{translate('projects-field')}</FieldLegend>
       {open.map(checkbox)}
       {more.length > 0 && (

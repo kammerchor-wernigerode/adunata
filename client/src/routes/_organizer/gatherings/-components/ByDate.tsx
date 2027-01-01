@@ -20,7 +20,7 @@ export function ByDate({ list }: { list: List }) {
       )}
       <GatheringSection title={translate('gatherings-upcoming')} emptyText={list.upcoming.length === 0 && translate('gatherings-no-upcoming')}>
         {list.upcoming.length > 0 && (
-          <Section padded={false} className="overflow-hidden">
+          <Section data-part="card" padded={false} className="overflow-hidden">
             <GatheringList gatherings={list.upcoming} />
           </Section>
         )}

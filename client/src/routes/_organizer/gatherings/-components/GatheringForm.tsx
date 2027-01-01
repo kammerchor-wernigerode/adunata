@@ -50,6 +50,7 @@ import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAn
 import { schemaResolver } from '@/lib/schemaCheck'
 import { finished, orFallback } from '@/lib/succeeded'
 import { ChangeMailQuestion } from './ChangeMailQuestion'
+import { changeListedGathering } from './changeListedGathering'
 import { LabelledCheckbox } from './LabelledCheckbox'
 import { JoinCheckStep } from './JoinCheckStep'
 import { PlacesField, type PlacesFieldHandle } from './PlacesField'
@@ -377,7 +378,7 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
 
   async function settle(result: changeGatheringResponse | createGatheringResponse, values: GatheringInput, addAnother: boolean, fromStep: boolean) {
     if (result.status === 200 || result.status === 201) {
-      void reloadGatherings()
+      void reloadGatherings(result.data)
       await changeOverviewRows(queryClient, result.data.id, (row) => withReminder(row, result.data))
       await queryClient.invalidateQueries({ queryKey: getGetGatheringQueryKey(result.data.id) })
       await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() })
@@ -396,11 +397,12 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
     return refuseInput(values, result.data.errors)
   }
 
-  async function reloadGatherings() {
+  async function reloadGatherings(stored?: Gathering) {
     const options = getListGatheringsQueryOptions()
     const list = queryClient.getQueryState(options.queryKey)
     const firstRequestRuns = list?.fetchStatus === 'fetching' && list.data === undefined
     if (firstRequestRuns) await queryClient.prefetchQuery(options)
+    if (stored) changeListedGathering(queryClient, stored)
     await queryClient.invalidateQueries({ queryKey: options.queryKey })
   }
 
@@ -514,7 +516,7 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
 
   function field(name: keyof GatheringValues, label: string, input: ReactNode) {
     return (
-      <Field data-invalid={errors[name] ? true : undefined}>
+      <Field data-part={name} data-invalid={errors[name] ? true : undefined}>
         <FieldLabel id={`${id}-${name}-label`} htmlFor={`${id}-${name}`}>
           {label}
         </FieldLabel>
@@ -549,7 +551,7 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
 
   function dayAndTime(dayName: 'firstDay' | 'lastDay', dayLabel: string, timeName: 'startTime' | 'endTime', timeLabel: string) {
     return (
-      <div className="flex flex-col gap-2">
+      <div data-part={dayName === 'firstDay' ? 'first-day' : 'last-day'} className="flex flex-col gap-2">
         <div className="flex flex-wrap items-end gap-4">
           <Field data-invalid={errors[dayName] ? true : undefined} className="min-w-0 flex-[2_1_12rem]">
             <FieldLabel id={`${id}-${dayName}-label`} htmlFor={`${id}-${dayName}`}>
@@ -679,7 +681,7 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
     const tooLate = refusedDay && lastDay ? lateMessage(lastDay, noDayLeft) : undefined
     const refused = textOfError(name) ?? tooLate
     return (
-      <FieldSet data-invalid={refused ? true : undefined} className="min-w-0">
+      <FieldSet data-part="deadline" data-invalid={refused ? true : undefined} className="min-w-0">
         <FieldLegend variant="label">{translate('gathering-deadline')}</FieldLegend>
         <p id={`${id}-${name}-question`}>{translate('gathering-deadline-question')}</p>
         <div className="flex flex-wrap items-start gap-2">
@@ -812,15 +814,16 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
                       {timeZones()}
                       <LabelledCheckbox
                         id={`${id}-daysProbable`}
+                        part="days-probable"
                         label={translate('gathering-days-probable')}
                         accessibleName={translate('gathering-days-probable-name')}
                         checked={daysProbable}
                         onChange={(probable) => form.setValue('daysProbable', probable)}
                       />
-                      {chosenFirstDay && chosenLastDay && chosenLastDay >= chosenFirstDay && <DayStrip firstDay={chosenFirstDay} lastDay={chosenLastDay} />}
+                      {chosenFirstDay && chosenLastDay && chosenLastDay >= chosenFirstDay && <DayStrip data-part="day-strip" firstDay={chosenFirstDay} lastDay={chosenLastDay} />}
                       {deadline()}
                     </fieldset>
-                    <div className="flex flex-wrap gap-3">
+                    <div data-part="buttons" className="flex flex-wrap gap-3">
                       <ActionButton id={`${id}-save`} action={action} runningText="running-save" type="submit">
                         {translate('gathering-save')}
                       </ActionButton>

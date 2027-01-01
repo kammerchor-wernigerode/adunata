@@ -58,4 +58,15 @@ describe('requests of a page', () => {
     await vi.advanceTimersByTimeAsync(1)
     expect(page.ended).toBe(true)
   })
+
+  it.each([
+    ['before', 0],
+    ['during', 400],
+  ])('appears within a second when the clock of the device goes back %s the wait', async (_, sincePress) => {
+    const page = observed(loadPage({ critical: Promise.resolve(), secondary: [held] }))
+    await (sincePress > 0 && vi.advanceTimersByTimeAsync(sincePress))
+    vi.setSystemTime(Date.now() - 86_400_000)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(page.ended).toBe(true)
+  })
 })

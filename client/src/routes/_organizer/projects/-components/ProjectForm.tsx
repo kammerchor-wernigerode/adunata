@@ -21,6 +21,7 @@ import { trimmed } from '@/lib/invisibleCharacter'
 import { errorOfRefusal, formTexts, messageOfAnswer, messageOfError } from '@/lib/refusal'
 import { schemaResolver } from '@/lib/schemaCheck'
 import { DeleteProject } from './DeleteProject'
+import { dropFromGatherings } from './dropFromGatherings'
 
 type Values = { name: string; description: string }
 
@@ -140,10 +141,11 @@ export function ProjectForm({ project, onDeleteQuestionChange }: { project?: Pro
           project={project}
           locked={pending}
           onQuestionChange={onDeleteQuestionChange}
-          onDeleted={() => {
+          onDeleted={async () => {
+            await dropFromGatherings(queryClient, project.id)
             queryClient.removeQueries({ queryKey: getGetProjectQueryKey(project.id) })
             void queryClient.invalidateQueries({ predicate: namesProjects })
-            return navigate({ to: '/gatherings', state: { deleted: project.name }, replace: true })
+            await navigate({ to: '/gatherings', state: { deleted: project.name }, replace: true })
           }}
         />
       )}

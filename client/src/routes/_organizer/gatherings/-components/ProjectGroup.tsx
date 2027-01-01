@@ -15,7 +15,7 @@ export function ProjectGroup({ group: { project, gatherings }, inYear }: { group
 
   return (
     <div className={cn('flex min-w-0 flex-col gap-2', inYear ? 'pt-3' : 'not-first-of-type:mt-2')}>
-      <Heading className={cn('flex min-w-0 flex-wrap items-baseline gap-x-3 font-heading text-base leading-tight font-(--font-weight-title)', inYear && 'px-4')}>
+      <Heading data-part="project" className={cn('flex min-w-0 flex-wrap items-baseline gap-x-3 font-heading text-base leading-tight font-(--font-weight-title)', inYear && 'px-4')}>
         <Link to="/projects/$projectId" params={{ projectId: String(project.id) }} className="min-w-0 wrap-anywhere">
           {project.name}
         </Link>
@@ -25,7 +25,7 @@ export function ProjectGroup({ group: { project, gatherings }, inYear }: { group
         (inYear ? (
           <div className="border-t border-border">{list}</div>
         ) : (
-          <Section padded={false} className="overflow-hidden">
+          <Section data-part="card" padded={false} className="overflow-hidden">
             {list}
           </Section>
         ))}
