@@ -39,7 +39,7 @@ function NewGatheringPage() {
   if (!ready && failed && !projects.isFetching) throw failure
   return (
     <>
-      <LastState queries={[projects]} />
+      <LastState queries={ready ? [projects] : []} />
       <PageTitle id={titleId} title={translate('gathering-new-title')} />
       <Area name={translate('gathering-new-title')} source={ready ? 'loaded' : 'loading'} skeleton={<GatheringFormSkeleton />} retry={projects.refetch} headingId={titleId}>
         <GatheringForm project={project} />

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { HttpResponse, type RequestHandler } from 'msw'
+import { http, HttpResponse, type RequestHandler } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
-import { getGetGatheringQueryKey, getListProjectsQueryKey } from '@/api/generated/api'
+import { getGetGatheringQueryKey, getListProjectsQueryKey, getListProjectsQueryOptions } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringCountsMockHandler,
@@ -114,6 +114,24 @@ describe('form of a new gathering that loads', () => {
     projects.answer(HttpResponse.json([sommer]))
     await clock.pass(500)
     expect(await screen.findByRole('checkbox', { name: 'Sommer' })).toBeTruthy()
+  })
+
+  it('has no warning about the last state above the skeleton after an earlier reload of the projects failed', async () => {
+    const projects = heldRequest('*/api/projects')
+    const { clock, open, queryClient } = await pressed('/gatherings/new', getListProjectsMockHandler([sommer]))
+    await queryClient.fetchQuery(getListProjectsQueryOptions())
+    server.use(http.get('*/api/projects', () => failure()))
+    await queryClient.refetchQueries({ queryKey: getListProjectsQueryKey(), type: 'all' })
+    expect(queryClient.getQueryState(getListProjectsQueryKey())).toMatchObject({ status: 'error', data: { status: 200 } })
+    server.use(projects.handler)
+    open()
+    await projects.asked()
+    await clock.pass(1000)
+    await waitFor(() => expect(skeletons()).toHaveLength(1))
+    expect(screen.queryAllByText(/You see the last state/)).toEqual([])
+    projects.answer(HttpResponse.json([sommer]))
+    await clock.pass(500)
+    await title()
   })
 
   it.each([
