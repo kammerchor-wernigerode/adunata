@@ -36,10 +36,14 @@ function keepRowsWithoutRoom(list: HTMLUListElement | null) {
     if (isWhole !== wasWhole) list.style.flexShrink = isWhole ? '0' : ''
     keepInView(list, dialog)
   }
+  dialog.style.scrollbarGutter = 'stable'
   const observer = new ResizeObserver(fit)
   for (const part of [dialog, ...dialog.children]) if (part !== list) observer.observe(part)
   fit()
-  return () => observer.disconnect()
+  return () => {
+    observer.disconnect()
+    dialog.style.scrollbarGutter = ''
+  }
 }
 
 function roomForList(list: HTMLElement, dialog: HTMLElement): number {

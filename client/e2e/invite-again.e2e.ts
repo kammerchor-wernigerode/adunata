@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { randomBytes } from 'node:crypto'
-import { created, isoDay } from './data.ts'
-import { expect, test, type Locator, type Page } from './fixtures.ts'
+import { expect, test, type Locator } from './fixtures.ts'
+import { expectButtonsInView, hiddenHeight, openQuestion } from './invite-again-question.ts'
 import { linkInNewMail, mailsTo } from './mailpit.ts'
 import { type Member, namedMembers } from './members.ts'
 import { expectAccessible, expectToFit, resize } from './pageChecks.ts'
@@ -9,24 +9,6 @@ import { session } from './session.ts'
 import { untilSettled } from './settled.ts'
 
 test.use({ locale: 'en-US', storageState: session })
-
-async function openQuestion(page: Page, projectName: string, members: Member[]): Promise<Locator> {
-  const project = await created<{ id: number }>(page.request.post('/api/projects', { data: { name: projectName } }))
-  const day = isoDay(10)
-  await created(page.request.post('/api/gatherings', { data: { title: 'Probe', places: ['Wernigerode'], start: { date: day }, end: { date: day }, projectIds: [project.id] } }))
-  await created(page.request.post(`/api/projects/${project.id}/invitations`, { data: { memberIds: members.map((member) => member.id) } }))
-  await page.goto(`/projects/${project.id}`)
-  await page.getByRole('button', { name: 'Invite again' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Invite asked members again?' })
-  await expect(dialog.getByRole('checkbox')).toHaveCount(members.length)
-  return dialog
-}
-
-async function expectButtonsInView(dialog: Locator, when: string): Promise<void> {
-  for (const name of ['Back', 'Invite again']) {
-    await expect(dialog.getByRole('button', { name }), `button "${name}" ${when}`).toBeInViewport({ ratio: 1 })
-  }
-}
 
 async function expectWholeIn(checkbox: Locator, name: string, container = 'ul'): Promise<void> {
   const room = await checkbox.evaluate((element, selector) => {
@@ -38,10 +20,6 @@ async function expectWholeIn(checkbox: Locator, name: string, container = 'ul'):
   }, container)
   expect(room.mark, `width of the focus mark of the ${name}`).toBeGreaterThan(0)
   expect(room.least, `room around the ${name}`).toBeGreaterThanOrEqual(room.mark)
-}
-
-function hiddenHeight(element: Locator): Promise<number> {
-  return element.evaluate(({ scrollHeight, clientHeight }) => scrollHeight - clientHeight)
 }
 
 function roomBelowLastRow(list: Locator): Promise<number> {
