@@ -61,11 +61,19 @@ A key whose value is not stored SHALL be present with `null`. An instant SHALL b
 - **THEN** the response holds `"arrival": "2027-03-14T18:00"` and its invitation holds the title "Rehearsal weekend" with both days
 
 ### Requirement: Member record in the export
-`member` SHALL hold `id`, `firstName`, `lastName`, `mail`, `language`, `active`, `section` and `createdAt`. `section` SHALL be an object with `id` and `name`.
+`member` SHALL hold `id`, `firstName`, `lastName`, `mail`, `language`, `active`, `section`, `sheetMusicForm` and `createdAt`. `section` SHALL be an object with `id` and `name`. `sheetMusicForm` SHALL be `paper`, `digital` or `null`.
 
 #### Scenario: Member with a section
 - **WHEN** an organizer exports a member of the section "Alto"
 - **THEN** `member` holds the names, the mail address, the language, the time of creation and a `section` with the name "Alto"
+
+#### Scenario: Member with a sheet music form
+- **WHEN** an organizer exports a member who uses digital sheet music
+- **THEN** `member` holds `"sheetMusicForm": "digital"`
+
+#### Scenario: Member without a sheet music form
+- **WHEN** an organizer exports a member whose sheet music form is not specified
+- **THEN** `member` holds `"sheetMusicForm": null`
 
 ### Requirement: Invitations in the export
 `invitations` SHALL hold every stored invitation of the member, also one to a past or cancelled gathering and one that the member was taken out of. Each SHALL hold `id`, `gathering`, `createdAt`, `notified`, `takenOut`, `linkStored` and `response`. `takenOut` SHALL be `gathering`, `lineUp` or `null`. `linkStored` SHALL say whether the hash of a link is stored.

@@ -542,7 +542,7 @@ Below the section "Shortlisted" the page of a project SHALL show the section "Li
 - **THEN** the section shows no line about inactive members
 
 ### Requirement: Actions of the section "Line-up"
-After its heading and the line about inactive members the section "Line-up" SHALL show its actions. Last SHALL stand "Set line-up", in German "Mitwirkende festlegen", with the variant `outline`, which opens the page "Set line-up". The section SHALL offer no action that invites members, because the section "Shortlisted" does.
+After its heading, the line about inactive members and the line about sheet music the section "Line-up" SHALL show its actions. Last SHALL stand "Set line-up", in German "Mitwirkende festlegen", with the variant `outline`, which opens the page "Set line-up". The section SHALL offer no action that invites members, because the section "Shortlisted" does.
 
 #### Scenario: Order of the actions
 - **WHEN** an organizer opens the page of a project without a recipient of the notification or of the reminder
@@ -989,7 +989,7 @@ An invitation that its member answers through a link to a project SHALL count as
 - **THEN** the outbox of mails holds a cancellation for that member
 
 ### Requirement: What a member sees of others through the link
-An asked member SHALL never see the names of other members, how many answered, how many come or who is in the line-up, and the data the server sends for the link SHALL hold none of these. A member of the line-up SHALL see per gathering who comes as the response page shows it and never another member's period, beds, car, ride or comment. A card SHALL show it as the folded "Who is coming" in every state in which the response page shows who comes, also while the member answers. The trigger SHALL look like a link with an arrow.
+An asked member SHALL never see the names of other members, how many answered, how many come or who is in the line-up, and the data the server sends for the link SHALL hold none of these. A member of the line-up SHALL see per gathering who comes as the response page shows it and never another member's period, beds, car, ride or comment.
 
 #### Scenario: Data for an asked member
 - **WHEN** an asked member opens the link to a project whose gatherings have accepted members
@@ -998,6 +998,13 @@ An asked member SHALL never see the names of other members, how many answered, h
 #### Scenario: Data for a member of the line-up
 - **WHEN** a member of the line-up opens the link while another member accepted with a car, 4 free seats and a comment
 - **THEN** the data holds the name and status of that member and neither the car, the free seats nor the comment
+
+### Requirement: "Who is coming" on a card
+For a member of the line-up a card SHALL show who comes as the folded "Who is coming", in German "Wer kommt", in every state in which the response page shows who comes, also while the member answers. The trigger SHALL look like a link with an arrow.
+
+#### Scenario: Member of the line-up answers
+- **WHEN** a member of the line-up without a response opens the link and chooses "Yes" on the card of an open gathering
+- **THEN** the card shows the form and the folded "Who is coming", whose trigger looks like a link with an arrow
 
 ### Requirement: Page behind a link to a project
 The page SHALL live at `/project` in the narrow frame. Its header SHALL show the name of the ensemble and the choice of language and no navigation. With a session it SHALL also show the link of "Link to the gatherings outside the organizer area" of `user-interface`. The browser tab SHALL name the project. The page SHALL say "Maybe" and "take part" and never "tentative".
@@ -4593,7 +4600,7 @@ The dialog SHALL list the active asked members in the order of the section "Aske
 - **THEN** the dialog still lists only Ben and Mia, and Mia stays without a tick
 
 ### Requirement: Size of the dialog "Invite asked members again?"
-A list that does not fit SHALL scroll inside the dialog, so that text and buttons stay in view. Only where text and buttons leave no room for the list, for example with enlarged text, MAY the whole dialog scroll. The dialog SHALL never scroll sideways or cut a name.
+A list that does not fit SHALL scroll inside the dialog for any number of members, so that text and buttons stay in view. A list that fits SHALL take no more height than its rows need. Only where text and buttons leave no room for the list, such as with enlarged text, MAY the whole dialog scroll. One or two members SHALL then show as whole rows. When their room changes, a focused checkbox and a button with keyboard focus SHALL stay in view. The dialog SHALL never scroll sideways or cut a name.
 
 #### Scenario: Sixty members
 - **WHEN** the dialog opens with 60 members at 1280 × 800 px and at 390 × 844 px
@@ -4606,6 +4613,42 @@ A list that does not fit SHALL scroll inside the dialog, so that text and button
 #### Scenario: Long names
 - **WHEN** a member has a last name of 100 characters without spaces and the project a name of the same length, at 320 px and at 390 px with text at 200 %
 - **THEN** both names are visible as a whole, every control can be reached and nothing scrolls sideways
+
+#### Scenario: Two members with long names
+- **WHEN** the dialog opens at 320 × 568 px with two members whose last names have 100 characters without spaces and the name of the project fits on one line
+- **THEN** the title, "Back" and "Invite again" are visible as a whole at the same time, the list scrolls to the end of the second name and the dialog itself does not scroll
+
+#### Scenario: Short list
+- **WHEN** the dialog opens at 390 × 844 px with one member, and once more with two, whose names each fit on one line
+- **THEN** the list ends right below its last row and does not scroll
+
+#### Scenario: Few members with enlarged text
+- **WHEN** the dialog shows one or two members, with short names or with last names of 100 characters, at 390 × 844 px with text at 200 %
+- **THEN** the whole dialog scrolls, the list shows every row at its full height and does not scroll itself, and each checkbox can be reached with its focus mark visible as a whole
+
+#### Scenario: Low window
+- **WHEN** the dialog shows two members with last names of 100 characters at 320 px in a window that leaves 100 px for the list, which is less than one of its rows needs
+- **THEN** the list scrolls and the dialog does not
+
+#### Scenario: Window without room for the list
+- **WHEN** the focus is on the second of two checkboxes in that window, the window becomes so low that text and buttons leave no room for the list, and then grows again
+- **THEN** the list first shows both rows at their full height while the whole dialog scrolls, after that the list scrolls and the dialog does not, and the checkbox and its focus mark are visible as a whole each time
+
+#### Scenario: Lost room without a failure
+- **WHEN** the dialog shows its title, no sending has failed, the keyboard has not moved the focus and the window becomes so low that text and buttons leave no room for the list
+- **THEN** the title stays visible as a whole
+
+#### Scenario: Lost room with a focused button
+- **WHEN** an organizer has moved the focus to "Back" with the keyboard and the window becomes so low that text and buttons leave no room for the list
+- **THEN** "Back" and "Invite again" are visible as a whole
+
+#### Scenario: Failed sending
+- **WHEN** the dialog shows two members with last names of 100 characters at 320 px, sending fails and the message takes the last room of the list or the list had no room before
+- **THEN** the message, "Back" and "Invite again" are visible as a whole without the organizer scrolling, because the dialog scrolls to its end
+
+#### Scenario: Three members with enlarged text
+- **WHEN** the dialog shows three members, two of them with last names of 100 characters, at 390 × 844 px with text at 200 %
+- **THEN** the list is 8 rem high and scrolls, and each checkbox can be reached with its focus mark visible as a whole
 
 ### Requirement: Focus and closing of the dialog "Invite asked members again?"
 The dialog SHALL place the focus and close as "Focus and closing of the dialog "Send invitations?"" describes, with "Invite again" in the section "Asked" as the button that opened it. While the send runs the checkboxes SHALL be disabled too, and "Invite again" in the section SHALL stay locked when the organizer leaves the page and comes back.
@@ -4684,3 +4727,53 @@ After a failed send, unless the project is gone or the session ended, the page S
 #### Scenario: Every state of the page
 - **WHEN** an organizer opens the page of a project without a gathering, of one with an upcoming gathering and nobody shortlisted, of one with shortlisted members and of one whose gatherings are all past
 - **THEN** on each of them "Shortlist members" is the only button with the variant `primary`
+
+### Requirement: "Remind line-up" after a return during the send
+While the reminders of a project are being sent, "Remind line-up" on the page of that project SHALL stay locked when the organizer leaves the page and comes back without a reload. It SHALL then show the sign that "Sign of a running request" of `user-interface` describes, counted from the press in the dialog. Once the send has ended, the button SHALL be enabled again. The running reminder SHALL lock neither "Notify line-up" on the page opened again nor a button of another project.
+
+#### Scenario: Page left during the reminder
+- **WHEN** an organizer presses "Send reminders" in the dialog, goes back and then forward in the browser before the server answers and presses "Remind line-up"
+- **THEN** the button has `aria-disabled="true"`, no dialog opens and the server has received exactly one `POST /api/projects/{id}/reminders`
+
+#### Scenario: Reminder ends after the return
+- **WHEN** the organizer has come back during the send, the server then answers with status 201 or 500 and the project still has a recipient of the reminder
+- **THEN** "Remind line-up" is enabled and a press on it opens the dialog without an error
+
+#### Scenario: Notification after the return
+- **WHEN** the organizer has come back during the send and the line-up has a member to notify
+- **THEN** "Notify line-up" is enabled and a press on it opens its dialog
+
+#### Scenario: Another project during the reminder
+- **WHEN** an organizer sends the reminders of one project and opens the page of another project with a recipient of the reminder before the server answers
+- **THEN** "Remind line-up" is enabled there
+
+### Requirement: Sheet music in the section "Line-up"
+The section "Line-up" on the page of a project SHALL show, muted, below the heading and the line about inactive members and before the actions, how many members of the line-up use sheet music on paper, how many use it digitally and for how many the form is not specified. Inactive members SHALL count, as in the heading. A part with 0 SHALL be left out. While no member of the line-up has a sheet music form, the line SHALL be missing.
+
+#### Scenario: All three parts
+- **WHEN** the line-up holds 25 members, of whom 15 use paper, 7 use digital sheet music and 3 have no form specified
+- **THEN** the line reads "Sheet music: 15 on paper, 7 digital, 3 not specified", in German "Noten: 15 auf Papier, 7 digital, 3 ohne Angabe"
+
+#### Scenario: Part with 0
+- **WHEN** the line-up holds 4 members on paper and 1 without a form
+- **THEN** the line reads "Sheet music: 4 on paper, 1 not specified", in German "Noten: 4 auf Papier, 1 ohne Angabe"
+
+#### Scenario: No form specified
+- **WHEN** the line-up holds 5 members and none has a sheet music form
+- **THEN** the section shows no line about sheet music
+
+#### Scenario: Empty line-up
+- **WHEN** the line-up holds no members
+- **THEN** the section shows no line about sheet music
+
+#### Scenario: Inactive member
+- **WHEN** the line-up holds 2 members on paper and one of them is inactive
+- **THEN** the line reads "Sheet music: 2 on paper" and stands below "one of them inactive"
+
+#### Scenario: Shortlisted and asked members
+- **WHEN** the line-up holds 1 member on paper and a shortlisted and an asked member use digital sheet music
+- **THEN** the line reads "Sheet music: 1 on paper"
+
+#### Scenario: Form changed
+- **WHEN** an organizer changes the form of a member of the line-up from paper to digital and returns to the page of the project
+- **THEN** the line counts the member as digital

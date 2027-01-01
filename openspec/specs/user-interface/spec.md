@@ -129,11 +129,18 @@ Motion SHALL only answer an action of the person, such as opening a menu or expa
 - **THEN** the menu appears without an animation
 
 ### Requirement: Edges and corners
-An edge SHALL be 1 px wide. A control SHALL have an edge in the colour for controls, and a separator, a card or a disabled field an edge in the separator colour. A button that opens and closes content, such as the trigger of a fold, SHALL have the edge of a control, unless it forms the head of its card or looks like a link. A button that only unfolds more text or a list of names, such as "Read more" below a description and "Who is coming" on a card, MAY look like a link and SHALL then have the underline and the text colour of "Links" and no edge, also while the operating system forces its own colours.
+An edge SHALL be 1 px wide. A control SHALL have an edge in the colour for controls, and a separator, a card or a disabled field an edge in the separator colour. A button that opens and closes content, such as the trigger of a fold, SHALL have the edge of a control, unless it forms the head of its card or looks like a link as "Buttons that look like a link" allows.
 
 #### Scenario: Trigger of a fold
 - **WHEN** someone reads every `CollapsibleTrigger` in `client/src/routes/` and opens a page with one of them, such as the year of past gatherings in the gathering list, in the light and in the dark colour scheme and while the operating system forces its own colours
 - **THEN** no button inside a `CollapsibleTrigger` has the variant `ghost`, and the trigger shows an edge of 1 px in the colour for controls, or in the colour of the system while it forces its own colours, or for a trigger that forms the head of its card the edge of the card on that side and, on a side where the card has none, its own edge in the separator colour, or for a trigger that looks like a link an underline and no edge
+
+### Requirement: Buttons that look like a link
+A button that only unfolds more text or a list of names, such as "Read more" below a description and "Who is coming" on a card, MAY look like a link. It SHALL then have the underline and the text colour of "Links" and no edge, also while the operating system forces its own colours.
+
+#### Scenario: Trigger that looks like a link
+- **WHEN** a member of the line-up opens the link to a project with "Who is coming" on a card, once with and once without forced colours of the operating system
+- **THEN** the trigger "Who is coming" has an underline and no edge
 
 ### Requirement: Edges under forced colours and wider edges
 A separator SHALL stay visible while the operating system forces its own colours. Two edges SHALL be wider: a field with an error has 2 px, and a chosen option has 3 px while the operating system forces its own colours.
@@ -452,7 +459,7 @@ The check mark of a chosen chip SHALL keep its size beside a label of several li
 - **THEN** the check mark before the name in the chip is 0.875rem wide, as beside a label of one line
 
 ### Requirement: Status signs
-Each status of an invitation SHALL have a round sign next to its word: a check mark on the primary colour for accepted, a question mark for tentative, a cross for declined and an empty circle for pending. The sign SHALL never stand without the word, and a screen reader SHALL read only the word.
+Each status of an invitation SHALL have a round sign next to its word: a check mark on the primary colour for accepted, a question mark for tentative, a cross for declined and an empty circle for pending. The sign SHALL never stand without the word, and a screen reader SHALL read only the word. The answers that a response form offers SHALL follow "Signs of the answers in a response form" instead.
 
 #### Scenario: Row of a list
 - **WHEN** a list shows a member who accepted tentatively
@@ -2891,11 +2898,15 @@ When data that already show load again and that load ends without an answer or w
 - **THEN** the alert stays and its button is locked
 
 ### Requirement: Shape of a skeleton
-A skeleton SHALL have the shape of the content it stands for: the same cards, and each bar with the line height of the text it stands for. On a visit after the first on a device, the cards that lie in the window SHALL not move when the data arrive.
+A skeleton SHALL have the shape of the content it stands for: the same cards, and each bar with the line height of the text it stands for. On a visit after the first on a device, its parts down to the start of the first list SHALL not move when the data arrive, except below a line that "Known and unknown lines of a skeleton" lets come later and below the actions of the summary where the estimate of "Place of the actions in the skeleton of the summary" is wrong.
 
 #### Scenario: Cards stay in place
-- **WHEN** an organizer has opened an open gathering without a project and with pending members before, opens it again in a new session of the browser at 1280 px and at 390 px and the responses arrive after their skeleton
-- **THEN** the card of the summary, the staffing block and the search field have the same top edge before and after, within 1 px
+- **WHEN** an organizer has opened an open gathering without a project and with pending members who can be reminded before, opens it again in a new session of the browser at 1280 px and at 390 px and the responses arrive after their skeleton and after the gathering list
+- **THEN** the card of the summary, the staffing block, the search field, the filters, the choices "Sort by" and "Group by", the line with the number of members, the heading of the first group and its card have the same top edge before and after, within 1 px
+
+#### Scenario: Page opened from the gathering list stays in place
+- **WHEN** an organizer has opened the responses of a gathering on the device before and opens an open gathering with a deadline, a title and a description that take several lines on a phone, no project and pending members who can be reminded from the gathering list at 1280 px and at 390 px, and the gathering arrives after the skeleton of the page
+- **THEN** the links to the previous and the next gathering, the place, the title, the day strip, the deadline, the description and the parts of the responses have the same top edge before and after, within 1 px
 
 ### Requirement: Pulse of a skeleton
 All skeletons of a page SHALL pulse together, also one that appears later. One pulse SHALL take 1.8 seconds and lower the opacity to 45 percent.
@@ -3504,3 +3515,66 @@ When the settings fail to load as the form of a table opens, the page SHALL show
 #### Scenario: Form of a table opens without an answer
 - **WHEN** the page "Settings" shows an old name of the ensemble, an organizer presses "Edit" in the panel "Ensemble" and the server answers with status 500
 - **THEN** the page shows its heading and the alert without a field, and after "Try again" the field holds the name that the server then sends
+
+### Requirement: Signs of the answers in a response form
+Each answer that a response form offers SHALL show its round sign with its word: a check mark for "Yes", a question mark for "Maybe" and a cross for "No" and for "I decline", in German "Ja", "Vielleicht", "Nein" and "Ich sage ab". The circle of an answer that is not chosen SHALL be outlined on the surface colour. The circle of the chosen answer SHALL be filled with the primary colour. A screen reader SHALL read only the word.
+
+#### Scenario: Nothing chosen yet
+- **WHEN** a member without a response opens the form
+- **THEN** the circles of "Yes", "Maybe" and "No" have the same fill and the same edge
+
+#### Scenario: Another answer than "Yes"
+- **WHEN** a member chooses "No"
+- **THEN** the circle of "No" is filled with the primary colour and the circles of "Yes" and "Maybe" are outlined
+
+#### Scenario: Stored response
+- **WHEN** a member who accepted opens the form to change the response
+- **THEN** only the circle of "Yes" is filled with the primary colour
+
+#### Scenario: Decline after the deadline
+- **WHEN** the deadline has passed and a member presses "I decline"
+- **THEN** its circle changes from outlined to filled with the primary colour
+- **AND** a second press outlines it again
+
+### Requirement: Known and unknown lines of a skeleton
+In the head of a page and in an area, a skeleton SHALL show each optional line that the data on the client already tell, and a known text SHALL take as many lines as on the loaded page. It SHALL leave out a line or a button whose presence only the missing answer tells, and an unknown text that always exists SHALL take one line. What stands below these MAY move when the answer arrives. The loaded page SHALL keep no room for a line that it does not show.
+
+#### Scenario: Gathering without a deadline and a description from the list
+- **WHEN** an organizer opens an open gathering without a deadline and a description and with pending members who can be reminded from the gathering list and the skeleton of the page shows
+- **THEN** the skeleton of the responses stands directly below the day strip, and the parts of the head and of the responses have the same top edge after the gathering has arrived, within 1 px
+
+#### Scenario: Cancelled gathering from the list
+- **WHEN** an organizer opens a cancelled gathering from the gathering list and the skeleton of the page shows
+- **THEN** the skeleton holds a line for the statement that the gathering is cancelled and no place for the button to edit
+
+#### Scenario: Direct visit
+- **WHEN** an organizer opens the address of an open gathering with a deadline, a description and a title and a place of one line directly, and neither the gathering nor the gathering list has arrived
+- **THEN** the skeleton shows the links to the previous and the next gathering, the place, the title, the day strip and the responses, without a place for the button to edit, the deadline, the description or the actions of the summary
+- **AND** once the gathering arrives, the links, the place and the title stand where they stood, and the day strip, the deadline and the description follow below them
+
+#### Scenario: Gathering list arrives before the gathering
+- **WHEN** the skeleton of a direct visit stands and the gathering list arrives before the gathering
+- **THEN** the skeleton takes over the lines that the list tells
+
+#### Scenario: Responses without groups
+- **WHEN** an organizer has chosen "Nothing" under "Group by" for a gathering and the skeleton of its responses shows in the same session
+- **THEN** it holds no heading of a group
+
+### Requirement: Place of the actions in the skeleton of the summary
+The skeleton of the responses SHALL show a place for the actions of the summary when the gathering still takes reminders and the gathering list counts pending members. The list does not tell who can be reminded or notified or whose mail failed, so this place is an estimate, and what stands below it MAY move where the estimate is wrong.
+
+#### Scenario: Pending members
+- **WHEN** the skeleton of the responses shows for an open gathering whose deadline has not passed and the gathering list counts 4 pending members
+- **THEN** the skeleton holds a place for a button in the summary
+
+#### Scenario: Everyone has answered
+- **WHEN** the skeleton of the responses shows for an open gathering and the gathering list counts no pending member
+- **THEN** the skeleton holds no place for a button in the summary
+
+### Requirement: Place of the window while a page loads
+When the skeleton of a page appears after a press, the window SHALL stand at the top of the page, also when the page before was scrolled or the focus goes to the main area. Once the title is there, the window SHALL stand at the top too, so it does not move for a person who has not scrolled.
+
+#### Scenario: Press far down in the list
+- **WHEN** an organizer scrolls down the gathering list, presses a gathering and the skeleton of its page appears
+- **THEN** the window stands at the top of the page and the main area has the focus
+- **AND** the window still stands at the top once the gathering has arrived and its title has the focus

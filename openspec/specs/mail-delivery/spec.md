@@ -221,10 +221,10 @@ When the operator set the name of the ensemble, the HTML part of every mail SHAL
 
 #### Scenario: Without the name
 - **WHEN** the operator set no name and Adunata sends any mail
-- **THEN** the HTML part holds nothing between the page colour and the surface, and the plain text part starts as before this change
+- **THEN** the HTML part holds nothing between the page colour and the surface, and the plain text part starts with the text of the mail
 
 ### Requirement: Name of the ensemble in the plain text part
-When the operator set the name of the ensemble, the plain text part of every mail SHALL start with the name on a line of its own, followed by an empty line. Without the name, the plain text part SHALL start as today. Adunata SHALL escape the name like every other entered value.
+When the operator set the name of the ensemble, the plain text part of every mail SHALL start with the name on a line of its own, followed by an empty line. Without the name, the plain text part SHALL start with the text of the mail. Adunata SHALL escape the name like every other entered value.
 
 #### Scenario: Invitation with the name
 - **WHEN** the operator set the name `Vocal Ensemble Lindenhall` and Adunata sends an invitation mail
