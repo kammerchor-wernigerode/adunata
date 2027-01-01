@@ -3,7 +3,7 @@ import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, type RequestHandler } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
-import { getListProjectsQueryKey } from '@/api/generated/api'
+import { getGetGatheringQueryKey, getListProjectsQueryKey } from '@/api/generated/api'
 import {
   getCurrentSessionMockHandler,
   getGetGatheringCountsMockHandler,
@@ -116,6 +116,27 @@ describe('form of a new gathering that loads', () => {
     expect(await screen.findByRole('checkbox', { name: 'Sommer' })).toBeTruthy()
   })
 
+  it.each([
+    { older: 'no older list', known: undefined },
+    { older: 'an older list', known: [sommer] },
+  ])('gives way to the error page when the projects fail after the skeleton with $older', async ({ known }) => {
+    const projects = heldRequest('*/api/projects')
+    const { clock, open, queryClient } = await pressed('/gatherings/new', projects.handler)
+    if (known) queryClient.setQueryData(getListProjectsQueryKey(), { status: 200, data: known, headers: new Headers() }, { updatedAt: 1 })
+    open()
+    await projects.asked()
+    await clock.pass(1000)
+    await waitFor(() => expect(skeletons()).toHaveLength(1))
+    projects.answer(failure())
+    await clock.pass(500)
+    await screen.findByRole('heading', { level: 1, name: 'The page is not loading right now' })
+    expect(skeletons()).toHaveLength(0)
+    expect(fields()).toHaveLength(0)
+    server.use(getListProjectsMockHandler([sommer]))
+    screen.getByRole('button', { name: 'Try again' }).click()
+    expect(await screen.findByRole('checkbox', { name: 'Sommer' })).toBeTruthy()
+  })
+
   it('keeps the input and brings no skeleton back when the projects load again', async () => {
     const { open, clock, queryClient } = await pressed('/gatherings/new')
     open()
@@ -145,33 +166,35 @@ describe('skeleton of the form of a gathering', () => {
 })
 
 describe('form of a stored gathering that loads', () => {
-  it('is a skeleton as a whole without the gathering and then has its title above the skeleton of the form', async () => {
+  it('is a skeleton as a whole until the gathering and the projects are there', async () => {
     const gathering = heldRequest('*/api/gatherings/5')
     const projects = heldRequest('*/api/projects')
-    const { clock, open } = await pressed('/gatherings/$gatheringId/edit', gathering.handler, projects.handler)
+    const { clock, open, queryClient } = await pressed('/gatherings/$gatheringId/edit', gathering.handler, projects.handler)
     open()
     await gathering.asked()
     await clock.pass(2000)
     await waitFor(() => expect(skeletonPart('page-title')).toBeTruthy())
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
     gathering.answer(HttpResponse.json(weekend))
+    await waitFor(() => expect(queryClient.getQueryData(getGetGatheringQueryKey(5))).toBeDefined())
     await clock.pass(500)
-    await screen.findByRole('heading', { level: 1, name: 'Edit Rehearsal weekend' })
-    expect(skeletonPart('page-title')).toBeNull()
-    expect(skeletonPart('title')).toBeTruthy()
-    expect(fields()).toHaveLength(0)
+    expect(skeletonPart('page-title')).toBeTruthy()
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
     projects.answer(HttpResponse.json([sommer]))
+    await clock.pass(500)
     expect((await title()).value).toBe('Rehearsal weekend')
     await waitFor(() => expect(focusedHeading()).toBe('H1 Edit Rehearsal weekend'))
   })
 
-  it('waits for the time zone of a gathering with times and appears with its fields', async () => {
+  it('has its title above the skeleton of the form until the time zone of a gathering with times is there', async () => {
     const zone = heldRequest('*/api/settings')
     const { clock, open } = await pressed('/gatherings/$gatheringId/edit', zone.handler, getGetGatheringMockHandler(timed))
     open()
     await zone.asked()
     await clock.pass(1000)
     await waitFor(() => expect(skeletonPart('title')).toBeTruthy())
+    expect(screen.getByRole('heading', { level: 1, name: 'Edit Rehearsal weekend' })).toBeTruthy()
+    expect(skeletonPart('page-title')).toBeNull()
     expect(fields()).toHaveLength(0)
     zone.answer(HttpResponse.json(settings))
     await clock.pass(500)

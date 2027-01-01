@@ -24,7 +24,6 @@ import { ActionButton } from '@/components/ActionButton'
 import { DatePicker } from '@/components/DatePicker'
 import { DayStrip } from '@/components/DayStrip'
 import { FailureAlert } from '@/components/FailureAlert'
-import { FieldFailed } from '@/components/FieldFailed'
 import { NarrowColumn } from '@/components/NarrowColumn'
 import { Section } from '@/components/Section'
 import { TwoGroups } from '@/components/TwoGroups'
@@ -36,7 +35,6 @@ import { RadioGroup } from '@/components/ui/radio-group'
 import { RadioGroupChoice } from '@/components/ui/radio-group-choice'
 import { Textarea } from '@/components/ui/textarea'
 import { shownLongEnough } from '@/hooks/actionStore'
-import { useFailedToLoad } from '@/hooks/useFailedToLoad'
 import { useFocusAfterSave } from '@/hooks/useFocusAfterSave'
 import { useGatheringSpan } from '@/hooks/useGatheringTimes'
 import { instanceTimeZoneIn, useInstanceTimeZone } from '@/hooks/useInstanceTimeZone'
@@ -45,7 +43,7 @@ import { type Outcome, useSubmission } from '@/hooks/useSubmission'
 import { useWasLeft } from '@/hooks/useWasLeft'
 import { formatDay } from '@/l10n/dates'
 import { type Message, useLocale, useTranslate } from '@/l10n/translate'
-import { availableData, failedToLoad, loadedData, outOfDate, statusOf } from '@/lib/source'
+import { availableData, failedToLoad, loadedData, statusOf } from '@/lib/source'
 import { dayOf } from '@/lib/dayOrTime'
 import { invitationCount } from '@/participation/invitationCount'
 import { errorOfRefusal, messageOfAnswer, messageOfError, messageOfRefusal, noAnswer, signedOut } from '@/lib/refusal'
@@ -103,21 +101,14 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
   const places = useRef<PlacesFieldHandle>(null)
   const wasLeft = useWasLeft()
   const projectsQuery = useListProjects()
-  const lastProjects = useLast(availableData(projectsQuery))
-  const projects = lastProjects ?? []
-  const projectsFailed = useFailedToLoad()(projectsQuery)
-  const projectsMissing = projectsFailed && lastProjects === undefined
-  const currentProjects = outOfDate([projectsQuery]).length > 0 ? undefined : availableData(projectsQuery)
-  const [answeredProjects, setAnsweredProjects] = useState(currentProjects)
-  if (answeredProjects === undefined && currentProjects !== undefined) setAnsweredProjects(currentProjects)
+  const projects = useLast(availableData(projectsQuery)) ?? []
   const gatheringsQuery = useListGatherings()
   const used = usedValues(availableData(gatheringsQuery) ?? { upcoming: [], past: [] }, locale, gathering?.id)
   const [firstProjects] = useState(projects)
   const [firstProject] = useState(project)
   const [deletedProjects, setDeletedProjects] = useState<number[]>([])
   const openedFrom = gathering ? project : firstProject
-  const openedFromUnknown = openedFrom !== undefined && answeredProjects !== undefined && !answeredProjects.some(({ id: known }) => known === openedFrom)
-  const origin = openedFromUnknown || deletedProjects.includes(openedFrom ?? 0) ? undefined : openedFrom
+  const origin = firstProjects.find(({ id: known }) => known === openedFrom && !deletedProjects.includes(known))?.id
   const returnsToView = gathering !== undefined && (fromList || project !== undefined)
   const [today] = useState(() => format(new Date(), 'yyyy-MM-dd'))
   const [enteredAmount, setEnteredAmount] = useState(gathering?.responseDeadlineDays ? String(gathering.responseDeadlineDays) : '')
@@ -163,14 +154,6 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
     recheck.current = []
     void form.trigger(names)
   })
-
-  useEffect(() => {
-    if (gathering || !openedFromUnknown) return
-    form.setValue(
-      'projectIds',
-      form.getValues('projectIds').filter((projectId) => projectId !== openedFrom),
-    )
-  }, [gathering, openedFromUnknown, openedFrom, form])
 
   useEffect(() => {
     if (saved && !pending) form.setFocus('title')
@@ -476,7 +459,7 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
     const joinRefused = refused.some((error) => error.code === 'cancelled')
     const kept = ticked.filter((projectId) => !deleted.includes(projectId) && (!joinRefused || (gathering?.projectIds ?? []).includes(projectId)))
     form.setValue('projectIds', kept)
-    const known = [...projects, ...cachedProjects(), ...(answeredProjects ?? []), ...firstProjects, ...(gathering?.projects ?? [])]
+    const known = [...projects, ...cachedProjects(), ...firstProjects]
     const deletedNames = deleted.map((projectId) => known.find((candidate) => candidate.id === projectId)?.name ?? '')
     form.setError('projectIds', { type: 'server', message: refused[0]?.code, types: { cancelled: joinRefused, deletedNames } })
     if (deleted.length > 0) {
@@ -495,7 +478,7 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
   function textOfProjectsError() {
     const { cancelled, deletedNames } = errors.projectIds?.types ?? {}
     const names = Array.isArray(deletedNames) ? deletedNames : []
-    const reasons = [...(cancelled ? [translate('error-projects-cancelled')] : []), ...names.map((name) => (name ? translate('error-project-deleted', { name }) : translate('error-project-gone')))]
+    const reasons = [...(cancelled ? [translate('error-projects-cancelled')] : []), ...names.map((name) => translate('error-project-deleted', { name }))]
     return reasons.length > 0 ? reasons.join(' ') : textOfError('projectIds')
   }
 
@@ -765,7 +748,6 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
                     <div role="status" className={saved ? undefined : 'sr-only'}>
                       {saved && <Alert variant="success">{savedLine(saved)}</Alert>}
                     </div>
-                    <FieldFailed failed={projectsMissing} name={translate('projects-field')} retry={projectsQuery.refetch} focusAfterwards={`${id}-projectIds-legend`} />
                     {(projects.length > 0 || errors.projectIds !== undefined) && (
                       <Controller
                         control={form.control}
@@ -774,7 +756,6 @@ export function GatheringForm({ gathering, invited = 0, project, fromList = fals
                           <ProjectsField
                             id={`${id}-projectIds`}
                             projects={projects}
-                            namedByNotice={projectsMissing}
                             disabled={pending}
                             gathering={gathering}
                             origin={gathering ? undefined : origin}

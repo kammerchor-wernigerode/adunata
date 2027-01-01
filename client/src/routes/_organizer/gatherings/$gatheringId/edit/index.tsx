@@ -45,14 +45,14 @@ export const Route = createFileRoute('/_organizer/gatherings/$gatheringId/edit/'
 
 function loadEditPage(load: GatheringLoad) {
   const { queryClient } = load.context
-  const critical = Promise.all([loadGathering(load), loadCounts(load)])
-  const projects = queryClient.prefetchQuery(getListProjectsQueryOptions())
+  const projects = queryClient.query(getListProjectsQueryOptions()).then(answeredData)
+  const critical = Promise.all([loadGathering(load), loadCounts(load), projects])
   const gatherings = queryClient.prefetchQuery(getListGatheringsQueryOptions())
   const settings = queryClient.prefetchQuery(getReadSettingsQueryOptions({ query: settingsUntilFailure }))
   return loadPage({
     critical,
-    secondary: [projects, gatherings, settings],
-    waitsFor: ([gathering]) => (gathering && hasTimes(gathering) ? [projects, settings] : [projects]),
+    secondary: [gatherings, settings],
+    waitsFor: ([gathering]) => (gathering && hasTimes(gathering) ? [settings] : []),
   })
 }
 
@@ -74,7 +74,7 @@ function EditGatheringPage() {
   const data = useLast(dataUnlessGone(gathering))
   const lastCounts = useLast(dataUnlessGone(counts))
   const instance = useInstanceTimeZone(data !== undefined && hasTimes(data))
-  const ready = useOnceSettled(projects.isFetching || (data !== undefined && hasTimes(data) && instance.query.isFetching))
+  const ready = useOnceSettled(data !== undefined && hasTimes(data) && instance.query.isFetching)
   if (!data || !lastCounts) return null
   const title = translate('gathering-edit-title', { title: data.title })
   return (
@@ -84,7 +84,7 @@ function EditGatheringPage() {
       <div data-part="page-title" hidden={checking}>
         <PageTitle id={titleId} title={title} />
       </div>
-      <Area name={title} source={ready ? 'loaded' : 'loading'} skeleton={<GatheringFormSkeleton />} retry={projects.refetch} headingId={titleId} followsPageSkeleton>
+      <Area name={title} source={ready ? 'loaded' : 'loading'} skeleton={<GatheringFormSkeleton />} retry={instance.query.refetch} headingId={titleId} followsPageSkeleton>
         <GatheringForm gathering={data} invited={invitationCount(lastCounts)} project={project} fromList={from === 'list'} onStepChange={setChecking} />
       </Area>
     </>

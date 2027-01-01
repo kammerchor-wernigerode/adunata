@@ -285,11 +285,11 @@ test('form of a gathering shows the projects beside the data from 1184 px', asyn
 test('form whose projects failed to load shows both groups after "Try again"', async ({ page }) => {
   await page.route('**/api/projects', (route) => route.fulfill({ status: 500 }))
   await show(page, form, 1184)
-  await titleField(page).fill('Rehearsal')
+  await expect(page.getByRole('heading', { level: 1, name: 'The page is not loading right now' })).toBeVisible()
+  await expect(titleField(page)).toHaveCount(0)
   await answer(page, 'projects', [project])
   await page.getByRole('button', { name: 'Try again' }).click()
-  await expect(page.getByRole('checkbox', { name: project.name })).toBeVisible()
-  await expect(titleField(page)).toHaveValue('Rehearsal')
+  await expect(titleField(page)).toBeVisible()
   expect(await sideBySide(page)).toBe(true)
 })
 

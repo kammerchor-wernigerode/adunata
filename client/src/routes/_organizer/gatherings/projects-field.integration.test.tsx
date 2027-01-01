@@ -11,8 +11,7 @@ import type { Gathering, GatheringInput, LineUpMember, ListedProject } from '@/a
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { resultRendered } from '@/lib/resultRendered'
-import { refusal } from '@/testing/answers'
-import { focusedHeading, renderApp, violations } from '@/testing/app'
+import { renderApp, violations } from '@/testing/app'
 import { chooseToday } from '@/testing/fields'
 import { heldRequest } from '@/testing/heldRequest'
 import { warningAbovePage } from '@/testing/lastState'
@@ -61,8 +60,6 @@ function signedIn(projects: ListedProject[], gathering: Gathering = rehearsal, i
     getListLineUpMockHandler([]),
   )
 }
-
-const pageOfSommer = http.get(/\/api\/projects\/7\b/, () => new HttpResponse(null, { status: 404 }))
 
 /** Answers each save with the given answer and returns what the form sent. */
 function answering(answer: (body: GatheringInput) => Response) {
@@ -750,10 +747,14 @@ describe('refused projects of a gathering', () => {
 describe('data of the form of a gathering', () => {
   const notLoading = 'The page is not loading right now'
 
-  it('replaces the form when the counts of a stored gathering fail to load', async () => {
+  it.each([
+    { case: 'the projects of a new gathering', at: '/gatherings/new', path: '*/api/projects' },
+    { case: 'the projects of a stored gathering', at: '/gatherings/1/edit', path: '*/api/projects' },
+    { case: 'the counts of a stored gathering', at: '/gatherings/1/edit', path: '*/api/gatherings/1/counts' },
+  ])('replaces the form when $case fail to load', async ({ at, path: failed }) => {
     signedIn([project(7, 'Sommer')])
-    server.use(http.get('*/api/gatherings/1/counts', () => HttpResponse.error()))
-    renderApp('/gatherings/1/edit')
+    server.use(http.get(failed, () => HttpResponse.error()))
+    renderApp(at)
     expect(await screen.findByRole('heading', { level: 1, name: notLoading })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
     expect(screen.queryByLabelText('Title')).toBeNull()
@@ -768,27 +769,13 @@ describe('data of the form of a gathering', () => {
     expect(ticks()).toEqual(['[ ] Passion', '[x] Sommer'])
   })
 
-  it('replaces the form when the counts fail to load again and older ones are there', async () => {
+  it('opens with no older list of projects whose reload fails', async () => {
     signedIn([])
-    server.use(http.get('*/api/gatherings/1/counts', () => HttpResponse.error()))
-    const { queryClient } = renderApp('/gatherings/1/edit')
-    queryClient.setQueryData(getGetGatheringCountsQueryKey(1), { status: 200, data: pendingInvitations(0), headers: new Headers() }, { updatedAt: 1 })
-    expect(await screen.findByRole('heading', { level: 1, name: notLoading })).toBeTruthy()
-    expect(screen.queryByLabelText('Title')).toBeNull()
-  })
-
-  it('opens with an older list of projects whose reload fails and saves in the project it was opened from', async () => {
-    signedIn([])
-    const sent = storing()
-    server.use(pageOfSommer, http.get('*/api/projects', () => HttpResponse.error()))
+    server.use(http.get('*/api/projects', () => HttpResponse.error()))
     const { queryClient } = renderApp('/gatherings/new?project=7')
     queryClient.setQueryData(getListProjectsQueryOptions().queryKey, { status: 200, data: [project(1, 'Passion')], headers: new Headers() }, { updatedAt: 1 })
-    await fillRequired()
-    await warningAbovePage()
-    expect(ticks()).toEqual(['[ ] Passion'])
-    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1)
-    await userEvent.click(save())
-    await waitFor(() => expect(sent.map(({ projectIds }) => projectIds)).toEqual([[7]]))
+    expect(await screen.findByRole('heading', { level: 1, name: notLoading })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   })
 
   it('names a gathering whose counts no longer exist', async () => {
@@ -839,112 +826,6 @@ describe('data of the form of a gathering', () => {
     await act(() => queryClient.invalidateQueries({ queryKey: getGetGatheringCountsQueryKey(1) }))
     await waitFor(() => expect(previewText()).toBe('All 4 stay at this gathering.'))
     expect(announced()).toBe('')
-  })
-})
-
-const failingList = () => server.use(http.get('*/api/projects', () => HttpResponse.error()))
-const projectsNotice = () => screen.findByRole('group', { name: 'Projects' })
-const retry = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Try again' })
-
-describe('list of the projects that is missing in the form of a gathering', () => {
-  it('has a notice at the field before "Title" and keeps the input and the focus after "Try again"', async () => {
-    signedIn([project(7, 'Sommer')])
-    server.use(http.get('*/api/projects', () => HttpResponse.error(), { once: true }))
-    renderApp('/gatherings/new?project=7')
-    await userEvent.type(await screen.findByLabelText('Title'), 'Probe')
-    expect((await projectsNotice()).textContent).toContain('The server did not answer. Try again in a moment.')
-    expect((await projectsNotice()).compareDocumentPosition(screen.getByLabelText('Title')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    await userEvent.click(retry())
-    await waitFor(() => expect(document.activeElement?.textContent).toBe('Projects'))
-    expect(document.activeElement?.tagName).toBe('LEGEND')
-    expect(ticks()).toEqual(['[x] Sommer'])
-    expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('Probe')
-  })
-
-  it('has no field any more and the focus on the main heading when the list holds no project', async () => {
-    signedIn([])
-    server.use(http.get('*/api/projects', () => HttpResponse.error(), { once: true }))
-    renderApp('/gatherings/new')
-    await screen.findByLabelText('Title')
-    await userEvent.click(retry())
-    await waitFor(() => expect(focusedHeading()).toBe('H1 Create gathering'))
-    expect(screen.queryByText('Projects', { selector: 'legend' })).toBeNull()
-  })
-
-  it('saves a new gathering in the project it was opened from', async () => {
-    signedIn([])
-    server.use(pageOfSommer)
-    failingList()
-    const sent = storing()
-    renderApp('/gatherings/new?project=7')
-    await fillRequired()
-    await userEvent.click(save())
-    await waitFor(() => expect(sent.map(({ projectIds }) => projectIds)).toEqual([[7]]))
-  })
-
-  it('cancels to the project it was opened from', async () => {
-    signedIn([])
-    server.use(pageOfSommer)
-    failingList()
-    const { router } = renderApp('/gatherings/new?project=7')
-    await screen.findByLabelText('Title')
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/7'))
-  })
-
-  it('leaves a stored gathering in its projects', async () => {
-    signedIn([], { ...rehearsal, projectIds: [7], projects: [{ id: 7, name: 'Sommer' }] })
-    failingList()
-    const sent = storing()
-    renderApp('/gatherings/1/edit')
-    await userEvent.type(await screen.findByLabelText('Title'), ' in March')
-    await userEvent.click(save())
-    await waitFor(() => expect(sent.map(({ projectIds }) => projectIds)).toEqual([[7]]))
-  })
-
-  it('drops the project it was opened from once a list answers without it', async () => {
-    signedIn([project(1, 'Passion')])
-    server.use(http.get('*/api/projects', () => HttpResponse.error(), { once: true }))
-    const sent = storing()
-    renderApp('/gatherings/new?project=7')
-    await fillRequired()
-    await userEvent.click(retry())
-    await screen.findByRole('checkbox', { name: 'Passion' })
-    await userEvent.click(save())
-    await waitFor(() => expect(sent.map(({ projectIds }) => projectIds)).toEqual([[]]))
-  })
-
-  it('names a refused project it does not know below the notice and omits it from the next save', async () => {
-    signedIn([])
-    failingList()
-    const sent = answering(() => refusal('projectIds', 'deleted', '7'))
-    renderApp('/gatherings/new?project=7')
-    await fillRequired()
-    await userEvent.click(save())
-    const error = await screen.findByText('This project no longer exists.')
-    await waitFor(() => expect(document.activeElement?.textContent).toBe('This project no longer exists.'))
-    expect(retry().compareDocumentPosition(error) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    await waitFor(() => expect(save().getAttribute('aria-disabled')).not.toBe('true'))
-    await userEvent.click(save())
-    await waitFor(() => expect(sent.map(({ projectIds }) => projectIds)).toEqual([[7], []]))
-  })
-
-  it('names a refused project of a stored gathering and keeps the focus on the error once the list has loaded', async () => {
-    signedIn([], { ...rehearsal, projectIds: [7], projects: [{ id: 7, name: 'Sommer' }] })
-    server.use(http.get('*/api/projects', () => HttpResponse.error(), { once: true }))
-    const list = heldRequest('*/api/projects')
-    renderApp('/gatherings/1/edit')
-    await screen.findByLabelText('Title')
-    await screen.findByRole('button', { name: 'Try again' })
-    answering(() => refusal('projectIds', 'deleted', '7'))
-    server.use(list.handler)
-    await userEvent.click(save())
-    const text = 'The project Sommer no longer exists. Its tick is removed. Save again.'
-    await waitFor(() => expect(document.activeElement?.textContent).toBe(text))
-    await list.asked()
-    list.answer(HttpResponse.json([project(1, 'Passion')]))
-    await screen.findByRole('checkbox', { name: 'Passion' })
-    expect(document.activeElement?.textContent).toBe(text)
   })
 })
 

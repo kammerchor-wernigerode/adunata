@@ -8,6 +8,8 @@ import { PageTitle } from '@/components/PageTitle'
 import { useOnceSettled } from '@/hooks/useOnceSettled'
 import { useTranslate } from '@/l10n/translate'
 import { loadPage } from '@/lib/loadPage'
+import { untilPageAppears } from '@/lib/pageClock'
+import { answeredData } from '@/lib/source'
 import { GatheringForm } from '../-components/GatheringForm'
 import { GatheringFormSkeleton } from '../-components/GatheringFormSkeleton'
 
@@ -18,9 +20,9 @@ export const Route = createFileRoute('/_organizer/gatherings/new/')({
     return Number.isSafeInteger(project) && project > 0 ? { project } : {}
   },
   loader: ({ context: { queryClient } }) => {
-    const projects = queryClient.prefetchQuery(getListProjectsQueryOptions())
+    const projects = queryClient.query(getListProjectsQueryOptions()).then(answeredData)
     const gatherings = queryClient.prefetchQuery(getListGatheringsQueryOptions())
-    return loadPage({ critical: Promise.resolve(), secondary: [projects, gatherings], waitsFor: () => [projects] })
+    return loadPage({ critical: Promise.race([projects, untilPageAppears()]), secondary: [gatherings], waitsFor: () => [] })
   },
   component: NewGatheringPage,
 })
@@ -30,7 +32,9 @@ function NewGatheringPage() {
   const translate = useTranslate()
   const { project } = Route.useSearch()
   const projects = useListProjects()
-  const ready = useOnceSettled(projects.isFetching)
+  const ready = useOnceSettled(projects.isFetching || projects.isError)
+  const failure: unknown = projects.error
+  if (!ready && projects.isError && !projects.isFetching) throw failure
   return (
     <>
       <LastState queries={[projects]} />
