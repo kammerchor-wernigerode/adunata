@@ -4604,7 +4604,7 @@ The dialog SHALL list the active asked members in the order of the section "Aske
 - **THEN** the dialog still lists only Ben and Mia, and Mia stays without a tick
 
 ### Requirement: Size of the dialog "Invite asked members again?"
-A list that does not fit SHALL scroll inside the dialog for any number of members, so that text and buttons stay in view. A list that fits SHALL take no more height than its rows need. Only where text and buttons leave no room for the list, such as with enlarged text, MAY the whole dialog scroll. One or two members SHALL then show as whole rows. When their room changes, a focused checkbox SHALL stay in view, and so SHALL a button with keyboard focus, except when the message of a failed send appears. The dialog SHALL never scroll sideways or cut a name.
+A list that does not fit SHALL scroll inside the dialog for any number of members, so that text and buttons stay in view. A list that fits SHALL take no more height than its rows need. Only where text and buttons leave no room for the list, such as with enlarged text, MAY the whole dialog scroll. One or two members SHALL then show as whole rows. The dialog SHALL never scroll sideways or cut a name.
 
 #### Scenario: Sixty members
 - **WHEN** the dialog opens with 60 members at 1280 × 800 px and at 390 × 844 px
@@ -4634,17 +4634,9 @@ A list that does not fit SHALL scroll inside the dialog for any number of member
 - **WHEN** the dialog shows two members with last names of 100 characters at 320 px in a window that leaves 100 px for the list, which is less than one of its rows needs
 - **THEN** the list scrolls and the dialog does not
 
-#### Scenario: Window without room for the list
-- **WHEN** the focus is on the second of two checkboxes in that window, the window becomes so low that text and buttons leave no room for the list, and then grows again
-- **THEN** the list first shows both rows at their full height while the whole dialog scrolls, after that the list scrolls and the dialog does not, and the checkbox and its focus mark are visible as a whole each time
-
 #### Scenario: Lost room without a failure
 - **WHEN** the dialog shows its title, no sending has failed, the keyboard has not moved the focus and the window becomes so low that text and buttons leave no room for the list
 - **THEN** the title stays visible as a whole
-
-#### Scenario: Lost room with a focused button
-- **WHEN** an organizer has moved the focus to "Back" with the keyboard and the window becomes so low that text and buttons leave no room for the list
-- **THEN** "Back" and "Invite again" are visible as a whole
 
 #### Scenario: Failed sending
 - **WHEN** the dialog shows two members with last names of 100 characters at 320 px, sending fails, the message takes the last room of the list or the list had no room before, and message and buttons fit into the dialog together
@@ -4653,6 +4645,17 @@ A list that does not fit SHALL scroll inside the dialog for any number of member
 #### Scenario: Three members with enlarged text
 - **WHEN** the dialog shows three members, two of them with last names of 100 characters, at 390 × 844 px with text at 200 %
 - **THEN** the list is 8 rem high and scrolls, and each checkbox can be reached with its focus mark visible as a whole
+
+### Requirement: Focus while the dialog "Invite asked members again?" changes its room
+When the room for the rows of one or two members changes, a focused checkbox SHALL stay in view, and so SHALL a button with keyboard focus, except when the message of a failed send appears.
+
+#### Scenario: Window without room for the list
+- **WHEN** the dialog shows two members with last names of 100 characters at 320 px in a window that leaves 100 px for the list, the focus is on the second checkbox, the window becomes so low that text and buttons leave no room for the list, and then grows again
+- **THEN** the list first shows both rows at their full height while the whole dialog scrolls, after that the list scrolls and the dialog does not, and the checkbox and its focus mark are visible as a whole each time
+
+#### Scenario: Lost room with a focused button
+- **WHEN** an organizer has moved the focus to "Back" with the keyboard and the window becomes so low that text and buttons leave no room for the list
+- **THEN** "Back" and "Invite again" are visible as a whole
 
 ### Requirement: Focus and closing of the dialog "Invite asked members again?"
 The dialog SHALL place the focus and close as "Focus and closing of the dialog "Send invitations?"" describes, with "Invite again" in the section "Asked" as the button that opened it. While the send runs the checkboxes SHALL be disabled too, and "Invite again" in the section SHALL stay locked when the organizer leaves the page and comes back.
