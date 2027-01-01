@@ -1083,7 +1083,7 @@ An open card without a response SHALL show the choice "Yes", "Maybe", "No" as a 
 - **THEN** the card reveals only the comment, the sentence of visibility and "Save response"
 
 ### Requirement: Saved card
-A card with a response SHALL show "Your response: {answer}" with the short answer, such as "Your response: Yes, without a car", then "Change response" and, for Yes and Maybe, "Add to calendar". A member of the line-up SHALL also see "Who is coming", in German "Wer kommt", as a folded section with "Coming" and "Maybe" of that gathering.
+A card with a response SHALL show "Your response: {answer}" with the short answer, such as "Your response: Yes, without a car", then "Change response" and, for Yes and Maybe, "Add to calendar". A member of the line-up SHALL also see "Who is coming", in German "Wer kommt", as a folded section with "Coming" and "Maybe" of that gathering. Its trigger SHALL look like a link with an arrow.
 
 #### Scenario: Member of the line-up saved Yes
 - **WHEN** a member of the line-up saves Yes without a car on a card

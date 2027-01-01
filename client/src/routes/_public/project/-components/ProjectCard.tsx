@@ -125,7 +125,7 @@ export function ProjectCard({ gathering, inLineUp, instanceTimeZone, secret, out
     return (
       <Collapsible className="mt-3">
         <CollapsibleTrigger asChild>
-          <Button variant="outline" className="group h-auto min-h-11 py-2 text-left whitespace-normal aria-expanded:bg-card">
+          <Button variant="link" className="group h-auto min-h-11 px-0 py-2 text-left whitespace-normal">
             {translate('attendees-heading')}
             <ChevronDownIcon aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />
           </Button>
