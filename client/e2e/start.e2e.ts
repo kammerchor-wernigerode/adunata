@@ -109,13 +109,18 @@ test('page that is there right after the spinner appeared waits until it has sto
   await expect(titleOf(page)).toBeVisible()
 })
 
-test('spinner whose first frame comes late stands for 500 milliseconds from that frame', async ({ page }) => {
-  await hold(page, '**/api/catalogs/*')
-  await Promise.all([page.waitForRequest('**/api/catalogs/*'), page.goto('/members')])
-  await restartSignStoppedAt(page, mayGoAt - 100)
-  await expect.poll(() => layerOf(page).evaluate((layer) => layer.getAnimations()[0]!.currentTime)).toBe(appearsAt)
-  await expect(layerOf(page)).toBeVisible()
-})
+for (const [when, time] of [
+  ['before', mayGoAt - 100],
+  ['after', mayGoAt + 100],
+] as const) {
+  test(`spinner whose first frame comes late, ${when} its animation would end, stands for 500 milliseconds from that frame`, async ({ page }) => {
+    await hold(page, '**/api/catalogs/*')
+    await Promise.all([page.waitForRequest('**/api/catalogs/*'), page.goto('/members')])
+    await restartSignStoppedAt(page, time)
+    await expect.poll(() => layerOf(page).evaluate((layer) => layer.getAnimations()[0]?.currentTime)).toBe(appearsAt)
+    await expect(layerOf(page)).toBeVisible()
+  })
+}
 
 test('spinner stays without a gap until the skeleton when texts, session and gathering are all slow', async ({ page }) => {
   await serve(page)
