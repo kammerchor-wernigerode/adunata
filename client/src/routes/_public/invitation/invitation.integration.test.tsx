@@ -1837,6 +1837,16 @@ describe('wait of the response page', () => {
     expect(skeleton()).toBeNull()
   })
 
+  it('calls a link without a secret invalid before any time passes', async () => {
+    stopClock()
+    server.use(
+      getLegalLinksMockHandler({}),
+      http.get('*/api/session', () => new HttpResponse(null, { status: 401 })),
+    )
+    renderInBrowser('/invitation')
+    expect(await screen.findByRole('heading', { level: 1, name: 'This link is not valid' })).toBeTruthy()
+  })
+
   it('leaves the focus where it was when the skeleton appears and when the page replaces it', async () => {
     const { clock, invitation } = openHeldLink()
     await invitation.asked()

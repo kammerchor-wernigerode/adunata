@@ -767,6 +767,16 @@ describe('wait of the page of a project', () => {
     expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeTruthy()
   })
 
+  it('calls a link without a secret invalid before any time passes', async () => {
+    stopClock()
+    server.use(
+      getLegalLinksMockHandler({}),
+      http.get('*/api/session', () => new HttpResponse(null, { status: 401 })),
+    )
+    renderInBrowser('/project')
+    expect(await screen.findByRole('heading', { level: 1, name: 'This link is not valid' })).toBeTruthy()
+  })
+
   it('gives another link in the same tab an empty main area and a second of its own', async () => {
     const { clock, project } = await openHeldLink()
     await clock.pass(1000)
