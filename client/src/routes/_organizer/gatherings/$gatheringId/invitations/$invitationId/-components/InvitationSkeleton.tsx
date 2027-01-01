@@ -33,7 +33,9 @@ export function InvitationSkeleton() {
           left={
             <Section data-part="response">
               <SkeletonLine data-part="question" className={cardTitleText} bar="w-56" />
-              <AnswersSkeleton />
+              <div className="mb-4">
+                <AnswersSkeleton />
+              </div>
             </Section>
           }
           right={
