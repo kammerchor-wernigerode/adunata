@@ -1493,7 +1493,7 @@ describe('actions of the section "Line-up" of a project without a gathering', ()
     signedIn([spanned(1)])
     renderApp('/projects/7')
     await screen.findByText(/^No gatherings yet\./)
-    const section = screen.getByRole('heading', { level: 2, name: 'Line-up (0)' }).closest('section')!
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Line-up (0)' })).closest('section')!
     expect([...section.querySelectorAll('a, button')].map((action) => [labelOf(action), action.getAttribute('data-variant')])).toEqual([['Set line-up', 'outline']])
     expect(screen.queryByText('Invite members')).toBeNull()
     expect(screen.queryByText('Create an upcoming gathering first.')).toBeNull()
