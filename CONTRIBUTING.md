@@ -277,7 +277,7 @@ The release archive and the image also carry an SBOM in CycloneDX, `sbom.cdx.jso
 
 ## Checks before a push
 
-CI decides what may reach `main`. It runs the checks up to `integration` in the job `build` and runs the end-to-end tests, the image and the NixOS VM test once a pull request is ready for review. The [testing concept](docs/arc42/08-cross-cutting-concepts.md#testing) says what each level of tests proves. [Continuous integration](docs/maintenance/ci.md) describes the jobs.
+CI decides what may reach `main`. It runs the checks up to `integration` and, once a pull request is ready for review, the end-to-end tests, the image and the NixOS VM test. The [testing concept](docs/arc42/08-cross-cutting-concepts.md#testing) says what each level of tests proves. [Continuous integration](docs/maintenance/ci.md) describes the jobs.
 
 Build and test your change before a push, because a failed run of CI costs a round of feedback. You decide how much to run. These commands test the part that you changed:
 
@@ -317,6 +317,8 @@ The check `planning` belongs to no target, because `integration` already runs it
 The checks that start PostgreSQL or Mailpit set `__darwinAllowLocalNetworking`, because the sandbox of Nix on macOS otherwise forbids their tests to use the loopback address. No job of CI runs on macOS, so CI does not notice when the attribute is missing.
 
 The target `quick` stands beside them. It holds the checks of `lint` that read files without a build, and CI runs it alone when [no build reads the changed files](docs/maintenance/ci.md#quick-checks).
+
+The targets `serverTests` and `otherChecks` split the checks of `integration` in two, because CI runs them on [different machines](docs/maintenance/ci.md#build-checks-and-end-to-end-tests) for a pull request.
 
 Each check inside a target is also a check of its own, such as `clippy` or `serverIntegrationTests`, so a failing one runs again alone.
 
