@@ -66,7 +66,7 @@ The page of a new gathering SHALL show "Create gathering", in German "Treffen an
 - **THEN** the page shows "The page is not loading right now", in German "Die Seite lädt gerade nicht", with "Try again", in German "Erneut versuchen", and no form
 
 ### Requirement: Skeleton of the form of a gathering
-The form of a new and of a stored gathering SHALL share one skeleton, a card with bars for the labels, the fields and the buttons. It SHALL show the group of the projects only when the device knows that projects exist. That knowledge is an estimate, and where it is wrong the other fields MAY move. Once the gathering is there, the skeleton SHALL also show the places of the parts that this gathering adds to the form, and no group of the projects for a cancelled gathering in no project.
+The form of a new and of a stored gathering SHALL share one skeleton, a card with bars for the labels, the fields and the buttons. It SHALL show the group of the projects when the device knows that projects exist. That knowledge is an estimate, and where it is wrong the other fields MAY move.
 
 #### Scenario: Projects known
 - **WHEN** the device knows that projects exist and the skeleton of the form shows at 1280 px and at 390 px
@@ -76,9 +76,16 @@ The form of a new and of a stored gathering SHALL share one skeleton, a card wit
 - **WHEN** the device does not know that projects exist and the skeleton of the form shows
 - **THEN** it holds no group of the projects, and the label and the field "Title", in German "Titel", have the same top edge once the form of an instance without projects has arrived, within 1 px
 
+### Requirement: Skeleton of the form once the gathering is there
+Once the gathering is there, the skeleton of its form SHALL also show the places of the parts that this gathering adds to the form. It SHALL show the group of the projects for a gathering in a project, also when the device does not know that projects exist. It SHALL not show the group for a cancelled gathering in no project.
+
 #### Scenario: Gathering is there
 - **WHEN** an organizer opens the form of a gathering with times and a deadline of 7 days, the device knows that projects exist and only the time zone of the instance is missing at 1280 px and at 390 px
 - **THEN** the skeleton holds places for the choice of another time zone, the strip of the days and the sentence below the deadline, and every part of the form has the same top edge before and after, within 1 px
+
+#### Scenario: Gathering in a project on a device that knows none
+- **WHEN** an organizer opens the form of a gathering with times in a project, the device does not know that projects exist and only the time zone of the instance is missing
+- **THEN** the skeleton holds the group of the projects
 
 #### Scenario: Cancelled gathering in no project
 - **WHEN** such a gathering is cancelled and lies in no project

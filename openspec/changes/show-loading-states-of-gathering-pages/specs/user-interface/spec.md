@@ -41,7 +41,7 @@ When secondary data of a form fail on the first load, the notice with "Try again
 - **THEN** the field shows its choices and the first name is still there
 
 ### Requirement: Title that needs no data
-On a page with a skeleton of its own, a title that needs no data SHALL stand as real text above the skeleton, also for a screen reader, and SHALL name the browser tab as on the loaded page. It SHALL stay the same heading when the data arrive, so it keeps the focus.
+On a page with a skeleton of its own, a title that needs no data SHALL stand as real text above the skeleton, also for a screen reader, and SHALL name the browser tab as on the loaded page. It SHALL stay the same heading when the data arrive, so it keeps the focus. When "Page that does not load" replaces the page while the title has the focus, the heading of that page SHALL take it.
 
 #### Scenario: Title above the skeleton
 - **WHEN** an organizer opens the form of a new gathering and its skeleton stands
@@ -50,6 +50,10 @@ On a page with a skeleton of its own, a title that needs no data SHALL stand as 
 #### Scenario: Data arrive
 - **WHEN** the data then arrive
 - **THEN** the same heading still has the focus and the region says "Everything is loaded.", in German "Alles ist geladen."
+
+#### Scenario: Critical data fail after the skeleton
+- **WHEN** the heading "Create gathering" has the focus above the skeleton and the list of projects then fails
+- **THEN** the heading "The page is not loading right now", in German "Die Seite lädt gerade nicht", has the focus
 
 ## MODIFIED Requirements
 
