@@ -76,6 +76,7 @@ export function GatheringFormSkeleton({ gathering }: { gathering?: Gathering }) 
                   <Skeleton className="h-11 w-28 rounded-lg" />
                   <Skeleton className="h-11 w-24 rounded-lg" />
                 </div>
+                <div />
               </>
             }
           />
