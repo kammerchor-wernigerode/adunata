@@ -141,17 +141,17 @@ function noteAfterGate(): Plugin {
 
 /** Builds no code of the app, so that every test of the gate stays independent of the code of the app. */
 function emptyApp(): Plugin {
-  const entry = normalizePath(path.resolve(import.meta.dirname, 'src/main.tsx'))
-  let replaced = false
+  const entries = ['src/main.tsx', 'src/index.css'].map((file) => normalizePath(path.resolve(import.meta.dirname, file)))
+  const missing = new Set(entries)
   return {
     name: 'empty-app',
     load(id) {
-      if (id !== entry) return null
-      replaced = true
+      if (!entries.includes(id)) return null
+      missing.delete(id)
       return ''
     },
     buildEnd(error) {
-      if (!error && !replaced) this.error(`The build never loaded the entry ${entry}`)
+      if (!error && missing.size > 0) this.error(`The build never loaded ${[...missing].join(', ')}`)
     },
   }
 }
