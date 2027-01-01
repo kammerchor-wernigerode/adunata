@@ -37,7 +37,7 @@ An animation with a delay of 1 second changes `visibility` from hidden to visibl
 
 ### The first frame ends the sign
 
-A function in `client/src/lib/` removes the sign. `PageFrame` and `CatalogUnavailable` call it in a layout effect. It reads the current time of the delaying animation. Before 1 second it removes the sign at once, before the paint. Afterwards it removes it once 1.5 seconds of the animation have passed. The function does nothing when the sign is gone, for example on later pages and in tests without the entry page. No state of React is needed.
+A function in `client/src/lib/` removes the sign. `PageFrame` and `CatalogUnavailable` call it in a layout effect. While the sign is still hidden, it removes it at once, before the paint. Afterwards it removes it once the delaying animation has finished, 1.5 seconds after its start. So the style sheet alone holds both times. The function does nothing when the sign is gone, for example on later pages and in tests without the entry page. No state of React is needed.
 
 Until then the page stands complete below the opaque layer, and its focus already works. The alternative was to hold back the answers or the render. It would touch the clock of the page, which the issue leaves as it is. The price is that a skeleton which is ready behind the sign may be visible for less than 500 milliseconds. `Shortest time of a skeleton` says so.
 
