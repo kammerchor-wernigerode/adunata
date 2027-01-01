@@ -28,7 +28,7 @@ See [proposal.md](proposal.md) for the motivation. Roster owns the data of a mem
 
 **Four texts build the line.** One text is the frame "Sheet music: { $parts }" and three are the parts with their count. The client joins the parts that are not 0 with ", ". One text with three counts was rejected, because each part can be left out. `Intl.ListFormat` with a conjunction, as for places, was rejected, because the line holds no "and". The parts have no plural forms in either language. The lead "Sheet music" names what the numbers count, as "Tone of texts" of the capability `localization` asks.
 
-**The select and the line have different German words.** The select says "Notenform", because it asks for the form. The line says "Noten", because it counts copies.
+**The select and the line have different German words.** The select says "Sheet music", in German "Notenform", because it asks for the form. The line starts with "Sheet music", in German "Noten", because it counts copies.
 
 ### Architecture documentation
 
@@ -38,7 +38,7 @@ No decision needs a record. That the form belongs to the member in Roster, and t
 |-|-|
 |[05 Building block view](../../../docs/arc42/05-building-block-view.md)|The sentence that describes a member in Roster names the sheet music form.|
 |[08 Cross-cutting concepts](../../../docs/arc42/08-cross-cutting-concepts.md)|The point about what Participation asks Roster for names the sheet music form next to names and sections.|
-|[12 Glossary](../../../docs/arc42/12-glossary.md)|New term "Sheet music form" of Roster with its German word "Notenform". The entry of the member in Participation names the form.|
+|[12 Glossary](../../../docs/arc42/12-glossary.md)|New term "Sheet music form", in German "Notenform", of Roster. The entry of the member in Participation names the form.|
 
 [Personal data](../../../docs/operating/personal-data.md) in the operating guide names the form in the member record and among the data that no other member sees.
 
