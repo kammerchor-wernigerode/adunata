@@ -3,14 +3,14 @@
 ## MODIFIED Requirements
 
 ### Requirement: Shape of a skeleton
-A skeleton SHALL have the shape of the content it stands for: the same cards, and each bar with the line height of the text it stands for. On a visit after the first on a device, its parts down to the start of the first list SHALL not move when the data arrive, except below a line that "Known and unknown lines of a skeleton" lets come later.
+A skeleton SHALL have the shape of the content it stands for: the same cards, and each bar with the line height of the text it stands for. On a visit after the first on a device, its parts down to the start of the first list SHALL not move when the data arrive, except below a line that "Known and unknown lines of a skeleton" lets come later and below the actions of the summary where the estimate of "Place of the actions in the skeleton of the summary" is wrong.
 
 #### Scenario: Cards stay in place
-- **WHEN** an organizer has opened an open gathering without a project and with pending members before, opens it again in a new session of the browser at 1280 px and at 390 px and the responses arrive after their skeleton and after the gathering list
+- **WHEN** an organizer has opened an open gathering without a project and with pending members who can be reminded before, opens it again in a new session of the browser at 1280 px and at 390 px and the responses arrive after their skeleton and after the gathering list
 - **THEN** the card of the summary, the staffing block, the search field, the filters, the choices "Sort by" and "Group by", the line with the number of members, the heading of the first group and its card have the same top edge before and after, within 1 px
 
 #### Scenario: Page opened from the gathering list stays in place
-- **WHEN** an organizer has opened the responses of a gathering on the device before and opens an open gathering with a deadline, a title and a description that take several lines on a phone, no project and pending members from the gathering list at 1280 px and at 390 px, and the gathering arrives after the skeleton of the page
+- **WHEN** an organizer has opened the responses of a gathering on the device before and opens an open gathering with a deadline, a title and a description that take several lines on a phone, no project and pending members who can be reminded from the gathering list at 1280 px and at 390 px, and the gathering arrives after the skeleton of the page
 - **THEN** the links to the previous and the next gathering, the place, the title, the day strip, the deadline, the description and the parts of the responses have the same top edge before and after, within 1 px
 
 ## ADDED Requirements
@@ -19,7 +19,7 @@ A skeleton SHALL have the shape of the content it stands for: the same cards, an
 In the head of a page and in an area, a skeleton SHALL show each optional line that the data on the client already tell, and a known text SHALL take as many lines as on the loaded page. It SHALL leave out a line or a button whose presence only the missing answer tells, and an unknown text that always exists SHALL take one line. What stands below these MAY move when the answer arrives. The loaded page SHALL keep no room for a line that it does not show.
 
 #### Scenario: Gathering without a deadline and a description from the list
-- **WHEN** an organizer opens an open gathering without a deadline and a description from the gathering list and the skeleton of the page shows
+- **WHEN** an organizer opens an open gathering without a deadline and a description and with pending members who can be reminded from the gathering list and the skeleton of the page shows
 - **THEN** the skeleton of the responses stands directly below the day strip, and the parts of the head and of the responses have the same top edge after the gathering has arrived, within 1 px
 
 #### Scenario: Cancelled gathering from the list
