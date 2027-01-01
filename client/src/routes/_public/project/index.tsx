@@ -7,7 +7,6 @@ import { PageTitle } from '@/components/PageTitle'
 import { ProjectDescription } from '@/planning/ProjectDescription'
 import { Section } from '@/components/Section'
 import { useLegalLinks } from '@/api/generated/api'
-import { useClearedLoadingAnnouncement } from '@/hooks/loadingAnnouncement'
 import { oncePerLink } from '@/participation/oncePerLink'
 import { useLinkWait } from '@/participation/useLinkWait'
 import { useProjectPage } from '@/participation/useProjectPage'
@@ -28,7 +27,6 @@ function ProjectLinkPage({ secret }: { secret: string }) {
   const page = useProjectPage(secret)
   const legalLinks = useLegalLinks()
   const wait = useLinkWait({ loading: secret !== '' && page.isPending, completing: page.data?.status === 200 && legalLinks.isPending })
-  useClearedLoadingAnnouncement()
 
   if (!wait.over) return wait.skeleton ? <ProjectSkeleton /> : null
   if (secret === '' || page.data?.status === 404) return <InvalidLink text={translate('project-link-invalid')} />

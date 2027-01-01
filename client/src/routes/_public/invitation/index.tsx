@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { format, parseISO, subDays } from 'date-fns'
-import { createFileRoute, Navigate } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { answer, useLegalLinks } from '@/api/generated/api'
 import type { ResponseValues } from '@/api/generated/model'
@@ -14,7 +14,6 @@ import { ResponseForm, type SaveResult } from '@/participation/ResponseForm'
 import { oncePerLink } from '@/participation/oncePerLink'
 import { useLinkWait } from '@/participation/useLinkWait'
 import { useProjectPage } from '@/participation/useProjectPage'
-import { useClearedLoadingAnnouncement } from '@/hooks/loadingAnnouncement'
 import { formatDay } from '@/l10n/dates'
 import { joinPlaces, placesWithMonth } from '@/l10n/places'
 import { useLocale, useTranslate } from '@/l10n/translate'
@@ -29,6 +28,7 @@ import { reloadAfterSave } from '@/lib/reloadAfterSave'
 import { linkTexts } from '@/participation/responseTexts'
 import { Attendees } from './-components/Attendees'
 import { CalendarSection } from './-components/CalendarSection'
+import { ProjectOfLink } from './-components/ProjectOfLink'
 import { ResponseSkeleton } from './-components/ResponseSkeleton'
 import { ResponseSummary } from './-components/ResponseSummary'
 import { invitationQueryKey, useInvitationPage } from './-personalLink'
@@ -50,13 +50,15 @@ function ResponsePage({ secret }: { secret: string }) {
   const legalLinks = useLegalLinks()
   const wait = useLinkWait({ loading: secret !== '' && (page.isPending || (unknown && project.isPending)), completing: moved && legalLinks.isPending })
   const [view, choose] = useState<View | null>(null)
-  useClearedLoadingAnnouncement()
+  const [hasShown, setHasShown] = useState(false)
+  if (wait.over && !moved && !hasShown) setHasShown(true)
 
   if (!wait.over || moved) {
+    const showsSkeleton = wait.skeleton && !hasShown
     return (
       <>
-        {wait.skeleton && <ResponseSkeleton />}
-        {wait.over && <Navigate to="/project" hash={secret} replace />}
+        {showsSkeleton && <ResponseSkeleton />}
+        {wait.over && <ProjectOfLink secret={secret} loading={showsSkeleton} />}
       </>
     )
   }

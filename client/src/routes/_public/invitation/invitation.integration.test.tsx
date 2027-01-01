@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { getLegalLinksMockHandler } from '@/api/generated/api.msw'
 import { projectQueryKey } from '@/participation/useProjectPage'
 import type { InvitationPage, ProjectPage, ProjectPageGathering, ResponseValues } from '@/api/generated/model'
+import { invitationQueryKey } from './-personalLink'
 import { createBundle, formatMessage } from '@/l10n/bundle'
 import type { Translate } from '@/l10n/translate'
 import { failedText, failure, gone, notAcceptedInForm, withoutReason } from '@/testing/answers'
@@ -159,6 +160,17 @@ function recordMain() {
   observer.observe(document.body, { childList: true, subtree: true })
   onTestFinished(() => observer.disconnect())
   return seen
+}
+
+function recordAnnouncements() {
+  const said: string[] = []
+  const observer = new MutationObserver(() => {
+    const now = document.querySelector('[data-slot="loading-status"]')?.textContent ?? ''
+    if (now !== (said.at(-1) ?? '')) said.push(now)
+  })
+  observer.observe(document.body, { childList: true, characterData: true, subtree: true })
+  onTestFinished(() => observer.disconnect())
+  return said
 }
 
 function paul() {
@@ -1960,6 +1972,7 @@ describe('wait for a gathering that moved into a project', () => {
   it('keeps one clock and one skeleton until the page of a slow project replaces it', async () => {
     const { clock, invitation, project, router } = openHeldLink()
     const seen = recordMain()
+    const said = recordAnnouncements()
     await invitation.asked()
     await clock.pass(900)
     invitation.answer(gone())
@@ -1975,6 +1988,7 @@ describe('wait for a gathering that moved into a project', () => {
     await projectTitle()
     expect(router.state.location.pathname).toBe('/project')
     expect(seen.slice(seen.indexOf('skeleton'))).toEqual(['skeleton', 'content'])
+    await waitFor(() => expect(said).toEqual(['The page is loading.', 'Everything is loaded.']))
   })
 
   it('keeps the same skeleton when the link turns out to be unknown while it stands', async () => {
@@ -2008,5 +2022,24 @@ describe('wait for a gathering that moved into a project', () => {
     expect(skeleton()).toBeNull()
     project.answer(movedAnswer())
     await projectTitle()
+  })
+
+  it('shows no second skeleton when a page that had one learns later that the gathering moved', async () => {
+    const { clock, invitation, project, queryClient } = openHeldLink()
+    await invitation.asked()
+    await clock.pass(1000)
+    invitation.answer(HttpResponse.json(page))
+    await clock.pass(500)
+    await screen.findByRole('heading', { level: 1, name: 'Rehearsal weekend' })
+    const seen = recordMain()
+    const reload = act(() => queryClient.refetchQueries({ queryKey: invitationQueryKey(secret) }))
+    await waitFor(() => expect(invitation.count()).toBe(2))
+    invitation.answer(gone())
+    await project.asked()
+    project.answer(movedAnswer())
+    await reload
+    await projectTitle()
+    expect(seen).not.toContain('skeleton')
+    expect(loadingRegion().textContent).toBe('')
   })
 })
