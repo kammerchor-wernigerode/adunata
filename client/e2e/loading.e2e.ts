@@ -17,8 +17,8 @@ const gathering = {
   deadlinePassed: false,
   begun: false,
   ended: false,
-  projectIds: [],
-  projects: [],
+  projectIds: [] as number[],
+  projects: [] as { id: number; name: string }[],
 }
 const sections = ['Soprano', 'Alto', 'Tenor', 'Bass'].map((name, index) => ({ id: index + 1, name }))
 const statuses = ['accepted', 'accepted', 'pending', 'declined', 'tentative']
@@ -194,6 +194,30 @@ for (const viewport of viewports) {
         comesWithAnswer: ['edit', 'deadline', 'description', 'actions'],
       })
     })
+  })
+}
+
+const sommer = { id: 7, name: 'Sommer', firstDay: '2027-03-12', lastDay: '2027-03-14', gatheringCount: 1, past: false, activeLineUpCount: 0 }
+const inSommer = { ...gathering, projectIds: [7], projects: [{ id: 7, name: 'Sommer' }] }
+const listInProject = { ...listWith(inSommer), projects: [sommer] }
+
+for (const viewport of viewports) {
+  test.describe(`skeleton of the gathering list at ${viewport.width} px`, () => {
+    test.use({ viewport })
+
+    for (const [situation, list] of [['without projects', listWith(gathering)], ['in order by project', listInProject]] as const) {
+      test(`has its parts where the list has them ${situation}`, async ({ page, context }) => {
+        await answerPage(page)
+        await page.route('**/api/gatherings', (route) => route.fulfill({ json: list }))
+        await page.goto('/gatherings')
+        await expect(page.getByRole('link', { name: gathering.title, exact: true })).toBeVisible()
+        const nextSession = await context.newPage()
+        await answerPage(nextSession)
+        const release = await hold(nextSession, 'gatherings', list)
+        await nextSession.goto('/gatherings')
+        await expectShapeKept(nextSession, { frame: frame(nextSession), release, content: nextSession.getByRole('link', { name: gathering.title, exact: true }) })
+      })
+    }
   })
 }
 

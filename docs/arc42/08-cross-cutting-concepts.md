@@ -416,8 +416,10 @@ The data of a page are critical or secondary.
 
 |Kind|Meaning|Failure|
 |-|-|-|
-|Critical|The title or the main content needs them.|The whole page shows its error notice at once.|
+|Critical|The title or the main content needs them, except a list whose title needs no data.|The whole page shows its error notice at once.|
 |Secondary|They belong to an [area of the page](12-glossary.md) or only give a link its target or a field its suggestions.|For data of an area, only the area shows a failure with its own retry.|
+
+A list whose title needs no data is secondary, although it is the main content. The title and the actions of the page then stand and work while the list loads and after it failed, and a failure stands in place of the list. Treating such a list as critical was rejected, because a failure would take away actions that need no list.
 
 Secondary data that only give a link its target, such as the list of gatherings for the links to the previous and the next gathering, belong to no area. The link is disabled until they are there, and no failure shows. When they fail to load again, the link keeps its target without a warning. A failure notice was rejected, because the page that lists the targets reports the failure and offers the retry.
 
