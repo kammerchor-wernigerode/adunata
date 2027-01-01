@@ -1,7 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright'
 import { loadUntilGivenUp } from '../support/catalogs.ts'
 import { expect, test, type Locator, type Page } from '../support/fixtures.ts'
-import { session } from './session.ts'
+import { serve } from './organizer-area.ts'
 
 test.use({ locale: 'en-US' })
 
@@ -27,11 +27,10 @@ for (const [place, path, signedIn] of [
   ['the organizer area', '/gatherings', true],
 ] as const) {
   test.describe(`language whose texts do not load on ${place}`, () => {
-    if (signedIn) test.use({ storageState: session })
-
     for (const width of [1280, 320]) {
       test(`leaves the page in its language and names the failure at ${width} px`, async ({ page }) => {
         await page.clock.install()
+        if (signedIn) await serve(page)
         await page.route('**/api/catalogs/de', (route) => route.fulfill({ status: 503 }))
         await page.setViewportSize({ width, height: 844 })
         await page.goto(path)
@@ -179,9 +178,10 @@ test('product name stays whole at 320 px in letters wider than those of the clie
 })
 
 test.describe('on a phone with a session', () => {
-  test.use({ hasTouch: true, isMobile: true, storageState: session })
+  test.use({ hasTouch: true, isMobile: true })
 
   test('product name stays whole with the link to the gatherings at 412 px in de', async ({ page }) => {
+    await serve(page)
     const header = await openWithoutEnsembleName(page, '/invitation#unknown', 'de', 412)
     await expect(header.getByRole('link', { name: 'Zu den Treffen' })).toBeVisible()
     await expect(header.getByLabel('Sprache')).toHaveValue('de')
