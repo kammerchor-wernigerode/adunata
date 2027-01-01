@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Sign of the start
-For the first second after the entry page and its style sheet have loaded, the window SHALL be empty in the colour of the page. From then on a spinner SHALL stand in the middle of the window on that colour, also when the script of the client has not loaded yet. It SHALL look like the spinner of a button, but larger, and SHALL turn without a restart until it goes. A start that ends within the first second SHALL show no spinner.
+For the first second after the entry page and its style sheet have loaded, the window SHALL be empty in the colour of the page until the first page shows. From then on a spinner SHALL stand in the middle of the window on that colour, also when the script of the client has not loaded yet. It SHALL look like the spinner of a button, but larger, and SHALL turn without a restart until it goes. A start that ends within the first second SHALL show no spinner.
 
 #### Scenario: Script still loads
 - **WHEN** someone opens `/members` without reduced motion and the script of the client has no answer after 1 second
@@ -32,10 +32,6 @@ The spinner of the start SHALL stay until the first page, its skeleton, an error
 - **WHEN** an organizer opens `/members`, the session is known and the members have no answer after 1 second
 - **THEN** the spinner stays until the page with the members shows
 
-#### Scenario: Personal link
-- **WHEN** a member opens the personal link of an invitation or of a project and its data has no answer after 1 second
-- **THEN** the spinner stays until the page of the link shows, and no empty main area shows before it
-
 #### Scenario: Page right after the spinner
 - **WHEN** the first page is there 100 milliseconds after the spinner appeared
 - **THEN** the spinner stays until 500 milliseconds after it appeared and the page then shows
@@ -47,6 +43,17 @@ The spinner of the start SHALL stay until the first page, its skeleton, an error
 #### Scenario: Session or data fail
 - **WHEN** the spinner shows and the request for the session fails, or the gathering that an organizer opened fails
 - **THEN** the error page takes the place of the spinner
+
+### Requirement: Start on a personal link
+On a personal link the start SHALL end as soon as the header shows, when that happens within the first second. No spinner SHALL then appear, and "Wait of a page behind a link" SHALL hold for the area below the header. Once the spinner has appeared, it SHALL stay until the page or its skeleton is there, and the header SHALL show only after it.
+
+#### Scenario: Fast start with slow data
+- **WHEN** a member opens the personal link of an invitation or of a project, the texts are there within the first second and its data has no answer
+- **THEN** the header shows at once above an empty main area, no spinner appears and the skeleton of the page follows
+
+#### Scenario: Slow start with slow data
+- **WHEN** the spinner shows on the personal link of an invitation or of a project, the texts then arrive and its data has no answer
+- **THEN** the spinner stays until the skeleton of the page shows, and no empty main area shows between them
 
 ### Requirement: Words of the start
 While the operating system asks for reduced motion, the lines "Adunata lädt …" and "Adunata is loading …" SHALL stand in the middle of the window in place of the spinner of the start, at the same times. Each line SHALL carry its language in `lang`. A region with `role="status"` SHALL exist from the start of the document, SHALL be empty for a screen reader until the sign appears and SHALL then hold both lines, also while the spinner shows. The spinner SHALL be hidden from a screen reader.

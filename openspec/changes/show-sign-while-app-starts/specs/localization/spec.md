@@ -3,14 +3,14 @@
 ## MODIFIED Requirements
 
 ### Requirement: Text from catalogs
-Adunata SHALL take every user-visible text in the browser client and in mail from a translation catalog. Texts that show before a catalog has loaded SHALL be the exception. These are the lines of "Words of the start" in the capability `user-interface` and the notice of "Texts that do not load at the start". The client SHALL hold them itself, in German and in English. Texts SHALL support placeholders and plural rules of each language.
+Adunata SHALL take every user-visible text in the browser client and in mail from a translation catalog. Texts that show before a catalog has loaded SHALL be the exception. These are the lines of "Words of the start" in the capability `user-interface` and the notice of "Texts that do not load at the start". The client SHALL hold them itself, in German and in English. The title of the entry page, which "Name of the product in texts" allows, SHALL be an exception too, in one form for both languages. Texts SHALL support placeholders and plural rules of each language.
 
 #### Scenario: Plural form
 - **WHEN** a text states a count, such as the number of attendees
 - **THEN** Adunata uses the grammatically correct form for that count in the shown language
 
 #### Scenario: Text before a catalog
-- **WHEN** no catalog has loaded and the client shows a text
+- **WHEN** no catalog has loaded and the client shows a text in the window
 - **THEN** the text stands there in German and in English, and each marks its language
 
 ### Requirement: Texts that do not load at the start
