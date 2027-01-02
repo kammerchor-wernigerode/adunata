@@ -337,6 +337,18 @@ jobs:
         if: failure()
         working-directory: .
         run: docker logs adunata || true
+      - name: Find newest release
+        id: release
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/patch-release-find-newest.sh
+      - name: Test update from newest release
+        if: steps.release.outputs.version != ''
+        working-directory: .
+        env:
+          RELEASE: ${{ steps.release.outputs.version }}
+        run: node .github/scripts/test-update.mjs "ghcr.io/${GITHUB_REPOSITORY,,}:$RELEASE" adunata:latest
 
   interface:
     name: Test interface of client

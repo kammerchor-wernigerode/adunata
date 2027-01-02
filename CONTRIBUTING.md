@@ -144,6 +144,17 @@ Each skeleton of a page or an area gets a test that compares it with the content
 
 The helper does not see colours, widths and the inside of a part, nor anything below the start of the first list. Chips and sentences may wrap differently with other data, another language or another text size. It waits for the fonts, so it misses a shift that a late font causes.
 
+## Test of the update
+
+[`test-update.mjs`](.github/scripts/test-update.mjs) tests the update from one image to another, as [Continuous integration](docs/maintenance/ci.md#build-checks-and-end-to-end-tests) describes. This example takes two published images:
+
+```sh
+image=ghcr.io/kammerchor-wernigerode/adunata
+node .github/scripts/test-update.mjs $image:<older version> $image:<newer version>
+```
+
+To test a commit on Linux, build its image with `nix build .#image`, load it with `docker load --input result` and pass `adunata:latest` as the second image. The script needs Node.js and Docker with Compose. The container of the server uses the network of the host, and the script reaches it on `localhost`. On macOS, Docker needs host networking for that. The script uses free ports and removes its containers and its database at the end.
+
 ## Migrations
 
 [Persistence and migrations](docs/arc42/08-cross-cutting-concepts.md#persistence-and-migrations) says which rules a migration follows and why. If a migration changes rows under a deferred constraint, such as `sections_position_unique` on `roster.sections`, put these two statements right after the change and before any statement that alters the table:
