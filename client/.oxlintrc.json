@@ -273,7 +273,8 @@
               },
               {
                 "group": [
-                  "**/support/fixtures.ts"
+                  "**/support/fixtures",
+                  "**/support/fixtures.*"
                 ],
                 "message": "Import test and expect from ./fixtures.ts, which fails a test whose page asks the API for something the test does not answer."
               }

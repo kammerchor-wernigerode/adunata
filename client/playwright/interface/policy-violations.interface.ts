@@ -3,6 +3,7 @@ import { once } from 'node:events'
 import path from 'node:path'
 
 import { contentSecurityPolicy, nonceOfBuiltPage } from '../support/contentSecurityPolicy.ts'
+import { test as interfaceTest } from './fixtures.ts'
 import { checkPolicyViolations, expect, policyViolationBinding, test, type Page, type Violation } from '../support/fixtures.ts'
 
 const serveProbe = (target: Pick<Page, 'route'>) =>
@@ -118,7 +119,7 @@ const runTeardownProbe = async (outputDir: string) => {
 const rejectsWithViolations = (check: Promise<void>) =>
   expect(check).rejects.toThrow('violations of the Content Security Policy')
 
-test('the preview server sends the policy', async ({ page }) => {
+interfaceTest('the preview server sends the policy', async ({ page }) => {
   const answer = (await page.goto('/sign-in'))!
   expect(answer.headers()['content-security-policy']).toBe(contentSecurityPolicy(nonceOfBuiltPage))
 })
