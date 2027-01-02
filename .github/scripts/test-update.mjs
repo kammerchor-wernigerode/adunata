@@ -118,34 +118,41 @@ async function writeData(request) {
   await request("POST", `/projects/${projectId}/line-up`, { memberIds: [memberId] });
   const [invitation] = await request("GET", `/gatherings/${gatheringId}/invitations`);
   await request("PUT", `/invitations/${invitation.id}/response`, response);
-  return gatheringId;
+  return { projectId, gatheringId };
 }
 
-async function checkData(request, gatheringId) {
+async function checkData(request, { projectId, gatheringId }) {
   const stored = (await request("GET", "/members")).find(({ mail }) => mail === member.mail);
   assert.ok(stored, "The member is missing.");
   const section = (await request("GET", "/sections")).find(({ id }) => id === stored.sectionId);
   const gathering = await request("GET", `/gatherings/${gatheringId}`);
   const [row] = (await request("GET", `/gatherings/${gatheringId}/overview`)).rows;
   assert.ok(row, "The invitation is missing.");
+  const lineUp = await request("GET", `/projects/${projectId}/line-up`);
   assert.deepEqual(
     {
       name: [stored.firstName, stored.lastName],
+      language: stored.language,
+      active: stored.active,
       section: section?.name,
       title: gathering.title,
       places: gathering.places,
       days: [gathering.start.date, gathering.end.date],
       projects: gathering.projects.map(({ name }) => name),
+      lineUp: lineUp.map(({ firstName, lastName }) => [firstName, lastName]),
       invited: [row.firstName, row.lastName],
       response: Object.fromEntries(Object.keys(response).map((key) => [key, row[key]])),
     },
     {
       name: [member.firstName, member.lastName],
+      language: member.language,
+      active: true,
       section: "Alto",
       title: "Rehearsal",
       places: ["Wernigerode"],
       days: [day, day],
       projects: ["Summer concert"],
+      lineUp: [[member.firstName, member.lastName]],
       invited: [member.firstName, member.lastName],
       response,
     },
@@ -154,10 +161,10 @@ async function checkData(request, gatheringId) {
 
 async function testUpdate(releasedImage, newImage) {
   console.log(`Fill the database with ${releasedImage}.`);
-  let gatheringId;
-  const check = (request) => checkData(request, gatheringId);
+  let ids;
+  const check = (request) => checkData(request, ids);
   await withServer(releasedImage, async (request) => {
-    gatheringId = await writeData(request);
+    ids = await writeData(request);
     await check(request);
   });
   const releasedMigration = newestMigration();
