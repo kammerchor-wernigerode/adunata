@@ -146,7 +146,7 @@
       "files": [
         "**/*.test.ts",
         "**/*.test.tsx",
-        "e2e/**"
+        "playwright/**"
       ],
       "rules": {
         "no-await-in-loop": "off",
@@ -156,7 +156,7 @@
     {
       "files": [
         "scripts/**",
-        "e2e/global-setup.ts"
+        "playwright/e2e/global-setup.ts"
       ],
       "rules": {
         "no-console": "off",
@@ -170,7 +170,7 @@
     },
     {
       "files": [
-        "e2e/**"
+        "playwright/**"
       ],
       "rules": {
         "unicorn/consistent-function-scoping": "off",
@@ -181,7 +181,7 @@
             "paths": [
               {
                 "name": "@playwright/test",
-                "message": "Import test and expect from ./fixtures.ts, which fails a test on a violation of the Content Security Policy."
+                "message": "Import test and expect from support/fixtures.ts, which fails a test on a violation of the Content Security Policy."
               }
             ],
             "patterns": [
@@ -192,7 +192,13 @@
                   "playwright/test/*",
                   "playwright/lib/*"
                 ],
-                "message": "Import test and expect from ./fixtures.ts, which fails a test on a violation of the Content Security Policy."
+                "message": "Import test and expect from support/fixtures.ts, which fails a test on a violation of the Content Security Policy."
+              },
+              {
+                "group": [
+                  "**/interface/*"
+                ],
+                "message": "An end-to-end test needs the answers of the real server. Move a helper that both kinds need to support/."
               }
             ]
           }
@@ -201,8 +207,123 @@
     },
     {
       "files": [
-        "e2e/fixtures.ts",
-        "e2e/teardown-probe/playwright.config.ts"
+        "playwright/support/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@playwright/test",
+                "message": "Import test and expect from support/fixtures.ts, which fails a test on a violation of the Content Security Policy."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "@playwright/test/*",
+                  "playwright/test",
+                  "playwright/test/*",
+                  "playwright/lib/*"
+                ],
+                "message": "Import test and expect from support/fixtures.ts, which fails a test on a violation of the Content Security Policy."
+              },
+              {
+                "group": [
+                  "**/e2e/*",
+                  "**/interface/*"
+                ],
+                "message": "Both kinds of tests use support/, so it depends on neither of them."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "playwright/interface/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@playwright/test",
+                "message": "Import test and expect from ./fixtures.ts, which fails a test whose page asks the API for something the test does not answer."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "@playwright/test/*",
+                  "playwright/test",
+                  "playwright/test/*",
+                  "playwright/lib/*"
+                ],
+                "message": "Import test and expect from ./fixtures.ts, which fails a test whose page asks the API for something the test does not answer."
+              },
+              {
+                "group": [
+                  "**/e2e/*"
+                ],
+                "message": "A test of the interface runs without the server. Move a helper that both kinds need to support/."
+              },
+              {
+                "group": [
+                  "**/support/fixtures",
+                  "**/support/fixtures.*"
+                ],
+                "message": "Import test and expect from ./fixtures.ts, which fails a test whose page asks the API for something the test does not answer."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "playwright/interface/policy-violations.interface.ts",
+        "playwright/interface/teardown-probe/teardown.probe.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@playwright/test",
+                "message": "Import test and expect from support/fixtures.ts, which fails a test on a violation of the Content Security Policy."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "@playwright/test/*",
+                  "playwright/test",
+                  "playwright/test/*",
+                  "playwright/lib/*"
+                ],
+                "message": "Import test and expect from support/fixtures.ts, which fails a test on a violation of the Content Security Policy."
+              },
+              {
+                "group": [
+                  "**/e2e/*"
+                ],
+                "message": "A test of the interface runs without the server. Move a helper that both kinds need to support/."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "playwright/**/playwright.config.ts",
+        "playwright/interface/fixtures.ts",
+        "playwright/support/fixtures.ts"
       ],
       "rules": {
         "no-restricted-imports": "off"

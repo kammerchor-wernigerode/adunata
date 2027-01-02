@@ -251,24 +251,29 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/release"
           tar --extract --gzip --file "$RUNNER_TEMP/adunata-$SYSTEM.tar.gz" --directory "$RUNNER_TEMP/release"
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - &install-pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: client/package.json
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - &install-node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      - name: Find store of pnpm
+      - &find-pnpm-store
+        name: Find store of pnpm
         id: pnpm
         run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
-      - name: Restore store of pnpm
+      - &restore-pnpm-store
+        name: Restore store of pnpm
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: pnpm-cache
         with:
           path: ${{ steps.pnpm.outputs.path }}
           key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('client/pnpm-lock.yaml') }}
           restore-keys: pnpm-${{ runner.os }}-${{ runner.arch }}-
-      - name: Install dependencies
+      - &install-dependencies
+        name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Save store of pnpm on main
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -276,16 +281,19 @@ jobs:
         with:
           path: ${{ steps.pnpm.outputs.path }}
           key: ${{ steps.pnpm-cache.outputs.cache-primary-key }}
-      - name: Find version of Playwright
+      - &find-playwright
+        name: Find version of Playwright
         id: playwright
         run: echo "version=$(pnpm exec playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
-      - name: Restore browser of Playwright
+      - &restore-browser
+        name: Restore browser of Playwright
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
-      - name: Install Chromium
+      - &install-chromium
+        name: Install Chromium
         run: pnpm exec playwright install chromium
       - name: Save browser of Playwright on main
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -330,6 +338,36 @@ jobs:
         working-directory: .
         run: docker logs adunata || true
 
+  interface:
+    name: Test interface of client
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - *install-pnpm
+      - *install-node
+      - *find-pnpm-store
+      - *restore-pnpm-store
+      - *install-dependencies
+      - *find-playwright
+      - *restore-browser
+      - *install-chromium
+      - name: Run tests of interface
+        run: pnpm run test:interface
+      - name: Upload results of failed tests
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: test-results-interface
+          path: client/test-results-interface
+          retention-days: 7
+
   earlier-results:
     name: Show results of earlier run
     needs: plan
@@ -348,7 +386,7 @@ jobs:
           BEFORE: ${{ github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          jobs='^(Build Adunata|Check Adunata|Test release archive and image) [(]'
+          jobs='^((Build Adunata|Check Adunata|Test release archive and image) [(]|Test interface of client)'
           {
             gh api "repos/$GITHUB_REPOSITORY/commits/$BEFORE/status?per_page=100" --jq "
               .statuses[] | select(.state == \"success\" and (.context | test(\"$jobs\")))
@@ -363,7 +401,7 @@ jobs:
 
   verdict:
     name: ${{ github.event.pull_request.draft && 'Verdict (draft)' || 'Verdict' }}
-    needs: [plan, quick-checks, site, build, checks, e2e]
+    needs: [plan, quick-checks, site, build, checks, e2e, interface]
     if: ${{ !cancelled() || github.event.pull_request.draft != true }}
     runs-on: ubuntu-24.04
     steps:
@@ -376,6 +414,7 @@ jobs:
             build ${{ needs.plan.outputs.build }} ${{ needs.build.result }}
             checks ${{ needs.plan.outputs.checks }} ${{ needs.checks.result }}
             e2e ${{ needs.plan.outputs.e2e }} ${{ needs.e2e.result }}
+            interface ${{ needs.plan.outputs.build }} ${{ needs.interface.result }}
         run: |
           echo "plan: $PLAN"
           [ "$PLAN" = success ] || exit 1

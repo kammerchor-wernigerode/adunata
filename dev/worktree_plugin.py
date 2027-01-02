@@ -201,7 +201,7 @@ def project_of(ctx) -> str:
 
 
 def end_to_end_project_of(ctx) -> str:
-    """The Compose project of the end-to-end tests, named as client/e2e/global-setup.ts names it."""
+    """The Compose project of the end-to-end tests, named as client/playwright/e2e/global-setup.ts names it."""
     return f"adunata-e2e-{hashlib.sha256(root_of(ctx).encode()).hexdigest()[:12]}"
 
 

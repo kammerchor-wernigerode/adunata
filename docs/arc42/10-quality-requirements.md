@@ -43,7 +43,7 @@ The scenarios follow the concepts for [transactions](08-cross-cutting-concepts.m
 
 |Scenario|Context|Stimulus|Response|Verified by|
 |-|-|-|-|-|
-|Member form at 200 % on a phone|A member with low vision opens the personal link on a phone 390 px wide with the text enlarged to 200 %.|The member answers.|The response form and the overview scroll only vertically, axe finds no violation in light or dark mode and no control breaks the Content Security Policy.|[`client/e2e/invitation.e2e.ts`](../../client/e2e/invitation.e2e.ts)|
+|Member form at 200 % on a phone|A member with low vision opens the personal link on a phone 390 px wide with the text enlarged to 200 %.|The member answers.|The response form and the overview scroll only vertically, axe finds no violation in light or dark mode and no control breaks the Content Security Policy.|[`client/playwright/e2e/invitation.e2e.ts`](../../client/playwright/e2e/invitation.e2e.ts)|
 |Calendar by keyboard|A member uses a keyboard and a screen reader.|The member picks the day of arrival.|The calendar offers only the days of the gathering, moves with the arrow keys and names its grid and each day.|`operates the calendar by keyboard and offers only the days of the gathering` in [`client/src/routes/_public/invitation/invitation.integration.test.tsx`](../../client/src/routes/_public/invitation/invitation.integration.test.tsx)|
 
 ## Localization

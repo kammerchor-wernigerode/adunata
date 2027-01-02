@@ -684,7 +684,7 @@ A tally bar SHALL show the shares of accepted, tentative and declined invitation
 Each segment of a tally bar SHALL reach a contrast of at least 3:1 against its background in both colour schemes. In forced colours the segments SHALL use `CanvasText` and a hatched or dashed segment SHALL get an edge.
 
 #### Scenario: Contrast
-- **WHEN** the end-to-end test of contrast measures each segment in light and dark
+- **WHEN** the test of contrast measures each segment in light and dark
 - **THEN** each segment reaches at least 3:1 against the surface behind it
 
 ### Requirement: Search field
@@ -1112,7 +1112,7 @@ A field that is disabled or read-only SHALL have a fill and a solid edge of 1 px
 - **THEN** the disabled one is filled in the separator colour and the open one in the surface colour
 
 #### Scenario: Contrast of a locked value
-- **WHEN** the end-to-end test of contrast measures the text of a read-only field in light and dark
+- **WHEN** the test of contrast measures the text of a read-only field in light and dark
 - **THEN** it reaches at least 4.5:1 against the fill
 
 #### Scenario: Form that saves

@@ -63,7 +63,7 @@ class ReplacedCode(unittest.TestCase):
         self.assertEqual(self.replaced({"a.rs": PRODUCTION}, {"a.rs": PRODUCTION + PRODUCTION}), set())
 
     def test_replaced_tests_documentation_and_generated_files_do_not_count(self):
-        paths = ("a.test.ts", "client/e2e/a.ts", "server/tests/a.rs", "dev/test_a.py", "docs/a.txt", "a.md", "client/generated/a.ts", "a.gen.ts", "client/openapi.json", "Cargo.lock")
+        paths = ("a.test.ts", "client/e2e/a.ts", "client/playwright/interface/a.ts", "server/tests/a.rs", "dev/test_a.py", "docs/a.txt", "a.md", "client/generated/a.ts", "a.gen.ts", "client/openapi.json", "Cargo.lock")
         self.assertEqual(self.replaced({path: PRODUCTION for path in paths}, {path: "" for path in paths}), set())
 
     def test_replaced_test_module_of_rust_does_not_count(self):

@@ -105,7 +105,7 @@ When you are done, reply with one line that names the ids you answered.
 
 ## Test
 
-Build and test your change before you finish. You decide how much to run, because you know what you changed. [Checks before a push](../../CONTRIBUTING.md#checks-before-a-push) says what a narrow and a wide run give and names the commands. `cd <worktree> && bash <main checkout>/factory/checks.sh` runs every check up to `integration`, without Nix only those that need no Nix. The end-to-end tests and the checks of the product site have commands of their own, `pnpm run e2e` in `client/` and `pnpm run verify` in `site/`. The flake targets start their own services and see only files that Git tracks.
+Build and test your change before you finish. You decide how much to run, because you know what you changed. [Checks before a push](../../CONTRIBUTING.md#checks-before-a-push) says what a narrow and a wide run give and names the commands. `cd <worktree> && bash <main checkout>/factory/checks.sh` runs every check up to `integration`, without Nix only those that need no Nix. The end-to-end tests, the tests of the interface and the checks of the product site have commands of their own, `pnpm run e2e` and `pnpm run test:interface` in `client/` and `pnpm run verify` in `site/`. The flake targets start their own services and see only files that Git tracks.
 
 CI runs after the push. A failure there costs the job a round, which takes about 20 minutes and 3 to 5 USD. The review before the push was then for nothing. Name each command you ran and its result in build.md.
 

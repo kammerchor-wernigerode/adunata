@@ -82,30 +82,37 @@ A test run that is killed leaves its databases behind. Drop them in the root of 
 docker compose exec -T postgres psql -U adunata -tAc "select datname from pg_database where datname like 'adunata\_test\_%'" | xargs -rn1 docker compose exec -T postgres dropdb -U adunata --force
 ```
 
-## End-to-end tests
+## Tests in a browser
 
-The end-to-end tests drive Chromium against a release build of Adunata. They need Docker with Compose. Install Chromium once, then run them in `client/`:
+Playwright runs two kinds of tests in Chromium. Each kind has a folder in `client/playwright/` and a command of its own.
+
+|Kind|Folder|Command in `client/`|Needs|
+|-|-|-|-|
+|[End-to-end tests](#end-to-end-tests)|`e2e/`|`pnpm run e2e`|Rust and Docker with Compose|
+|[Tests of the interface](#tests-of-the-interface)|`interface/`|`pnpm run test:interface`|Nothing but the client|
+
+A test that needs an answer of the real server is an end-to-end test. A test that answers the requests of the page itself is a test of the interface. Choose a test of the interface for layout, colours and focus, because it starts within seconds and needs no service. The folder `support/` holds what both kinds use.
+
+Install Chromium once:
 
 ```sh
 cd client
 pnpm exec playwright install chromium
-pnpm run e2e
 ```
+
+No test imports `test` and `expect` from `@playwright/test`. An end-to-end test takes them from [`client/playwright/support/fixtures.ts`](client/playwright/support/fixtures.ts) and a test of the interface from [`client/playwright/interface/fixtures.ts`](client/playwright/interface/fixtures.ts), which builds on it. Only `policy-violations.interface.ts` and its `teardown-probe/` take the first one, because they test that fixture itself. Both fail once a page of the browser context reports a violation of the Content Security Policy, so a new test checks the policy without code of its own. It listens on the `document` of each page and frame, so a violation inside a worker goes unnoticed.
+
+On NixOS the browsers of Playwright start only with [nix-ld](https://github.com/nix-community/nix-ld). On x86_64 `pnpm run lint` needs it too.
+
+Both kinds run outside the flake, also in CI on Ubuntu without Nix. A green `nix flake check` does not cover them, and a release relies on their run on `main`. The tests take colors from computed styles and measure reflow only after the fonts of the client have loaded, so they give the same result on Linux and macOS. For the same reason Chromium starts with a scroll bar that takes room on both, so the page is 15 px narrower than the window.
+
+### End-to-end tests
+
+The end-to-end tests drive Chromium against a release build of Adunata with PostgreSQL and Mailpit.
 
 Before the tests, Playwright builds the client and runs `cargo build --release` in `server/`. With `ADUNATA_E2E_SERVER` set to a binary, it starts that binary instead. It starts PostgreSQL and Mailpit from `compose.yaml` as a fresh Compose project `adunata-e2e-<hash>` on free ports, then the server with only the settings of the tests. No settings file and no variable of your shell reach the server. After the tests it removes the project with its volume. The development services and their data stay untouched.
 
-Every test imports `test` and `expect` from [`client/e2e/fixtures.ts`](client/e2e/fixtures.ts), never from `@playwright/test`. Its `test` fails once a page of the browser context reports a violation of the Content Security Policy, so a new test checks the policy without code of its own. It listens on the `document` of each page and frame, so a violation inside a worker goes unnoticed.
-
-All files share one server and one Mailpit. [`client/e2e/session.setup.ts`](client/e2e/session.setup.ts) runs first. The other files then run in parallel, except `overlays.e2e.ts`, which waits until they are done. A test that acts as the organizer without testing the sign-in uses the session that the setup file stores. A test reads only new mail to an address it owns through [`client/e2e/mailpit.ts`](client/e2e/mailpit.ts) and checks only data it created, because other files add members, sections and mail at the same time.
-
-Each skeleton of a page or an area gets a test that compares it with the content that replaces it. `expectShapeKept` in [`client/e2e/skeletonShape.ts`](client/e2e/skeletonShape.ts) does that, and [`client/e2e/loading.e2e.ts`](client/e2e/loading.e2e.ts) shows its use:
-
-1. Give each part of the skeleton and the matching part of the content the same `data-part`. Pass it to a shared component or wrap the component on the page, because a marker inside it would also appear on other pages. Every bar of a skeleton lies in a part.
-2. Answer the requests of the page in the test and hold the one that the skeleton waits for.
-3. Call the helper with the frame of the skeleton, the function that releases the request and a locator of the content. It fails when a part is missing on one side, when the order differs or when a part moves by more than 1 px.
-4. Name in `comesWithAnswer` the parts that the skeleton leaves out, because only the answer tells whether they exist, as the capability [`user-interface`](openspec/specs/user-interface/spec.md) asks for. The helper then compares only what stands above the first of them.
-
-The helper does not see colours, widths and the inside of a part, nor anything below the start of the first list. Chips and sentences may wrap differently with other data, another language or another text size. It waits for the fonts, so it misses a shift that a late font causes.
+All files share one server and one Mailpit. [`client/playwright/e2e/session.setup.ts`](client/playwright/e2e/session.setup.ts) runs first. The other files then run in parallel, except `overlays.e2e.ts`, which waits until they are done. A test that acts as the organizer without testing the sign-in uses the session that the setup file stores. A test reads only new mail to an address it owns through [`client/playwright/e2e/mailpit.ts`](client/playwright/e2e/mailpit.ts) and checks only data it created, because other files add members, sections and mail at the same time.
 
 The server writes its output to `client/test-results/server.log`, and the services write theirs to `client/test-results/services.log`.
 
@@ -116,9 +123,26 @@ pgrep -fl 'adunata serve'
 kill <pid>
 ```
 
-On NixOS the browsers of Playwright start only with [nix-ld](https://github.com/nix-community/nix-ld). On x86_64 `pnpm run lint` needs it too.
+In the CI job `e2e`, Node comes from the runner, and the versions of PostgreSQL and Mailpit come from `compose.yaml` instead of nixpkgs.
 
-The end-to-end tests run outside the flake, also in the CI job `e2e` on Ubuntu without Nix. Node comes from the runner, and the versions of PostgreSQL and Mailpit come from `compose.yaml` instead of nixpkgs. A green `nix flake check` does not cover the end-to-end tests, and a release relies on their run on `main`. The tests take colors from computed styles and measure reflow only after the fonts of the client have loaded, so they give the same result on Linux and macOS. For the same reason Chromium starts with a scroll bar that takes room on both, so the page is 15 px narrower than the window.
+### Tests of the interface
+
+Before the tests, Playwright builds the client and serves it with the preview server of Vite. So they run without the Rust server, its database and its mail server.
+
+[`client/playwright/interface/fixtures.ts`](client/playwright/interface/fixtures.ts) answers what every page asks for. These are the texts from `server/locales/`, no legal links and no session. A test answers every other request itself with `page.route`. A route of a test comes before these answers. [`organizer-area.ts`](client/playwright/interface/organizer-area.ts) holds prepared answers for the organizer area. A test fails when its page asks the API for something without an answer, and the failure names the request.
+
+The preview server sends the Content Security Policy of [`contentSecurityPolicy.ts`](client/playwright/support/contentSecurityPolicy.ts). An end-to-end test fails when the server sends another one, so change both together.
+
+One run per checkout is the limit here too, because a second run empties `client/test-results-interface`, where the first one keeps the results of failed tests.
+
+Each skeleton of a page or an area gets a test that compares it with the content that replaces it. `expectShapeKept` in [`client/playwright/interface/skeletonShape.ts`](client/playwright/interface/skeletonShape.ts) does that, and [`client/playwright/interface/loading.interface.ts`](client/playwright/interface/loading.interface.ts) shows its use:
+
+1. Give each part of the skeleton and the matching part of the content the same `data-part`. Pass it to a shared component or wrap the component on the page, because a marker inside it would also appear on other pages. Every bar of a skeleton lies in a part.
+2. Answer the requests of the page in the test and hold the one that the skeleton waits for.
+3. Call the helper with the frame of the skeleton, the function that releases the request and a locator of the content. It fails when a part is missing on one side, when the order differs or when a part moves by more than 1 px.
+4. Name in `comesWithAnswer` the parts that the skeleton leaves out, because only the answer tells whether they exist, as the capability [`user-interface`](openspec/specs/user-interface/spec.md) asks for. The helper then compares only what stands above the first of them.
+
+The helper does not see colours, widths and the inside of a part, nor anything below the start of the first list. Chips and sentences may wrap differently with other data, another language or another text size. It waits for the fonts, so it misses a shift that a late font causes.
 
 ## Migrations
 
@@ -277,7 +301,7 @@ The release archive and the image also carry an SBOM in CycloneDX, `sbom.cdx.jso
 
 ## Checks before a push
 
-CI decides what may reach `main`. It runs the checks up to `integration` and, once a pull request is ready for review, the end-to-end tests, the image and the NixOS VM test. The [testing concept](docs/arc42/08-cross-cutting-concepts.md#testing) says what each level of tests proves. [Continuous integration](docs/maintenance/ci.md) describes the jobs.
+CI decides what may reach `main`. It runs the checks up to `integration` and, once a pull request is ready for review, the end-to-end tests, the image and the NixOS VM test. The tests of the interface run with every build, also on drafts. The [testing concept](docs/arc42/08-cross-cutting-concepts.md#testing) says what each level of tests proves. [Continuous integration](docs/maintenance/ci.md) describes the jobs.
 
 Build and test your change before a push, because a failed run of CI costs a round of feedback. You decide how much to run. These commands test the part that you changed:
 
@@ -286,6 +310,7 @@ Build and test your change before a push, because a failed run of CI costs a rou
 |`server/`|`cargo test -p planning-domain -p planning-application -p planning-adapters`|The crates of one context, here Planning. The tests of `planning-adapters` need PostgreSQL. The other adapter crates hold no tests against PostgreSQL. Those tests are modules of the binary|
 |`server/`|`cargo test -p adunata --bins -- gatherings::`|The modules of the binary whose path contains `gatherings::`. It compiles the whole binary and needs PostgreSQL and Mailpit|
 |`client/`|`pnpm exec vitest run src/routes/_organizer/members/`|The unit and integration tests in one folder, here a page. `pnpm run test:integration` runs every integration test, even with a path after it|
+|`client/`|`pnpm run test:interface loading`|The tests of the interface whose path contains `loading`. It needs no service|
 |Root|`nix build .#checks.<system>.planning`|The same tests as the first row. It starts its own PostgreSQL, so no service has to run. A change to the Rust code of a context that Planning does not use keeps the result|
 
 A single check of the [targets of the flake](#targets-of-the-flake) that compiles the server, such as `clippy` or `serverIntegrationTests`, compiles every crate of it after a change in Rust. It takes minutes where `cargo` takes seconds, because `cargo` compiles only what changed.
