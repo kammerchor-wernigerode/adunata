@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+import type { Gathering, LineUpMember, ListedProject } from '../../src/api/generated/model'
 import { expect, type Locator, type Page } from './fixtures.ts'
 
 const organizer = { id: 1, firstName: 'Ada', lastName: 'Lovelace', mail: 'organizer@example.org', language: 'en', active: true, organizer: true }
@@ -11,6 +12,8 @@ export const gathering = {
   id: 5,
   title: 'Rehearsal weekend',
   places: ['Drübeck Abbey'],
+  placesProbable: false,
+  daysProbable: false,
   start: { date: '2099-03-12' },
   end: { date: '2099-03-14' },
   cancelled: false,
@@ -19,9 +22,9 @@ export const gathering = {
   ended: false,
   projectIds: [],
   projects: [],
-}
+} satisfies Gathering
 export const totals = { accepted: 0, tentative: 0, declined: 0, pending: 0, bedsNeeded: 0, bedsOffered: 0, cars: 0, freeSeats: 0, rides: 0 }
-export const project = { id: 7, name: 'Weihnachtsoratorium', description: null, firstDay: '2099-03-12', lastDay: '2099-03-14', gatheringCount: 1, past: false, activeLineUpCount: 41 }
+export const project = { id: 7, name: 'Weihnachtsoratorium', description: null, firstDay: '2099-03-12', lastDay: '2099-03-14', gatheringCount: 1, past: false, activeLineUpCount: 41 } satisfies ListedProject
 const keys = ['ensemble.name', 'contact.mail', 'legal.imprint-url', 'legal.privacy-url', 'localization.default-language', 'localization.time-zone', 'retention.comment-days', 'retention.response-days', 'http.public-url']
 const values: Record<string, string> = { 'localization.default-language': 'en', 'localization.time-zone': 'Europe/Berlin' }
 const settings = keys.map((key) => ({ key, value: values[key], source: 'default' }))
@@ -36,7 +39,7 @@ export const lineUp = members.map(({ id, firstName, lastName }) => ({
   notifiable: false,
   remindable: true,
   linkActive: true,
-}))
+})) satisfies LineUpMember[]
 const answers: Record<string, unknown> = {
   session: organizer,
   members,
@@ -58,7 +61,7 @@ const answers: Record<string, unknown> = {
 }
 
 export async function serve(page: Page): Promise<void> {
-  for (const [path, json] of Object.entries(answers)) await page.route(`**/api/${path}`, (route) => route.fulfill({ json }))
+  for (const [path, json] of Object.entries(answers)) await page.route(`**/api/${path}`, (route) => (route.request().method() === 'GET' ? route.fulfill({ json }) : route.fallback()))
   await page.route('**/api/members/100', (route) => (route.request().method() === 'DELETE' ? route.fulfill({ status: 204 }) : route.fulfill({ json: members[1] })))
   for (const path of ['invitation', 'project']) await page.route(`**/api/${path}`, (route) => route.fulfill({ status: 404 }))
 }
