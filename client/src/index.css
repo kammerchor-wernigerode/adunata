@@ -7,6 +7,9 @@
 
 @source not "../playwright";
 @source not "./testing";
+@source not "./l10n/testing.tsx";
+@source not "./api/generated/api.faker.ts";
+@source not "./api/generated/api.msw.ts";
 @source not "./**/*.test.*";
 
 @custom-variant dark (@media (prefers-color-scheme: dark));

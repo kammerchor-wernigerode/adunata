@@ -2,10 +2,20 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { preview } from 'vite'
+import { preview, type Plugin } from 'vite'
 import { contentSecurityPolicy, nonceOfBuiltPage } from '../support/contentSecurityPolicy.ts'
 
 const client = path.resolve(import.meta.dirname, '../..')
+
+const withoutApi: Plugin = {
+  name: 'without-api',
+  configurePreviewServer(server) {
+    server.middlewares.use('/api', (_request, response) => {
+      response.statusCode = 501
+      response.end()
+    })
+  },
+}
 
 export default async function globalSetup(): Promise<() => Promise<void>> {
   const outDir = mkdtempSync(path.join(tmpdir(), 'adunata-interface-'))
@@ -15,6 +25,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     configFile: false,
     root: client,
     logLevel: 'warn',
+    plugins: [withoutApi],
     build: { outDir },
     preview: { port: 0, headers: { 'Content-Security-Policy': contentSecurityPolicy(nonceOfBuiltPage) } },
   })
