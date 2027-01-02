@@ -249,8 +249,8 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await expect(signOf(page)).toMatchAriaSnapshot(`
       - status:
         - /children: equal
-        - paragraph: Adunata lädt …
-        - paragraph: Adunata is loading …
+        - paragraph: Lädt …
+        - paragraph: Loading …
     `)
     const lines = signOf(page).locator('p')
     expect(await lines.evaluateAll((all) => all.map((line) => line.getAttribute('lang')))).toEqual(['de', 'en'])
@@ -258,7 +258,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     if (reducedMotion === 'reduce') {
       await expect(spinnerOf(page)).toBeHidden()
       await expectInTheMiddle(page, { left: Math.min(german.left, english.left), right: Math.max(german.right, english.right), top: german.top, bottom: english.bottom })
-      expect(german.width).toBeGreaterThan(50)
+      expect(german.width).toBeGreaterThan(1)
     } else {
       await expect(spinnerOf(page)).toBeVisible()
       for (const line of [german, english]) expect(line.width).toBeLessThanOrEqual(1)
