@@ -15,10 +15,6 @@ pub fn failed(failure: Failure) -> Response {
     (StatusCode::INTERNAL_SERVER_ERROR, Extension(failure)).into_response()
 }
 
-#[expect(
-    clippy::result_large_err,
-    reason = "the web framework takes a rejection as a whole answer"
-)]
 pub async fn check<S: Wiring>(parts: &Parts, state: &S) -> Result<Organizer, Response> {
     let Some(secret) = session_secret(&parts.headers, state.http_port()) else {
         return Err(StatusCode::UNAUTHORIZED.into_response());
