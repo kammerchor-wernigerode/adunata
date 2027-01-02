@@ -261,7 +261,7 @@ When the texts fail to load as the client starts, it SHALL show its notice in Ge
 - **THEN** the browser loads the document again
 
 ### Requirement: Name of the product in texts
-No text of an interface and no mail SHALL name the product "Adunata". Exceptions SHALL be the header and the browser tab where the capability `user-interface` shows the name, its "Words of the start", the title of the entry page until the client sets one, also when no catalog loads, and the `PRODID` of a calendar file, as the capability `responses` describes. A value that a person or the operator entered, such as the name of the ensemble or the sender of the mail, SHALL stay as entered.
+No text of an interface and no mail SHALL name the product "Adunata". Exceptions SHALL be the header and the browser tab where the capability `user-interface` shows the name, the title of the entry page until the client sets one, also when no catalog loads, and the `PRODID` of a calendar file, as the capability `responses` describes. A value that a person or the operator entered, such as the name of the ensemble or the sender of the mail, SHALL stay as entered.
 
 #### Scenario: Catalogs
 - **WHEN** the catalogs of both languages are checked
