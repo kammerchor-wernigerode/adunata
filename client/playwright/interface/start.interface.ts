@@ -63,6 +63,7 @@ for (const width of [1280, 390]) {
     const releaseScripts = await hold(page, '**/assets/*.js')
     await hold(page, '**/api/catalogs/*')
     await page.goto('/members', { waitUntil: 'commit' })
+    await expect(layerOf(page)).toHaveCSS('position', 'fixed')
     await expect(layerOf(page)).toBeVisible()
     await expectInTheMiddle(page, await boxOf(spinnerOf(page)))
     const spinner = await spinnerOf(page).elementHandle()
