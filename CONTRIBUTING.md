@@ -146,14 +146,14 @@ The helper does not see colours, widths and the inside of a part, nor anything b
 
 ## Test of the update
 
-[`test-update.mjs`](.github/scripts/test-update.mjs) starts the image of a release on an empty database, fills it with data, starts a newer image on it and compares the data. This example takes two published images:
+[`test-update.mjs`](.github/scripts/test-update.mjs) tests the update from one image to another, as [Continuous integration](docs/maintenance/ci.md#build-checks-and-end-to-end-tests) describes. This example takes two published images:
 
 ```sh
 image=ghcr.io/kammerchor-wernigerode/adunata
-node .github/scripts/test-update.mjs $image:2027.0.0-rc.3 $image:2027.0.0-rc.4
+node .github/scripts/test-update.mjs $image:<older version> $image:<newer version>
 ```
 
-To test a commit on Linux, build its image with `nix build .#image`, load it with `docker load --input result` and pass `adunata:latest` as the second image. The script needs Node.js and Docker with Compose. The containers use the network of the host, so the script has to reach their ports on `localhost`. On macOS, Docker needs host networking for that. The script uses free ports and removes its containers and its database at the end.
+To test a commit on Linux, build its image with `nix build .#image`, load it with `docker load --input result` and pass `adunata:latest` as the second image. The script needs Node.js and Docker with Compose. The container of the server uses the network of the host, and the script reaches it on `localhost`. On macOS, Docker needs host networking for that. The script uses free ports and removes its containers and its database at the end.
 
 ## Migrations
 
