@@ -684,7 +684,7 @@ The status tells what to do:
 |Status of the check|Cause|Action|
 |-|-|-|
 |0|The schema fits. A setting has an invalid value, which the log of `serve` names.|Remove the value with `adunata config --unset <setting>` and start the service.|
-|65|The schema does not fit the release. The log of `serve` names the reason.|If a migration failed, start the release that ran before, because the database is unchanged. If a newer release has migrated the database, start that release again, see [Return to an older release](#return-to-an-older-release).|
+|65|The schema does not fit the release. The log of `serve` names the reason.|If a migration failed, start the release that ran before, because the database is unchanged. If a newer release has migrated the database, start that release again, see [Return to an older release](#return-to-an-older-release). If the database ran a commit from `main` and one of its migrations has changed since, it needs a commit with the same migration or an empty database.|
 |Any other|The check could not read the schema.|Follow the table above and run the check again.|
 
 Do not let a script delete or recreate the database after status 65 alone. A single invalid setting causes that status too, and the script would delete all data because of it.
