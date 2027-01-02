@@ -24,7 +24,7 @@ The [testing concept](../arc42/08-cross-cutting-concepts.md#testing) says what e
 |`site`|Product site or its license check reads changed file|Builds and tests product site|
 |`build`|Build or test of server or client reads changed file|Builds release archive and image. Outside pull requests it also runs every check up to `integration` and the VM test|
 |`checks`|With `build` on a pull request|Runs every check up to `integration` and the VM test, spread over several machines|
-|`e2e`|After `build` and without waiting for `checks`, except on drafts|Tests release archive in browser and starts image|
+|`e2e`|After `build` and without waiting for `checks`, except on drafts|Tests release archive in browser, starts image and tests update from newest release|
 |`interface`|With `build` and without waiting for it|Tests interface of client in browser without server|
 |`earlier-results`|No build reads files changed since previous commit that passed|Shows passed jobs of that commit on new one|
 |`verdict`|Always, except in cancelled run of draft|Fails unless every planned job succeeded|
@@ -87,7 +87,9 @@ The target `serverTests` runs the integration tests of the server with two versi
 
 It also runs them on [the schema of a newer release](../../CONTRIBUTING.md#tests-on-the-schema-of-a-newer-release). The check `previousReleaseTests` compiles the previous release from its commit on GitHub. The cache keeps the result, so it compiles again only after a change of `nix/previous-release.json`.
 
-The job `e2e` runs the end-to-end tests on both architectures against the uploaded archive. It then starts the uploaded image against PostgreSQL until `adunata healthcheck` succeeds inside the container. On `aarch64` this start is the only test of the image.
+The job `e2e` runs the end-to-end tests on both architectures against the uploaded archive. It then starts the uploaded image against PostgreSQL until `adunata healthcheck` succeeds inside the container. On `aarch64` this start and the test of the update are the only tests of the image.
+
+The job then tests the update from the newest release with [`test-update.mjs`](../../.github/scripts/test-update.mjs). The newest release is the highest stable version or, without a stable one, the highest pre-release. The script starts the published image of that release on an empty database and writes a member, a section, a project, a gathering and a response through the API. It then starts the uploaded image on the same database and compares the data. If the migrated schema still supports the release, the script also starts the release again and after it the uploaded image. The script sends the same requests to both images. A change to one of these requests in the API therefore needs a script that handles both forms until a release holds the new one.
 
 The job `e2e` installs Chromium without system packages, because the runner already holds the libraries that Chromium needs. So no source of system packages can fail the job. When a new image of the runner lacks a library, Playwright names it. The job pulls the images of the services in a step of its own, which tries again when Docker Hub refuses or fails.
 
