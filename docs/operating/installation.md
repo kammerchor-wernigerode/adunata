@@ -684,7 +684,7 @@ The status tells what to do:
 |Status of the check|Cause|Action|
 |-|-|-|
 |0|The schema fits. A setting has an invalid value, which the log of `serve` names.|Remove the value with `adunata config --unset <setting>` and start the service.|
-|65|The schema does not fit the release. The log of `serve` names the reason.|If a migration failed, start the release that ran before, because the database is unchanged. If a newer release has migrated the database, start that release again, see [Return to an older release](#return-to-an-older-release). [Updates](#updates) describes the case that a migration has changed before the first stable release.|
+|65|The schema does not fit the release. The log of `serve` names the reason.|If a migration failed, start the release that ran before, because the database is unchanged. If a newer release has migrated the database, start that release again, see [Return to an older release](#return-to-an-older-release). If the database ran a commit from `main` and one of its migrations has changed since, it needs a commit with the same migration or an empty database.|
 |Any other|The check could not read the schema.|Follow the table above and run the check again.|
 
 Do not let a script delete or recreate the database after status 65 alone. A single invalid setting causes that status too, and the script would delete all data because of it.
@@ -897,8 +897,6 @@ The steps depend on how you installed Adunata:
 The commands can end before Adunata is ready, even if it then fails to start. The update has worked once [`GET /api/health`](#health) answers with status 200. Pending migrations can delay that. If the status stays away, read the log with `journalctl -u adunata` or `docker compose logs adunata`.
 
 An update starts the server of the new release first and runs other commands of that release, such as `grant-organizer`, after it. Only `serve` applies pending database migrations, before it accepts requests. It applies all of them or none. If a migration fails or the connection to the database breaks off while the migrations run, Adunata does not start and the database stays as it was before the update. The older release then starts on it again. If the connection breaks off during the commit after the last migration, `serve` logs `the database did not confirm the commit of the migrations` and the database may already be migrated. Start the new release again in this case. It applies the migrations if they are missing. Only one instance migrates at a time. While another one holds the lock for migrations, `serve` logs `waiting for another instance that holds the lock for migrations` and waits. Adunata sets no limit for this wait. If you set `lock_timeout` or `statement_timeout` in PostgreSQL for the database or its user, that limit still ends it and Adunata does not start. A migration may create a schema, so the database user needs the right named at the [top of this guide](#installation). A page that was open during the update keeps the old client, so a person reloads it before saving again.
-
-Before the first stable release, the database schema may change in a way that no migration covers. If a migration that your database already holds has changed, Adunata exits with status 65 and leaves the database as it is. No command converts the data, so the new version then needs an empty database. Until the first stable release, store only data in Adunata that you can lose.
 
 ### Return to an older release
 
