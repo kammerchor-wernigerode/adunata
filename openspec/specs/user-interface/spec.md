@@ -3710,7 +3710,7 @@ On a personal link the start SHALL end as soon as the header shows, when that ha
 - **THEN** the spinner stays until the skeleton of the page shows, and no empty main area shows between them
 
 ### Requirement: Words of the start
-While the operating system asks for reduced motion, the lines "Adunata lädt …" and "Adunata is loading …" SHALL stand in the middle of the window in place of the spinner of the start, at the same times. Each line SHALL carry its language in `lang`. A region with `role="status"` SHALL exist from the start of the document, SHALL be empty for a screen reader until the sign appears and SHALL then hold both lines, also while the spinner shows. The spinner SHALL be hidden from a screen reader.
+While the operating system asks for reduced motion, the line "Loading …" and its German form "Lädt …" SHALL stand in the middle of the window in place of the spinner of the start, at the same times. Neither line SHALL name the product or the ensemble. Each line SHALL carry its language in `lang`. A region with `role="status"` SHALL exist from the start of the document, SHALL be empty for a screen reader until the sign appears and SHALL then hold both lines, also while the spinner shows. The spinner SHALL be hidden from a screen reader.
 
 #### Scenario: Reduced motion
 - **WHEN** the operating system asks for reduced motion and the texts have no answer after 1 second
@@ -3723,6 +3723,10 @@ While the operating system asks for reduced motion, the lines "Adunata lädt …
 #### Scenario: Screen reader
 - **WHEN** the spinner shows without reduced motion
 - **THEN** the region with `role="status"` holds both lines in the accessibility tree, neither line is visible and the spinner is not in that tree
+
+#### Scenario: Instance with the name of the ensemble
+- **WHEN** the operator set the name `Vocal Ensemble Lindenhall` and the texts have no answer after 1 second
+- **THEN** the region with `role="status"` holds only "Loading …" and its German form "Lädt …"
 
 ### Requirement: Line of the name in the header
 The sidebar and every header SHALL keep the height of one line for the name of the ensemble from the moment they show. Until it is known which name they show, the line SHALL stay empty, without a skeleton. A name of one line SHALL move nothing when it arrives. A name of more than one line MAY move what stands below it. The links of the footer MAY be missing without a word until they arrive.
