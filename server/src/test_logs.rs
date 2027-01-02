@@ -47,7 +47,7 @@ impl CapturedLogs {
 const SQLX_TARGETS_ABOUT_SLOW_WORK: [&str; 2] = ["sqlx::query", "sqlx::pool::acquire"];
 
 pub async fn logged_while<F: Future>(future: F) -> (F::Output, Vec<serde_json::Value>) {
-    logged_while_at(tracing::Level::INFO, future).await
+    logged_while_at(tracing::Level::INFO, Box::pin(future)).await
 }
 
 pub async fn logged_while_at<F: Future>(
@@ -63,7 +63,7 @@ pub async fn logged_while_at<F: Future>(
         .with_max_level(level)
         .with_writer(move || writer.clone())
         .finish();
-    let output = future.with_subscriber(subscriber).await;
+    let output = Box::pin(future).with_subscriber(subscriber).await;
     let mut records = logs.records();
     records.retain(|record| {
         !SQLX_TARGETS_ABOUT_SLOW_WORK
