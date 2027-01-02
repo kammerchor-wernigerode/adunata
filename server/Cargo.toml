@@ -3,7 +3,7 @@ members = ["kernel", "use-case", "web", "support/testing", "roster/domain", "ros
 resolver = "3"
 
 [workspace.package]
-version = "2027.0.0-rc.3"
+version = "2027.0.0-rc.4"
 edition = "2024"
 license = "AGPL-3.0-only"
 publish = false
